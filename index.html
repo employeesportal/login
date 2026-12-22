@@ -26,6 +26,7 @@
 
     <script>
         const API_URL = "https://script.google.com/macros/s/AKfycbzTsEsZah7LX5cmC14IdU6MFP1UQzrjhzaPlQjVmKKr6NWuhTbwrQgp8Wnajb6qtW55/exec";
+        const HIRING_API_URL = "https://script.google.com/macros/s/AKfycbx8KKKedog7hDBf1nqM0T8WmB2bb4Fa8DpZunaqGgAhhwoYJ8_gXbju3UlWWbOkp-aE1w/exec";
         let currentUser = null;
     </script>
 
@@ -39,6 +40,8 @@
             if (cachedUserString) {
                 try {
                     currentUser = JSON.parse(cachedUserString);
+                    currentUser.employeeId = currentUser.employeeId || currentUser["Employee ID"] || currentUser.empId || currentUser.empCode || "";
+                    window.currentUser = currentUser;
                     mountDashboardShell();
                 } catch (e) {
                     window.performManualLogout();
@@ -230,7 +233,7 @@
                 const container = document.getElementById("notice-board-container");
                 if (container) {
                     container.innerHTML = htmlText;
-                    
+
                     const tempDiv = document.createElement('div');
                     tempDiv.innerHTML = htmlText;
                     const scripts = tempDiv.getElementsByTagName("script");
@@ -248,7 +251,7 @@
             if (window.lucide) lucide.createIcons();
         }
 
-        window.openNoticeDetailModal = function(badgeText, dateText, authorText, bodyText) {
+        window.openNoticeDetailModal = function (badgeText, dateText, authorText, bodyText) {
             document.getElementById("modal-notice-badge").innerText = badgeText;
             document.getElementById("modal-notice-badge").className = badgeText.includes("General") ? "text-[10px] font-mono font-black text-blue-800 bg-blue-100 px-2 py-0.5 rounded" : "text-[10px] font-mono font-black text-amber-900 bg-amber-100 px-2 py-0.5 rounded";
             document.getElementById("modal-notice-date").innerText = dateText;
@@ -258,7 +261,7 @@
             if (window.lucide) lucide.createIcons();
         };
 
-        window.closeNoticeModal = function() {
+        window.closeNoticeModal = function () {
             document.getElementById("notice-detail-modal").classList.add("hidden");
             if (typeof window.resumeTicker === 'function') {
                 window.resumeTicker();
@@ -278,6 +281,8 @@
             const isManager = normalizedRoles.includes("MANAGER") || isGlobalAdmin;
             const isCoordinator = normalizedRoles.includes("COORDINATOR") || isGlobalAdmin;
             const isAccountManager = normalizedRoles.includes("ACCOUNTMANAGER") || normalizedRoles.includes("ACCOUNT_MANAGER") || isGlobalAdmin;
+            const isHR = normalizedRoles.includes("HR");
+            const isInterviewer = normalizedRoles.includes("INTERVIEWER");
 
             let outputHtml = `
                 <div class="px-4 mb-2 mt-2"><span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">Main Navigation</span></div>
@@ -377,10 +382,36 @@
                     </button>
                 `;
             }
+            if (isGlobalAdmin || isHR) {
+                outputHtml += `
+        <div class="px-4 mb-2 mt-4 border-t border-slate-800 pt-4"><span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">Hiring & Interviews</span></div>
+        <button onclick="loadTabModule('hiringRequirements.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
+            <i data-lucide="briefcase" class="w-4 h-4 text-indigo-400 shrink-0"></i> Hiring Requirements
+        </button>
+        <button onclick="loadTabModule('hiringCandidates.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
+            <i data-lucide="users" class="w-4 h-4 text-sky-400 shrink-0"></i> Candidates Pipeline
+        </button>
+        <button onclick="loadTabModule('scheduledInterviews.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
+            <i data-lucide="calendar-check-2" class="w-4 h-4 text-violet-400 shrink-0"></i> Scheduled Interviews
+        </button>
+        <button onclick="loadTabModule('hiringInterviews.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
+            <i data-lucide="clipboard-check" class="w-4 h-4 text-emerald-400 shrink-0"></i> Interviews Console
+        </button>
+        
+    `;
+            } else if (isInterviewer) {
+                outputHtml += `
+        <div class="px-4 mb-2 mt-4 border-t border-slate-800 pt-4"><span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">Hiring & Interviews</span></div>
+        <button onclick="loadTabModule('hiringInterviews.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
+            <i data-lucide="clipboard-check" class="w-4 h-4 text-emerald-400 shrink-0"></i> Interviews Console
+        </button>
+    `;
+            }
 
-           outputHtml += `
+
+            outputHtml += `
               <div class="px-4 mb-2 mt-4 border-t border-slate-800 pt-4"><span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">Engineering & Quality</span></div>
-                <button onclick="loadTabModule('materialTestingPortal2.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
+                <button onclick="loadTabModule('materialTestingPortal.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
                     <i data-lucide="calculator" class="w-4 h-4 text-amber-400 shrink-0"></i> Material Testing Portal
                 </button>
             `;
@@ -544,6 +575,7 @@
 
         window.performManualLogout = function () {
             currentUser = null;
+            window.currentUser = null;
             localStorage.removeItem("current_user_cache");
             localStorage.removeItem("session_expiration_epoch");
             localStorage.removeItem("session_warned");
