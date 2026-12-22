@@ -158,21 +158,13 @@
     (() => {
         const endpoint = (typeof HIRING_API_URL !== "undefined" && HIRING_API_URL)
             || (typeof API_URL !== "undefined" && API_URL)
-            || "https://script.google.com/macros/s/AKfycbx8KKKedog7hDBf1nqM0T8WmB2bb4Fa8DpZunaqGgAhhwoYJ8_gXbju3UlWWbOkp-aE1w/exec";
+            || "https://script.google.com/macros/s/AKfycbxj23wlh4z5CgNUG6rZ4D6ShL9tmNjVGNzD15sroOw4LjVrNZtjNwafA2bfAPoYfL-H/exec";
 
         const FALLBACK_HEADERS = [
             "Candidate ID", "Req ID", "Candidate Name", "Phone", "Email",
             "Qualification", "Total Experience", "Upload Resume", "Resume URL",
             "Source", "Shortlisting Status", "Interview Date", "Interview Time",
             "Mode of Inteview", "Updated By", "Updated At"
-        ];
-
-        const FALLBACK_QUALIFICATIONS = [
-            "B.Tech (Electrical)", "B.Tech (Electrical & Electronics)",
-            "B.Tech (Electronics & Communication)", "B.Tech (Mechanical)",
-            "B.Tech (Civil)", "B.Tech (CS or IT)", "B.Tech (Other)",
-            "Diploma (Electrical)", "Diploma (Electronics)", "Diploma (Mechanical)",
-            "Diploma (Civil)", "Diploma (Computer)", "Graduation (Non-Tech)"
         ];
 
         const FALLBACK_STATUSES = [
@@ -190,6 +182,8 @@
         const CV_URL_HEADERS = new Set(["resume url", "upload resume", "cv url", "cv file name", "upload cv"]);
         const CANDIDATE_FORM_BASE_URL = "https://docs.google.com/forms/d/e/1FAIpQLSePA1cavxAGA95JPCaA7_TWaObkjlMFRaqnzkd6wgp_MW0CmA/viewform";
         const QRCODE_LIB_URL = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+
+        const POST_HEADERS = { "Content-Type": "text/plain;charset=utf-8" };
 
         let cndHeaders = [];
         let cndPrimaryKey = "Candidate ID";
@@ -229,6 +223,15 @@
 
         function splitCsvList(val) {
             return String(val || "").split(",").map(s => s.trim()).filter(Boolean);
+        }
+
+        function getDatabaseQualifications(lookups) {
+            if (!lookups || !lookups.status) return [];
+            const exact = lookups.lists && (lookups.lists["Qualifications"] || lookups.lists["Qualification"]);
+            if (Array.isArray(exact)) return exact.filter(Boolean);
+
+            const byKey = lookups.byKey && (lookups.byKey["qualifications"] || lookups.byKey["qualification"]);
+            return Array.isArray(byKey) ? byKey.filter(Boolean) : [];
         }
 
         function formatIndianDate(val) {
@@ -738,7 +741,7 @@
 
             if (qualSel) {
                 const prev = qualSel.value;
-                const qualOpts = resolveOptionsFallback(lookupsCache, "Qualification", FALLBACK_QUALIFICATIONS);
+                const qualOpts = getDatabaseQualifications(lookupsCache);
                 qualSel.innerHTML = `<option value="">All Qualifications</option>` + qualOpts.map(q =>
                     `<option value="${escHtml(q)}" ${prev === q ? "selected" : ""}>${escHtml(q)}</option>`
                 ).join("");
@@ -1033,7 +1036,7 @@
         function renderCndQualGrid() {
             const grid = document.getElementById("cnd-qual-grid");
             if (!grid) return;
-            const base = resolveOptionsFallback(lookupsCache, "Qualification", FALLBACK_QUALIFICATIONS);
+            const base = getDatabaseQualifications(lookupsCache);
             const merged = Array.from(new Set([...base, ...Array.from(selectedQuals)]));
             grid.innerHTML = merged.map(opt => `
                 <label data-cnd-qual-item="${escHtml(opt.toLowerCase())}" class="flex items-center gap-2 p-2 bg-white border border-slate-200 rounded-lg hover:bg-sky-50 cursor-pointer select-none">
@@ -1276,6 +1279,7 @@
 
                 const saveRes = await fetch(endpoint, {
                     method: "POST",
+                    headers: POST_HEADERS,
                     body: JSON.stringify({
                         action: "saveHiringRecord",
                         sheetKey: "CANDIDATES",
@@ -1292,6 +1296,7 @@
                     const base64Data = await readFileAsBase64(file);
                     const upRes = await fetch(endpoint, {
                         method: "POST",
+                        headers: POST_HEADERS,
                         body: JSON.stringify({
                             action: "uploadHiringCV",
                             sheetKey: "CANDIDATES",
@@ -1320,6 +1325,7 @@
             try {
                 const res = await fetch(endpoint, {
                     method: "POST",
+                    headers: POST_HEADERS,
                     body: JSON.stringify({ action: "deleteHiringRecord", sheetKey: "CANDIDATES", id: cndId })
                 }).then(r => r.json());
                 if (!res.status) throw new Error(res.message || "Delete failed.");
