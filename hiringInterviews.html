@@ -1,0 +1,849 @@
+<div class="w-full max-w-7xl mx-auto glass-panel p-4 sm:p-6 rounded-3xl border border-slate-200 shadow-xl bg-white fade-in-up">
+    <!-- Header Section -->
+    <div class="border-b border-slate-200 pb-4 mb-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+                <h3 class="text-lg sm:text-xl font-black tracking-tight text-slate-900 flex items-center gap-2">
+                    <i data-lucide="clipboard-check" class="text-emerald-600 w-5 h-5"></i> Interviewer Portal
+                </h3>
+                <p class="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">
+                   
+                </p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+                <span id="int-emp-badge" class="px-3 py-1.5 rounded-xl text-[10px] font-mono font-black uppercase bg-slate-100 text-slate-800 border border-slate-200"></span>
+                <button onclick="window.refreshHiringInterviews(true)"
+                    class="px-3.5 py-2.5 bg-slate-950 hover:bg-slate-900 text-white font-black text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh
+                </button>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full flex-wrap">
+            <div class="relative flex-1 min-w-[220px] sm:max-w-sm">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400">
+                    <i data-lucide="search" class="w-4 h-4"></i>
+                </span>
+                <input type="text" id="int-search-input" oninput="window.filterHiringInterviews()"
+                    placeholder="Search Candidate ID, name, Req ID..."
+                    class="w-full pl-9 pr-4 py-2 border border-slate-300 rounded-xl text-xs bg-slate-50 font-bold focus:ring-2 focus:ring-emerald-500 outline-none text-slate-900">
+            </div>
+
+            <select id="int-status-filter" onchange="window.handleIntStatusSelect()"
+                class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-slate-50 font-bold focus:ring-2 focus:ring-emerald-500 outline-none">
+                <option value="">All Statuses</option>
+            </select>
+
+            <select id="int-rec-filter" onchange="window.filterHiringInterviews()"
+                class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-slate-50 font-bold focus:ring-2 focus:ring-emerald-500 outline-none">
+                <option value="">All Recommendations</option>
+            </select>
+
+            <button onclick="window.clearInterviewFilters()"
+                class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 shrink-0">
+                <i data-lucide="x-circle" class="w-4 h-4 text-emerald-600"></i> Clear
+            </button>
+        </div>
+    </div>
+
+    <!-- Clickable Summary Cards -->
+    <div id="int-summary-cards" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5"></div>
+
+    <!-- Dual Layout Data Container -->
+    <div id="int-data-container" class="w-full bg-white border border-slate-200 rounded-2xl shadow-inner p-2 sm:p-4">
+        <div class="p-10 text-center text-slate-500 font-bold animate-pulse">Loading allotted interviews...</div>
+    </div>
+</div>
+
+<!-- Interview Evaluation & Split CV Modal -->
+<div id="int-eval-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/70 backdrop-blur-sm">
+    <div class="bg-white w-full max-w-[1440px] max-h-[96vh] overflow-y-auto rounded-3xl shadow-2xl p-4 sm:p-6 relative border border-slate-200">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 pb-3 mb-4 gap-2">
+            <div>
+                <h4 id="int-modal-title" class="text-base sm:text-lg font-black text-slate-900">Interview Evaluation</h4>
+                <p id="int-modal-subtitle" class="text-[11px] font-mono text-slate-500 font-bold"></p>
+            </div>
+            <div class="flex items-center gap-2 self-end sm:self-auto">
+                <button type="button" onclick="window.toggleCvExpandMode()"
+                    class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-[11px] font-black cursor-pointer flex items-center gap-1">
+                    <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> <span id="int-cv-expand-lbl">Bigger CV</span>
+                </button>
+                <button onclick="window.closeInterviewModal()" class="p-2 bg-slate-100 hover:bg-slate-200 rounded-full cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4 text-slate-600"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Split View: Side-by-side on Laptop/Desktop, CV below Form on Mobile -->
+        <div id="int-split-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <form id="int-eval-form" onsubmit="window.submitInterviewEvaluation(event)" class="lg:col-span-5 space-y-4">
+                <div id="int-lock-warning" class="hidden p-3.5 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-950 text-xs font-bold space-y-1">
+                    <div class="flex items-center gap-1.5 font-black uppercase text-[11px] text-amber-800">
+                        <i data-lucide="lock" class="w-4 h-4"></i> Locked — Evaluation Already Submitted
+                    </div>
+                    <p id="int-lock-info" class="text-[11px] leading-relaxed"></p>
+                </div>
+
+                <!-- Requirement Context by Req ID -->
+                <div class="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-3.5 space-y-2 text-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
+                            <i data-lucide="briefcase" class="w-3.5 h-3.5"></i> Requirement Details
+                        </span>
+                        <span id="int-req-id-chip" class="font-mono text-[10px] font-black bg-white text-indigo-800 border border-indigo-200 px-2 py-0.5 rounded">--</span>
+                    </div>
+                    <div id="int-req-details-grid" class="grid grid-cols-2 gap-2"></div>
+                </div>
+
+                <!-- Candidate Snapshot -->
+                <div id="int-candidate-snapshot" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs"></div>
+
+                <!-- Scheduled Interview Details (Read-Only Filled) -->
+                <div id="int-schedule-info" class="grid grid-cols-3 gap-2.5 bg-sky-50/60 border border-sky-200 rounded-2xl p-3.5 text-xs"></div>
+
+                <!-- Interviewer Evaluation Fields -->
+                <div class="bg-emerald-50/40 border border-emerald-200 rounded-2xl p-4 space-y-3.5 text-xs">
+                    <div class="flex items-center justify-between border-b border-emerald-200 pb-2 gap-2 flex-wrap">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-emerald-800">Evaluation (One-Time Submission)</span>
+                        <span id="int-open-stamp" class="text-[10px] font-mono font-bold text-slate-600"></span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Rating (1-5)</label>
+                            <select id="int-field-rating" class="int-eval-input w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold">
+                                <option value="">-- Select --</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Recommendation</label>
+                            <select id="int-field-rec" class="int-eval-input w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold">
+                                <option value="">-- Select --</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] uppercase font-black text-slate-700 mb-1">English Language Score</label>
+                            <input type="text" id="int-field-english" class="int-eval-input w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold" placeholder="e.g., 8/10">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Computer Skill Score</label>
+                            <input type="text" id="int-field-computer" class="int-eval-input w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold" placeholder="e.g., 8/10">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Technical Score</label>
+                            <input type="text" id="int-field-technical" class="int-eval-input w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold" placeholder="e.g., 8/10">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Communication Score</label>
+                            <input type="text" id="int-field-comm" class="int-eval-input w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold" placeholder="e.g., 8/10">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Recommended CTC</label>
+                            <input type="text" id="int-field-rec-ctc" class="int-eval-input w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold" placeholder="e.g., 4.8 LPA">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Interviewer Feedback</label>
+                            <textarea id="int-field-feedback" rows="3" class="int-eval-input w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-medium" placeholder="Write detailed interview notes..."></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-slate-200">
+                    <button type="button" onclick="window.closeInterviewModal()"
+                        class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs rounded-xl cursor-pointer">
+                        Close
+                    </button>
+                    <button type="submit" id="int-submit-btn"
+                        class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl shadow-sm cursor-pointer">
+                        Submit Evaluation
+                    </button>
+                </div>
+            </form>
+
+            <!-- CV Preview Column (Side-by-side on Laptop, Below Form on Mobile) -->
+            <div id="int-cv-pane" class="lg:col-span-7 bg-slate-900 border border-slate-700 rounded-2xl overflow-hidden shadow-inner flex flex-col min-h-[540px] lg:h-[84vh] lg:sticky lg:top-2">
+                <div class="px-4 py-2.5 bg-slate-950 text-white flex items-center justify-between border-b border-slate-800 text-xs">
+                    <span class="font-black uppercase tracking-wider text-[10px] text-sky-400 flex items-center gap-1.5">
+                        <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Candidate CV Preview
+                    </span>
+                    <a id="int-cv-external-link" href="#" target="_blank" class="hidden text-[11px] font-bold text-sky-300 hover:underline">
+                        Open in New Tab
+                    </a>
+                </div>
+                <div id="int-cv-viewer-body" class="flex-1 bg-slate-800 flex items-center justify-center p-4 text-center text-slate-300 text-xs font-bold">
+                    No CV linked for this Candidate ID.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (() => {
+        const endpoint = (typeof HIRING_API_URL !== "undefined" && HIRING_API_URL)
+            || "https://script.google.com/macros/s/AKfycbx8KKKedog7hDBf1nqM0T8WmB2bb4Fa8DpZunaqGgAhhwoYJ8_gXbju3UlWWbOkp-aE1w/exec";
+
+        const FALLBACK_RECOMMENDATIONS = ["Strong Hire", "Hire", "Hold", "Reject"];
+        const FALLBACK_STATUSES = ["Scheduled", "Interviewed", "Completed", "Rescheduled", "No Show", "Cancelled"];
+
+        let intHeaders = [];
+        let intCache = [];
+        let reqMap = new Map();
+        let candidatesCvMap = new Map();
+        let lookupsCache = null;
+        let activeRow = null;
+        let activeSummaryFilter = "ALL";
+        let cvExpanded = false;
+
+        function normalizeBackendObject(obj) {
+            if (!obj || typeof obj !== "object") return {};
+            const clean = {};
+            for (const key in obj) {
+                if (Object.prototype.hasOwnProperty.call(obj, key)) {
+                    clean[String(key).replace(/\s+/g, "").toLowerCase()] = obj[key];
+                }
+            }
+            return clean;
+        }
+
+        function normId(val) {
+            return String(val || "")
+                .trim()
+                .toLowerCase()
+                .replace(/[\s_-]+/g, "");
+        }
+
+        function getEmpId() {
+            let u = window.currentUser;
+            if (!u) {
+                try {
+                    const cached = localStorage.getItem("current_user_cache");
+                    if (cached) {
+                        u = JSON.parse(cached);
+                        window.currentUser = u;
+                    }
+                } catch (e) {}
+            }
+            if (!u) return "";
+            const cleanUser = normalizeBackendObject(u);
+            return String(
+                cleanUser.employeeid ||
+                cleanUser.empid ||
+                cleanUser.empcode ||
+                cleanUser.coordinatorid ||
+                cleanUser.userid ||
+                cleanUser.id ||
+                ""
+            ).trim();
+        }
+
+        function escHtml(v) {
+            return String(v ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        function findHeader(headers, target) {
+            const lower = String(target || "").toLowerCase();
+            return headers.find(h => h.toLowerCase() === lower) || target;
+        }
+
+        function findKey(row, target) {
+            if (!row || typeof row !== "object") return "";
+            const lower = String(target || "").toLowerCase();
+            const exactKey = Object.keys(row).find(k => k.toLowerCase() === lower);
+            if (exactKey !== undefined) return row[exactKey];
+
+            const compactTarget = lower.replace(/[^a-z0-9]/g, "");
+            const compactKey = Object.keys(row).find(k => k.toLowerCase().replace(/[^a-z0-9]/g, "") === compactTarget);
+            return compactKey !== undefined ? row[compactKey] : "";
+        }
+
+        function isRowAllottedToCoordinator(row, empId) {
+            const target = normId(empId);
+            if (!target) return false;
+            const clean = normalizeBackendObject(row);
+            const rowIds = [
+                clean.interviewerid,
+                clean.interviwerid,
+                clean.coordinatorid,
+                clean.assignedinterviewerid
+            ].map(normId).filter(Boolean);
+            return rowIds.includes(target);
+        }
+
+        function formatIndianDate(val) {
+            const raw = String(val || "").trim();
+            if (!raw) return "--";
+            const dPart = raw.split(/[T ]/)[0];
+            if (/^\d{4}-\d{2}-\d{2}$/.test(dPart)) {
+                const [y, m, d] = dPart.split("-");
+                return `${d}/${m}/${y}`;
+            }
+            if (/^\d{2}[-/]\d{2}[-/]\d{2,4}$/.test(dPart)) {
+                const [d, m, y] = dPart.split(/[-/]/);
+                return `${d.padStart(2, "0")}/${m.padStart(2, "0")}/${y.length === 2 ? "20" + y : y}`;
+            }
+            return raw;
+        }
+
+        function formatIndianTimeAMPM(val) {
+            const raw = String(val || "").trim();
+            if (!raw) return "--";
+            const m12 = raw.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)$/i);
+            if (m12) return `${String(parseInt(m12[1], 10)).padStart(2, "0")}:${m12[2]}${m12[3] ? ":" + m12[3] : ""} ${m12[4].toUpperCase()}`;
+            const m24 = raw.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+            if (m24) {
+                let h = parseInt(m24[1], 10);
+                const mer = h >= 12 ? "PM" : "AM";
+                h = h % 12 || 12;
+                return `${String(h).padStart(2, "0")}:${m24[2]}${m24[3] ? ":" + m24[3] : ""} ${mer}`;
+            }
+            return raw;
+        }
+
+        function formatNowIndianDateTime() {
+            const now = new Date();
+            const dateStr = now.toLocaleDateString("en-IN", { day: "2-digit", month: "2-digit", year: "numeric" });
+            const timeStr = now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true }).toUpperCase();
+            return { dateStr, timeStr, full: `${dateStr} ${timeStr}` };
+        }
+
+        function extractDrivePreviewUrl(url) {
+            const raw = String(url || "").trim();
+            if (!raw) return "";
+            const m = raw.match(/\/d\/([a-zA-Z0-9_-]+)/) || raw.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+            if (m && m[1]) return `https://drive.google.com/file/d/${m[1]}/preview`;
+            return raw;
+        }
+
+        function isInterviewSubmitted(row) {
+            const submittedAt = String(findKey(row, "Interviewer Submitted At") || "").trim();
+            const status = String(findKey(row, "Status") || "").trim().toLowerCase();
+            const rec = String(findKey(row, "Recommendation") || "").trim();
+            return !!(submittedAt || status === "interviewed" || (rec && status === "completed"));
+        }
+
+        window.toggleIntAccordion = function (id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.toggle("hidden");
+        };
+
+        window.toggleCvExpandMode = function () {
+            cvExpanded = !cvExpanded;
+            const form = document.getElementById("int-eval-form");
+            const pane = document.getElementById("int-cv-pane");
+            const lbl = document.getElementById("int-cv-expand-lbl");
+            if (!form || !pane) return;
+
+            if (cvExpanded) {
+                form.className = "lg:col-span-3 space-y-3";
+                pane.className = "lg:col-span-9 bg-slate-900 border border-slate-700 rounded-2xl overflow-hidden shadow-inner flex flex-col min-h-[680px] lg:h-[88vh] lg:sticky lg:top-2";
+                if (lbl) lbl.textContent = "Normal Split";
+            } else {
+                form.className = "lg:col-span-5 space-y-4";
+                pane.className = "lg:col-span-7 bg-slate-900 border border-slate-700 rounded-2xl overflow-hidden shadow-inner flex flex-col min-h-[540px] lg:h-[84vh] lg:sticky lg:top-2";
+                if (lbl) lbl.textContent = "Bigger CV";
+            }
+        };
+
+        window.refreshHiringInterviews = async function (forceLookups = false) {
+            const myEmpId = getEmpId();
+            const badge = document.getElementById("int-emp-badge");
+            if (badge) badge.textContent = myEmpId ? `ID: ${myEmpId}` : "ID: Missing";
+
+            const container = document.getElementById("int-data-container");
+            if (!myEmpId) {
+                intCache = [];
+                renderInterviewSummaryCards([]);
+                if (container) container.innerHTML = "";
+                return;
+            }
+
+            if (container) {
+                container.innerHTML = `<div class="p-10 text-center text-emerald-700 font-bold animate-pulse">Loading allotted candidates...</div>`;
+            }
+
+            try {
+                const [intRes, cndRes, reqRes, lookupRes] = await Promise.all([
+                    fetch(`${endpoint}?action=getHiringSheet&sheetKey=INTERVIEWS`).then(r => r.json()),
+                    fetch(`${endpoint}?action=getHiringSheet&sheetKey=CANDIDATES`).then(r => r.json()).catch(() => ({ status: false, data: [] })),
+                    fetch(`${endpoint}?action=getHiringSheet&sheetKey=REQUIREMENTS`).then(r => r.json()).catch(() => ({ status: false, data: [] })),
+                    (typeof window.getHiringLookups === "function"
+                        ? window.getHiringLookups(forceLookups)
+                        : fetch(`${endpoint}?action=getHiringLookups`).then(r => r.json())).catch(() => ({ status: false, lists: {} }))
+                ]);
+
+                if (!intRes.status) throw new Error(intRes.message || "Failed to load Hiring_Interviews.");
+
+                lookupsCache = lookupRes;
+                intHeaders = Array.isArray(intRes.headers) ? intRes.headers : [];
+
+                reqMap = new Map();
+                if (reqRes && reqRes.status && Array.isArray(reqRes.data)) {
+                    reqRes.data.forEach(r => {
+                        const reqId = String(findKey(r, "Req ID") || "").trim().toLowerCase();
+                        if (reqId) reqMap.set(reqId, r);
+                    });
+                }
+
+                candidatesCvMap = new Map();
+                if (cndRes && cndRes.status && Array.isArray(cndRes.data)) {
+                    cndRes.data.forEach(c => {
+                        const cid = String(findKey(c, "Candidate ID") || "").trim().toLowerCase();
+                        const link = (c._cv && c._cv.viewUrl) || findKey(c, "Resume URL") || findKey(c, "CV URL") || findKey(c, "Upload Resume") || "";
+                        if (cid && link) candidatesCvMap.set(cid, link);
+                    });
+                }
+
+                const allRows = Array.isArray(intRes.data) ? intRes.data : [];
+                intCache = allRows.filter(r => isRowAllottedToCoordinator(r, myEmpId));
+
+                populateInterviewFilters();
+                renderInterviewSummaryCards(intCache);
+                window.filterHiringInterviews();
+            } catch (err) {
+                if (container) {
+                    container.innerHTML = `<div class="p-8 text-center text-rose-700 font-black bg-rose-50 border border-rose-200 rounded-xl">Error: ${escHtml(err.message)}</div>`;
+                }
+            }
+        };
+
+        function populateInterviewFilters() {
+            const statusSel = document.getElementById("int-status-filter");
+            const recSel = document.getElementById("int-rec-filter");
+
+            if (statusSel) {
+                const prev = statusSel.value;
+                const rowStatuses = intCache.map(r => String(findKey(r, "Status") || "").trim()).filter(Boolean);
+                const opts = Array.from(new Set([...FALLBACK_STATUSES, ...rowStatuses]));
+                statusSel.innerHTML = `<option value="">All Statuses</option>` + opts.map(o => `<option value="${escHtml(o)}" ${prev === o ? "selected" : ""}>${escHtml(o)}</option>`).join("");
+            }
+
+            if (recSel) {
+                const prev = recSel.value;
+                const rowRecs = intCache.map(r => String(findKey(r, "Recommendation") || "").trim()).filter(Boolean);
+                const opts = Array.from(new Set([...FALLBACK_RECOMMENDATIONS, ...rowRecs]));
+                recSel.innerHTML = `<option value="">All Recommendations</option>` + opts.map(o => `<option value="${escHtml(o)}" ${prev === o ? "selected" : ""}>${escHtml(o)}</option>`).join("");
+            }
+        }
+
+        function renderInterviewSummaryCards(rows) {
+            const box = document.getElementById("int-summary-cards");
+            if (!box) return;
+
+            const total = rows.length;
+            const scheduled = rows.filter(r => String(findKey(r, "Status") || "").toLowerCase().includes("schedul")).length;
+            const interviewed = rows.filter(r => isInterviewSubmitted(r) || String(findKey(r, "Status") || "").toLowerCase().includes("interviewed")).length;
+            const recommended = rows.filter(r => ["strong hire", "hire"].includes(String(findKey(r, "Recommendation") || "").trim().toLowerCase())).length;
+
+            const cls = (key, ringCls, baseCls) => `${baseCls} cursor-pointer transition-all select-none ${activeSummaryFilter === key ? `ring-2 ${ringCls} scale-[1.01] shadow-md` : "hover:opacity-90"}`;
+
+            box.innerHTML = `
+                <div onclick="window.handleIntSummaryClick('ALL')" class="${cls("ALL", "ring-emerald-500", "bg-slate-900 text-white p-3.5 rounded-2xl")}">
+                    <span class="text-[9px] font-black uppercase text-slate-400 block">Total Allotted</span>
+                    <strong class="text-xl font-mono font-black">${total}</strong>
+                </div>
+                <div onclick="window.handleIntSummaryClick('SCHEDULED')" class="${cls("SCHEDULED", "ring-amber-600", "bg-amber-50 border border-amber-200 p-3.5 rounded-2xl")}">
+                    <span class="text-[9px] font-black uppercase text-amber-700 block">Scheduled</span>
+                    <strong class="text-xl font-mono font-black text-amber-900">${scheduled}</strong>
+                </div>
+                <div onclick="window.handleIntSummaryClick('INTERVIEWED')" class="${cls("INTERVIEWED", "ring-emerald-600", "bg-emerald-50 border border-emerald-200 p-3.5 rounded-2xl")}">
+                    <span class="text-[9px] font-black uppercase text-emerald-700 block">Interviewed</span>
+                    <strong class="text-xl font-mono font-black text-emerald-900">${interviewed}</strong>
+                </div>
+                <div onclick="window.handleIntSummaryClick('RECOMMENDED')" class="${cls("RECOMMENDED", "ring-indigo-600", "bg-indigo-50 border border-indigo-200 p-3.5 rounded-2xl")}">
+                    <span class="text-[9px] font-black uppercase text-indigo-700 block">Hire / Strong Hire</span>
+                    <strong class="text-xl font-mono font-black text-indigo-900">${recommended}</strong>
+                </div>
+            `;
+        }
+
+        window.handleIntSummaryClick = function (key) {
+            activeSummaryFilter = (activeSummaryFilter === key && key !== "ALL") ? "ALL" : key;
+            renderInterviewSummaryCards(intCache);
+            window.filterHiringInterviews();
+        };
+
+        window.handleIntStatusSelect = function () {
+            activeSummaryFilter = "ALL";
+            renderInterviewSummaryCards(intCache);
+            window.filterHiringInterviews();
+        };
+
+        window.clearInterviewFilters = function () {
+            activeSummaryFilter = "ALL";
+            ["int-search-input", "int-status-filter", "int-rec-filter"].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = "";
+            });
+            renderInterviewSummaryCards(intCache);
+            window.filterHiringInterviews();
+        };
+
+        window.filterHiringInterviews = function () {
+            const q = (document.getElementById("int-search-input")?.value || "").trim().toLowerCase();
+            const status = (document.getElementById("int-status-filter")?.value || "").trim().toLowerCase();
+            const rec = (document.getElementById("int-rec-filter")?.value || "").trim().toLowerCase();
+
+            const filtered = intCache.filter(row => {
+                const rowStatus = String(findKey(row, "Status") || "").trim().toLowerCase();
+                const rowRec = String(findKey(row, "Recommendation") || "").trim().toLowerCase();
+
+                if (activeSummaryFilter === "SCHEDULED" && !rowStatus.includes("schedul")) return false;
+                if (activeSummaryFilter === "INTERVIEWED" && !(isInterviewSubmitted(row) || rowStatus.includes("interviewed"))) return false;
+                if (activeSummaryFilter === "RECOMMENDED" && !["strong hire", "hire"].includes(rowRec)) return false;
+
+                if (status && rowStatus !== status) return false;
+                if (rec && rowRec !== rec) return false;
+                if (q) {
+                    const match = Object.values(row).some(v => typeof v !== "object" && String(v || "").toLowerCase().includes(q));
+                    if (!match) return false;
+                }
+                return true;
+            });
+
+            renderInterviewsTable(filtered);
+        };
+
+        function getCvForCandidate(row) {
+            const cid = String(findKey(row, "Candidate ID") || "").trim().toLowerCase();
+            return candidatesCvMap.get(cid)
+                || (row._cv && row._cv.viewUrl)
+                || findKey(row, "CV URL")
+                || findKey(row, "Resume URL")
+                || "";
+        }
+
+        function renderInterviewsTable(rows) {
+            const container = document.getElementById("int-data-container");
+            if (!container) return;
+
+            if (!rows.length) {
+                container.innerHTML = "";
+                return;
+            }
+
+            let desktopRows = "";
+            let mobileCards = "";
+
+            rows.forEach((row, idx) => {
+                const cid = String(findKey(row, "Candidate ID") || "");
+                const reqId = String(findKey(row, "Req ID") || "--");
+                const name = String(findKey(row, "Candidate Name") || cid);
+                const pos = String(findKey(row, "Position Applied") || "--");
+                const intDate = formatIndianDate(findKey(row, "Interview Date"));
+                const intTime = formatIndianTimeAMPM(findKey(row, "Interview Time"));
+                const rating = String(findKey(row, "Rating (1-5)") || "--");
+                const rec = String(findKey(row, "Recommendation") || "Pending");
+                const status = String(findKey(row, "Status") || "Scheduled");
+                const locked = isInterviewSubmitted(row);
+                const cvUrl = getCvForCandidate(row);
+                const cardId = `int_mob_${idx}`;
+
+                const statusCls = status.toLowerCase().includes("interviewed") || status.toLowerCase().includes("completed")
+                    ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                    : "bg-amber-100 text-amber-800 border border-amber-200";
+
+                desktopRows += `
+                    <tr class="hover:bg-slate-50 align-top">
+                        <td class="px-3.5 py-3 font-mono font-black text-emerald-700 whitespace-nowrap">${escHtml(cid)}</td>
+                        <td class="px-3.5 py-3">
+                            <strong class="text-slate-900 block">${escHtml(name)}</strong>
+                            <span class="text-[11px] text-slate-500">${escHtml(pos)}</span>
+                        </td>
+                        <td class="px-3.5 py-3 font-mono text-[11px] whitespace-nowrap text-indigo-700">${escHtml(reqId)}</td>
+                        <td class="px-3.5 py-3 font-mono text-[11px] whitespace-nowrap">
+                            <div>${escHtml(intDate)}</div>
+                            <div class="text-slate-500">${escHtml(intTime)}</div>
+                        </td>
+                        <td class="px-3.5 py-3 font-mono whitespace-nowrap">${escHtml(rating)}</td>
+                        <td class="px-3.5 py-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-indigo-50 text-indigo-800 border border-indigo-200">${escHtml(rec)}</span></td>
+                        <td class="px-3.5 py-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded text-[10px] font-black uppercase ${statusCls}">${escHtml(status)}</span></td>
+                        <td class="px-3.5 py-3 whitespace-nowrap">
+                            ${cvUrl ? `<a href="${escHtml(cvUrl)}" target="_blank" class="text-blue-600 underline text-[11px] font-black">CV Link</a>` : `<span class="text-slate-400 italic text-[11px]">No CV</span>`}
+                        </td>
+                        <td class="px-3.5 py-3 text-center whitespace-nowrap sticky right-0 bg-white border-l border-slate-100">
+                            <button onclick="window.openInterviewModalById('${escHtml(cid)}')"
+                                class="px-3 py-1.5 ${locked ? "bg-slate-200 text-slate-700" : "bg-emerald-600 hover:bg-emerald-700 text-white"} font-black rounded-xl text-[11px] cursor-pointer">
+                                ${locked ? "View Locked" : "Evaluate"}
+                            </button>
+                        </td>
+                    </tr>
+                `;
+
+                mobileCards += `
+                    <div class="bg-white border border-slate-200 rounded-xl shadow-sm mb-3 overflow-hidden">
+                        <div class="px-4 py-3 bg-slate-50 flex justify-between items-center cursor-pointer" onclick="window.toggleIntAccordion('${cardId}')">
+                            <div class="pr-2">
+                                <strong class="text-xs font-black text-slate-900 block">${escHtml(name)}</strong>
+                                <span class="text-[10px] font-mono text-emerald-700 font-bold">${escHtml(cid)} · ${escHtml(status)}</span>
+                            </div>
+                            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
+                        </div>
+                        <div id="${cardId}" class="hidden p-4 space-y-2 text-xs border-t border-slate-100">
+                            <div class="flex justify-between"><span class="text-slate-400 font-bold">Req ID</span><span class="font-mono text-indigo-700">${escHtml(reqId)}</span></div>
+                            <div class="flex justify-between"><span class="text-slate-400 font-bold">Position</span><span>${escHtml(pos)}</span></div>
+                            <div class="flex justify-between"><span class="text-slate-400 font-bold">Schedule</span><span class="font-mono">${escHtml(intDate)} ${escHtml(intTime)}</span></div>
+                            <div class="flex justify-between"><span class="text-slate-400 font-bold">Recommendation</span><span>${escHtml(rec)}</span></div>
+                            <button onclick="window.openInterviewModalById('${escHtml(cid)}')"
+                                class="w-full mt-2 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs cursor-pointer">
+                                ${locked ? "View Locked Evaluation" : "Open Evaluation & CV"}
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = `
+                <div class="hidden md:block overflow-x-auto max-h-[560px] border border-slate-200 rounded-xl">
+                    <table class="w-full text-left border-collapse text-xs min-w-[1120px]">
+                        <thead>
+                            <tr class="bg-slate-950 text-white font-black uppercase text-[10px] tracking-wider sticky top-0 z-10">
+                                <th class="px-3.5 py-3">Candidate ID</th>
+                                <th class="px-3.5 py-3">Candidate & Role</th>
+                                <th class="px-3.5 py-3">Req ID</th>
+                                <th class="px-3.5 py-3">Interview Date/Time</th>
+                                <th class="px-3.5 py-3">Rating</th>
+                                <th class="px-3.5 py-3">Recommendation</th>
+                                <th class="px-3.5 py-3">Status</th>
+                                <th class="px-3.5 py-3">CV</th>
+                                <th class="px-3.5 py-3 text-center sticky right-0 bg-slate-950">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 font-bold bg-white">
+                            ${desktopRows}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="md:hidden flex flex-col">${mobileCards}</div>
+            `;
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function renderRequirementContextByReqId(reqId) {
+            const chip = document.getElementById("int-req-id-chip");
+            const grid = document.getElementById("int-req-details-grid");
+            if (!chip || !grid) return;
+
+            const cleanId = String(reqId || "").trim();
+            chip.textContent = cleanId || "Not Linked";
+
+            const reqRow = reqMap.get(cleanId.toLowerCase());
+            if (!reqRow) {
+                grid.innerHTML = `<div class="col-span-2 text-slate-500 italic">No matching row in Hiring_Requirement for ${escHtml(cleanId || "this candidate")}.</div>`;
+                return;
+            }
+
+            const fields = [
+                ["Job Title", findKey(reqRow, "Job Title")],
+                ["Department / Project", findKey(reqRow, "Department / Project")],
+                ["Location", findKey(reqRow, "Location")],
+                ["Openings", findKey(reqRow, "Openings")],
+                ["Experience Required", findKey(reqRow, "Experience Required")],
+                ["Qualification", findKey(reqRow, "Qualification")],
+                ["Priority", findKey(reqRow, "Priority")],
+                ["Hired Count", findKey(reqRow, "Hired Count")]
+            ];
+
+            grid.innerHTML = fields.map(([lbl, val]) => `
+                <div class="bg-white p-2 rounded-xl border border-indigo-100">
+                    <span class="text-[9px] uppercase font-black text-indigo-400 block">${escHtml(lbl)}</span>
+                    <span class="font-bold text-slate-800 break-words">${escHtml(val || "--")}</span>
+                </div>
+            `).join("");
+        }
+
+        window.openInterviewModalById = function (cid) {
+            const row = intCache.find(r => String(findKey(r, "Candidate ID")).trim() === String(cid).trim());
+            if (!row || !isRowAllottedToCoordinator(row, getEmpId())) return;
+            activeRow = row;
+
+            const modal = document.getElementById("int-eval-modal");
+            const title = document.getElementById("int-modal-title");
+            const subtitle = document.getElementById("int-modal-subtitle");
+            const snap = document.getElementById("int-candidate-snapshot");
+            const schedBox = document.getElementById("int-schedule-info");
+            const warnBox = document.getElementById("int-lock-warning");
+            const warnInfo = document.getElementById("int-lock-info");
+            const openStamp = document.getElementById("int-open-stamp");
+            const submitBtn = document.getElementById("int-submit-btn");
+
+            const candidateName = findKey(row, "Candidate Name") || cid;
+            const reqId = findKey(row, "Req ID") || "";
+            title.textContent = `Interview Evaluation — ${candidateName}`;
+            subtitle.textContent = `Candidate ID: ${cid} | Req ID: ${reqId || "--"}`;
+
+            renderRequirementContextByReqId(reqId);
+
+            const snapEntries = [
+                ["Phone", findKey(row, "Phone")],
+                ["Email", findKey(row, "Email")],
+                ["Qualification", findKey(row, "Qualification")],
+                ["Experience", findKey(row, "Total Experience")],
+                ["Preferred Location", findKey(row, "Prefered Location")],
+                ["Skill Set", findKey(row, "Skill Set")],
+                ["Current CTC", findKey(row, "Current CTC")],
+                ["Expected CTC", findKey(row, "Expected CTC")],
+                ["Notice Period", findKey(row, "Notice Period (Days)")]
+            ];
+            snap.innerHTML = snapEntries.map(([lbl, val]) => `
+                <div class="bg-white p-2 rounded-xl border border-slate-100">
+                    <span class="text-[9px] uppercase font-black text-slate-400 block">${escHtml(lbl)}</span>
+                    <span class="font-bold text-slate-800 break-words">${escHtml(val || "--")}</span>
+                </div>
+            `).join("");
+
+            const schedEntries = [
+                ["Interview Date", formatIndianDate(findKey(row, "Interview Date"))],
+                ["Interview Time", formatIndianTimeAMPM(findKey(row, "Interview Time"))],
+                ["Mode", findKey(row, "Mode") || "--"]
+            ];
+            if (schedBox) {
+                schedBox.innerHTML = schedEntries.map(([lbl, val]) => `
+                    <div class="bg-white p-2 rounded-xl border border-sky-100">
+                        <span class="text-[9px] uppercase font-black text-sky-600 block">${escHtml(lbl)}</span>
+                        <span class="font-mono font-bold text-slate-800 break-words">${escHtml(val)}</span>
+                    </div>
+                `).join("");
+            }
+
+            const recSel = document.getElementById("int-field-rec");
+            const dbRecs = (typeof window.resolveLookupOptions === "function" && lookupsCache)
+                ? window.resolveLookupOptions(lookupsCache, "Recommendation", FALLBACK_RECOMMENDATIONS)
+                : FALLBACK_RECOMMENDATIONS;
+            const currentRec = String(findKey(row, "Recommendation") || "");
+            recSel.innerHTML = `<option value="">-- Select --</option>` + Array.from(new Set([...dbRecs, currentRec].filter(Boolean)))
+                .map(o => `<option value="${escHtml(o)}" ${o === currentRec ? "selected" : ""}>${escHtml(o)}</option>`).join("");
+
+            document.getElementById("int-field-rating").value = findKey(row, "Rating (1-5)") || "";
+            document.getElementById("int-field-english").value = findKey(row, "English Language Score") || "";
+            document.getElementById("int-field-computer").value = findKey(row, "Computer Skill Score") || "";
+            document.getElementById("int-field-technical").value = findKey(row, "Technical Score") || "";
+            document.getElementById("int-field-comm").value = findKey(row, "Communication Score") || "";
+            document.getElementById("int-field-rec-ctc").value = findKey(row, "Recommended CTC") || "";
+            document.getElementById("int-field-feedback").value = findKey(row, "Interviewer Feedback") || "";
+
+            const openedNow = formatNowIndianDateTime();
+            const isLocked = isInterviewSubmitted(row);
+            const loggedDate = (!isLocked) ? openedNow.dateStr : formatIndianDate(findKey(row, "Interview Date") || openedNow.dateStr);
+            const loggedTime = (!isLocked) ? openedNow.timeStr : formatIndianTimeAMPM(findKey(row, "Interview Time") || openedNow.timeStr);
+            activeRow._openedDate = loggedDate;
+            activeRow._openedTime = loggedTime;
+            openStamp.textContent = `Opened: ${loggedDate} ${loggedTime}`;
+
+            const submittedAt = findKey(row, "Interviewer Submitted At") || findKey(row, "Updated At") || "";
+            if (isLocked) {
+                warnBox.classList.remove("hidden");
+                warnInfo.textContent = `Important: This evaluation was already submitted${submittedAt ? " on " + submittedAt : ""}. Re-editing is permanently locked.`;
+            } else {
+                warnBox.classList.add("hidden");
+                warnInfo.textContent = "";
+            }
+
+            document.querySelectorAll(".int-eval-input").forEach(el => {
+                el.disabled = isLocked;
+                el.classList.toggle("bg-slate-100", isLocked);
+                el.classList.toggle("text-slate-500", isLocked);
+            });
+            submitBtn.classList.toggle("hidden", isLocked);
+
+            const cvUrl = getCvForCandidate(row);
+            const extLink = document.getElementById("int-cv-external-link");
+            const cvBody = document.getElementById("int-cv-viewer-body");
+            if (cvUrl) {
+                extLink.href = cvUrl;
+                extLink.classList.remove("hidden");
+                const previewUrl = extractDrivePreviewUrl(cvUrl);
+                cvBody.innerHTML = `<iframe src="${escHtml(previewUrl)}" class="w-full h-full min-h-[500px] border-0 rounded-xl bg-white" allow="autoplay"></iframe>`;
+            } else {
+                extLink.classList.add("hidden");
+                cvBody.innerHTML = `<div class="text-slate-300">No CV found for Candidate ID <span class="font-mono text-white">${escHtml(cid)}</span> in Hiring_Candidates.</div>`;
+            }
+
+            modal.classList.remove("hidden");
+            if (window.lucide) lucide.createIcons();
+        };
+
+        window.closeInterviewModal = function () {
+            const modal = document.getElementById("int-eval-modal");
+            const cvBody = document.getElementById("int-cv-viewer-body");
+            if (cvBody) cvBody.innerHTML = "";
+            if (modal) modal.classList.add("hidden");
+            activeRow = null;
+        };
+
+        window.submitInterviewEvaluation = async function (event) {
+            event.preventDefault();
+            if (!activeRow) return;
+
+            if (isInterviewSubmitted(activeRow)) {
+                alert("This evaluation is already submitted and locked.");
+                return;
+            }
+
+            if (!confirm("Once submitted, the interview status will be changed to 'Interviewed' and locked. Continue?")) {
+                return;
+            }
+
+            const cid = String(findKey(activeRow, "Candidate ID") || "").trim();
+            const cleanUser = normalizeBackendObject(window.currentUser);
+            const actorName = cleanUser.employeename || cleanUser.name || "Interviewer";
+            const actorRole = (window.currentUser && window.currentUser.role) || "";
+            const nowStamp = formatNowIndianDateTime();
+
+            const data = {
+                "Candidate ID": cid,
+                [findHeader(intHeaders, "Rating (1-5)")]: document.getElementById("int-field-rating").value.trim(),
+                [findHeader(intHeaders, "English Language Score")]: document.getElementById("int-field-english").value.trim(),
+                [findHeader(intHeaders, "Computer Skill Score")]: document.getElementById("int-field-computer").value.trim(),
+                [findHeader(intHeaders, "Technical Score")]: document.getElementById("int-field-technical").value.trim(),
+                [findHeader(intHeaders, "Communication Score")]: document.getElementById("int-field-comm").value.trim(),
+                [findHeader(intHeaders, "Recommended CTC")]: document.getElementById("int-field-rec-ctc").value.trim(),
+                [findHeader(intHeaders, "Recommendation")]: document.getElementById("int-field-rec").value.trim(),
+                [findHeader(intHeaders, "Interview Date")]: activeRow._openedDate || nowStamp.dateStr,
+                [findHeader(intHeaders, "Interview Time")]: activeRow._openedTime || nowStamp.timeStr,
+                [findHeader(intHeaders, "Interviewer Feedback")]: document.getElementById("int-field-feedback").value.trim(),
+                [findHeader(intHeaders, "Status")]: "Interviewed",
+                "Interviewer Submitted At": nowStamp.full,
+                "Interviewer Submitted By": actorName
+            };
+
+            const btn = document.getElementById("int-submit-btn");
+            if (btn) { btn.disabled = true; btn.textContent = "Submitting..."; }
+
+            try {
+                const res = await fetch(endpoint, {
+                    method: "POST",
+                    body: JSON.stringify({
+                        action: "saveHiringRecord",
+                        sheetKey: "INTERVIEWS",
+                        data: data,
+                        actorName: actorName,
+                        actorRole: actorRole
+                    })
+                }).then(r => r.json());
+
+                if (!res.status) throw new Error(res.message || "Failed to submit evaluation.");
+
+                alert("Evaluation submitted and status updated to Interviewed.");
+                window.closeInterviewModal();
+                window.refreshHiringInterviews(false);
+            } catch (err) {
+                alert("Submission error: " + err.message);
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = "Submit Evaluation"; }
+            }
+        };
+
+        window.refreshHiringInterviews(false);
+    })();
+</script>

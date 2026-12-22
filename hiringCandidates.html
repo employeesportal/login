@@ -1,0 +1,1334 @@
+<div class="w-full max-w-7xl mx-auto glass-panel p-4 sm:p-6 rounded-3xl border border-slate-200 shadow-xl bg-white fade-in-up">
+    <!-- Header Section -->
+    <div class="border-b border-slate-200 pb-4 mb-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+                <h3 class="text-lg sm:text-xl font-black tracking-tight text-slate-900 flex items-center gap-2">
+                    <i data-lucide="users" class="text-sky-600 w-5 h-5"></i> Candidates Pipeline Console
+                </h3>
+                <p class="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">
+                    Dynamic Header-Driven Candidate Registry (Hiring_Candidates + DataBase Lookups)
+                </p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+                <button onclick="window.openCandidateModal(null)"
+                    class="px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-black text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+                    <i data-lucide="user-plus" class="w-4 h-4"></i> Add Candidate
+                </button>
+                <button onclick="window.refreshHiringCandidates(true)"
+                    class="px-3.5 py-2.5 bg-slate-950 hover:bg-slate-900 text-white font-black text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh
+                </button>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full flex-wrap">
+            <div class="relative flex-1 min-w-[220px] sm:max-w-sm">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400">
+                    <i data-lucide="search" class="w-4 h-4"></i>
+                </span>
+                <input type="text" id="cnd-search-input" oninput="window.filterHiringCandidates()"
+                    placeholder="Search Candidate ID, name, phone, Req ID..."
+                    class="w-full pl-9 pr-4 py-2 border border-slate-300 rounded-xl text-xs bg-slate-50 font-bold focus:ring-2 focus:ring-sky-500 outline-none text-slate-900">
+            </div>
+
+            <select id="cnd-status-filter" onchange="window.handleStatusSelectFilterChange()"
+                class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-slate-50 font-bold focus:ring-2 focus:ring-sky-500 outline-none">
+                <option value="">All Statuses</option>
+            </select>
+
+            <select id="cnd-qual-filter" onchange="window.filterHiringCandidates()"
+                class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-slate-50 font-bold focus:ring-2 focus:ring-sky-500 outline-none">
+                <option value="">All Qualifications</option>
+            </select>
+
+            <div class="flex items-center gap-1.5">
+                <label for="cnd-date-from" class="text-[10px] font-black uppercase text-slate-500 whitespace-nowrap">From</label>
+                <input type="date" id="cnd-date-from" onchange="window.filterHiringCandidates()"
+                    class="px-2.5 py-2 border border-slate-300 rounded-xl text-xs bg-slate-50 font-mono font-bold focus:ring-2 focus:ring-sky-500 outline-none text-slate-900">
+            </div>
+
+            <div class="flex items-center gap-1.5">
+                <label for="cnd-date-to" class="text-[10px] font-black uppercase text-slate-500 whitespace-nowrap">To</label>
+                <input type="date" id="cnd-date-to" onchange="window.filterHiringCandidates()"
+                    class="px-2.5 py-2 border border-slate-300 rounded-xl text-xs bg-slate-50 font-mono font-bold focus:ring-2 focus:ring-sky-500 outline-none text-slate-900">
+            </div>
+
+            <button onclick="window.clearCandidateFilters()"
+                class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 shrink-0">
+                <i data-lucide="x-circle" class="w-4 h-4 text-sky-600"></i> Clear
+            </button>
+        </div>
+    </div>
+
+    <!-- Clickable Summary Strip -->
+    <div id="cnd-summary-cards" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5"></div>
+
+    <!-- Add / Edit Candidate Modal -->
+    <div id="cnd-form-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl shadow-2xl p-6 relative border border-slate-200">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+                <h4 id="cnd-modal-title" class="text-base font-black text-slate-900">Add Candidate</h4>
+                <button onclick="window.closeCandidateModal()" class="p-1.5 bg-slate-100 hover:bg-slate-200 rounded-full cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4 text-slate-600"></i>
+                </button>
+            </div>
+
+            <form id="cnd-dynamic-form" onsubmit="window.saveHiringCandidate(event)" class="space-y-4">
+                <div id="cnd-dynamic-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs"></div>
+
+                <!-- CV / Resume File Upload (named by Candidate ID) -->
+                <div class="bg-slate-50 border border-slate-300 rounded-2xl p-3.5 space-y-2 text-xs">
+                    <div class="flex items-center justify-between">
+                        <label class="text-[10px] uppercase font-black text-slate-700">Upload / Replace Resume (PDF, DOC, DOCX)</label>
+                        <span id="cnd-existing-cv-badge" class="text-[10px] font-mono text-slate-500"></span>
+                    </div>
+                    <input type="file" id="cnd-cv-file-input" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        class="w-full text-xs font-bold text-slate-700 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-black file:bg-slate-950 file:text-white hover:file:bg-slate-800 cursor-pointer">
+                </div>
+
+                <div class="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-200">
+                    <button type="button" onclick="window.closeCandidateModal()"
+                        class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs rounded-xl cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="submit" id="cnd-save-btn"
+                        class="px-5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-black text-xs rounded-xl shadow-sm cursor-pointer">
+                        Save Candidate
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Candidate Google Form QR Modal -->
+    <div id="cnd-qr-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl p-6 relative border border-slate-200 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                <div>
+                    <h4 class="text-base font-black text-slate-900">Candidate Form QR Code</h4>
+                    <p id="cnd-qr-subtitle" class="text-[11px] font-mono text-sky-700 font-bold"></p>
+                </div>
+                <button onclick="window.closeCandidateQrModal()" class="p-1.5 bg-slate-100 hover:bg-slate-200 rounded-full cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4 text-slate-600"></i>
+                </button>
+            </div>
+
+            <div class="flex flex-col items-center justify-center bg-slate-50 border border-slate-200 rounded-2xl p-5 gap-3">
+                <div id="cnd-qr-canvas-host" class="w-56 h-56 rounded-xl bg-white p-2 border border-slate-200 shadow-sm flex items-center justify-center overflow-hidden"></div>
+                <div class="w-full space-y-1">
+                    <label class="block text-[10px] uppercase font-black text-slate-500">Google Form Link</label>
+                    <input id="cnd-qr-link-input" type="text" readonly
+                        class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white text-[11px] font-mono text-slate-800">
+                </div>
+                <div class="w-full grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    <div class="bg-white border border-slate-200 rounded-xl px-3 py-2">
+                        <span class="block text-[9px] uppercase font-black text-slate-400">Candidate Name</span>
+                        <strong id="cnd-qr-name-lbl" class="text-slate-900 font-bold">--</strong>
+                    </div>
+                    <div class="bg-white border border-slate-200 rounded-xl px-3 py-2">
+                        <span class="block text-[9px] uppercase font-black text-slate-400">Candidate ID</span>
+                        <strong id="cnd-qr-id-lbl" class="font-mono text-sky-700 font-black">--</strong>
+                    </div>
+                </div>
+                <p id="cnd-qr-note" class="text-[10px] text-slate-500 font-bold text-center"></p>
+            </div>
+
+            <div class="flex items-center justify-end gap-2">
+                <button type="button" onclick="window.copyCandidateQrLink()"
+                    class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs rounded-xl cursor-pointer">
+                    Copy Link
+                </button>
+                <button type="button" onclick="window.downloadCandidateQrJpg()"
+                    class="px-3.5 py-2 bg-slate-950 hover:bg-slate-800 text-white font-black text-xs rounded-xl cursor-pointer">
+                    Download JPG
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dual Layout Data Container -->
+    <div id="cnd-data-container" class="w-full bg-white border border-slate-200 rounded-2xl shadow-inner p-2 sm:p-4">
+        <div class="p-10 text-center text-slate-500 font-bold animate-pulse">Loading candidates pipeline...</div>
+    </div>
+</div>
+
+<script>
+    (() => {
+        const endpoint = (typeof HIRING_API_URL !== "undefined" && HIRING_API_URL)
+            || (typeof API_URL !== "undefined" && API_URL)
+            || "https://script.google.com/macros/s/AKfycbx8KKKedog7hDBf1nqM0T8WmB2bb4Fa8DpZunaqGgAhhwoYJ8_gXbju3UlWWbOkp-aE1w/exec";
+
+        const FALLBACK_HEADERS = [
+            "Candidate ID", "Req ID", "Candidate Name", "Phone", "Email",
+            "Qualification", "Total Experience", "Upload Resume", "Resume URL",
+            "Source", "Shortlisting Status", "Interview Date", "Interview Time",
+            "Mode of Inteview", "Updated By", "Updated At"
+        ];
+
+        const FALLBACK_QUALIFICATIONS = [
+            "B.Tech (Electrical)", "B.Tech (Electrical & Electronics)",
+            "B.Tech (Electronics & Communication)", "B.Tech (Mechanical)",
+            "B.Tech (Civil)", "B.Tech (CS or IT)", "B.Tech (Other)",
+            "Diploma (Electrical)", "Diploma (Electronics)", "Diploma (Mechanical)",
+            "Diploma (Civil)", "Diploma (Computer)", "Graduation (Non-Tech)"
+        ];
+
+        const FALLBACK_STATUSES = [
+            "New", "Shortlisted", "Interview Scheduled", "Selected", "On Hold", "Rejected"
+        ];
+
+        const INTERVIEW_MODE_OPTIONS = [
+            "Video conference",
+            "Telephonic",
+            "In-person (HO)",
+            "In-person (RO)"
+        ];
+
+        const READONLY_HEADERS = new Set(["updated by", "updated at", "admin updated by", "admin updated at"]);
+        const CV_URL_HEADERS = new Set(["resume url", "upload resume", "cv url", "cv file name", "upload cv"]);
+        const CANDIDATE_FORM_BASE_URL = "https://docs.google.com/forms/d/e/1FAIpQLSePA1cavxAGA95JPCaA7_TWaObkjlMFRaqnzkd6wgp_MW0CmA/viewform";
+        const QRCODE_LIB_URL = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+
+        let cndHeaders = [];
+        let cndPrimaryKey = "Candidate ID";
+        let cndCache = [];
+        let reqIdsCache = [];
+        let lookupsCache = null;
+        let editingRecord = null;
+        let selectedQuals = new Set();
+        let activeSummaryFilter = "ALL";
+        let activeQrMeta = { candidateId: "", candidateName: "", formUrl: "", qrUrl: "", payload: "" };
+        let qrLibLoadingPromise = null;
+        let sortState = { key: "", dir: "asc" };
+
+        window.toggleCndAccordion = function (id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.toggle("hidden");
+        };
+
+        window.sanitizeTenDigitPhone = function (inputEl) {
+            if (!inputEl) return;
+            inputEl.value = String(inputEl.value || "").replace(/\D/g, "").slice(0, 10);
+        };
+
+        function escHtml(v) {
+            return String(v ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        function findKey(row, target) {
+            const lower = target.toLowerCase();
+            const found = Object.keys(row || {}).find(k => k.toLowerCase() === lower);
+            return found ? row[found] : "";
+        }
+
+        function splitCsvList(val) {
+            return String(val || "").split(",").map(s => s.trim()).filter(Boolean);
+        }
+
+        function formatIndianDate(val) {
+            const raw = String(val || "").trim();
+            if (!raw) return "--";
+            const datePart = raw.split(/[T ]/)[0];
+            if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+                const [y, m, d] = datePart.split("-");
+                return `${d}/${m}/${y}`;
+            }
+            if (/^\d{2}[-/]\d{2}[-/]\d{2,4}$/.test(datePart)) {
+                const [d, m, y] = datePart.split(/[-/]/);
+                const fullYear = y.length === 2 ? `20${y}` : y;
+                return `${d.padStart(2, "0")}/${m.padStart(2, "0")}/${fullYear}`;
+            }
+            const parsed = new Date(raw);
+            if (!isNaN(parsed.getTime())) {
+                return parsed.toLocaleDateString("en-IN", { day: "2-digit", month: "2-digit", year: "numeric" });
+            }
+            return raw;
+        }
+
+        function parseDateToTimestamp(val) {
+            const iso = normalizeDateForInput(val);
+            if (iso) {
+                const t = new Date(`${iso}T00:00:00`).getTime();
+                return isNaN(t) ? null : t;
+            }
+            const raw = String(val || "").trim();
+            if (!raw) return null;
+            const parsed = new Date(raw);
+            return isNaN(parsed.getTime()) ? null : parsed.getTime();
+        }
+
+        function getRowFilterDateTimestamp(row) {
+            const candidates = [
+                findKey(row, "Interview Date"),
+                findKey(row, "Updated At"),
+                findKey(row, "Timestamp")
+            ];
+            for (const c of candidates) {
+                const t = parseDateToTimestamp(c);
+                if (t !== null) return t;
+            }
+            return null;
+        }
+
+        function formatIndianTimeAMPM(val) {
+            const raw = String(val || "").trim();
+            if (!raw) return "--";
+            const m12 = raw.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)$/i);
+            if (m12) {
+                const h = String(parseInt(m12[1], 10)).padStart(2, "0");
+                const min = m12[2];
+                const sec = m12[3] ? `:${m12[3]}` : "";
+                return `${h}:${min}${sec} ${m12[4].toUpperCase()}`;
+            }
+            const m24 = raw.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+            if (m24) {
+                let hrs = parseInt(m24[1], 10);
+                const mer = hrs >= 12 ? "PM" : "AM";
+                hrs = hrs % 12 || 12;
+                const sec = m24[3] ? `:${m24[3]}` : "";
+                return `${String(hrs).padStart(2, "0")}:${m24[2]}${sec} ${mer}`;
+            }
+            const parsed = new Date(raw);
+            if (!isNaN(parsed.getTime())) {
+                return parsed.toLocaleTimeString("en-IN", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                    hour12: true
+                }).toUpperCase();
+            }
+            return raw;
+        }
+
+        function formatIndianDateTimeAMPM(val) {
+            const raw = String(val || "").trim();
+            if (!raw) return "--";
+            if (raw.includes("T")) {
+                const [dPart, tPart] = raw.split("T");
+                return `${formatIndianDate(dPart)} ${formatIndianTimeAMPM(tPart.replace(/Z$/i, ""))}`;
+            }
+            const parsed = new Date(raw);
+            if (!isNaN(parsed.getTime()) && !/^\d{2}[-/]\d{2}[-/]\d{4}$/.test(raw)) {
+                const dStr = parsed.toLocaleDateString("en-IN", { day: "2-digit", month: "2-digit", year: "numeric" });
+                const tStr = parsed.toLocaleTimeString("en-IN", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                    hour12: true
+                }).toUpperCase();
+                return `${dStr} ${tStr}`;
+            }
+            const parts = raw.split(/\s+/);
+            if (parts.length >= 2) {
+                return `${formatIndianDate(parts[0])} ${formatIndianTimeAMPM(parts.slice(1).join(" "))}`;
+            }
+            return formatIndianDate(raw);
+        }
+
+        function normalizeDateForInput(val) {
+            const raw = String(val || "").trim().split(/[T ]/)[0];
+            if (!raw) return "";
+            if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+            const m = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
+            if (m) {
+                const y = m[3].length === 2 ? `20${m[3]}` : m[3];
+                return `${y}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+            }
+            return "";
+        }
+
+        function normalizeTimeForInput(val) {
+            const raw = String(val || "").trim();
+            if (!raw) return "";
+            if (/^\d{2}:\d{2}$/.test(raw)) return raw;
+            const match12 = raw.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
+            if (match12) {
+                let hrs = parseInt(match12[1], 10);
+                const mins = match12[2];
+                const mer = match12[3].toUpperCase();
+                if (mer === "PM" && hrs < 12) hrs += 12;
+                if (mer === "AM" && hrs === 12) hrs = 0;
+                return `${String(hrs).padStart(2, "0")}:${mins}`;
+            }
+            return raw;
+        }
+
+        function formatHeaderValue(header, val) {
+            if (val === "" || val === null || val === undefined) return "--";
+            const lower = String(header || "").toLowerCase();
+            if (lower.includes("timestamp") || lower.endsWith(" at")) {
+                return formatIndianDateTimeAMPM(val);
+            }
+            if (/\bdate\b/.test(lower)) {
+                return formatIndianDate(val);
+            }
+            if (/\btime\b/.test(lower)) {
+                return formatIndianTimeAMPM(val);
+            }
+            return String(val);
+        }
+
+        window.sortCandidatesByHeader = function (headerKey) {
+            if (!headerKey) return;
+            if (sortState.key === headerKey) {
+                sortState.dir = sortState.dir === "asc" ? "desc" : "asc";
+            } else {
+                sortState.key = headerKey;
+                sortState.dir = "asc";
+            }
+            window.filterHiringCandidates();
+        };
+
+        function compareRowsByHeader(a, b, headerKey, dir) {
+            const mult = dir === "desc" ? -1 : 1;
+            const lower = String(headerKey || "").toLowerCase();
+            const valA = headerKey === "__cv__" ? (getRowCvLink(a) ? 1 : 0) : (a[headerKey] ?? "");
+            const valB = headerKey === "__cv__" ? (getRowCvLink(b) ? 1 : 0) : (b[headerKey] ?? "");
+
+            if (headerKey === "__cv__") {
+                return (valA - valB) * mult;
+            }
+
+            if (/\bdate\b/.test(lower) || lower.includes("timestamp") || lower.endsWith(" at")) {
+                const tA = parseDateToTimestamp(valA);
+                const tB = parseDateToTimestamp(valB);
+                if (tA === null && tB === null) return 0;
+                if (tA === null) return 1;
+                if (tB === null) return -1;
+                return (tA - tB) * mult;
+            }
+
+            const numA = Number(String(valA).trim());
+            const numB = Number(String(valB).trim());
+            if (String(valA).trim() !== "" && String(valB).trim() !== "" && !isNaN(numA) && !isNaN(numB)) {
+                return (numA - numB) * mult;
+            }
+
+            return String(valA).localeCompare(String(valB), undefined, { numeric: true, sensitivity: "base" }) * mult;
+        }
+
+        window.buildCandidateIdPreview = function (nameVal, dateVal, existingIds = []) {
+            const initials = String(nameVal || "")
+                .trim()
+                .split(/\s+/)
+                .filter(Boolean)
+                .map(p => p.replace(/[^a-zA-Z0-9]/g, "").charAt(0).toUpperCase())
+                .join("");
+
+            if (!initials) return "";
+
+            let ddmmyy = "";
+            const raw = String(dateVal || "").trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+                const [y, m, d] = raw.split("-");
+                ddmmyy = `${d}${m}${y.slice(-2)}`;
+            } else if (/^\d{2}[/-]\d{2}[/-]\d{2,4}$/.test(raw)) {
+                const parts = raw.split(/[/-]/);
+                ddmmyy = `${parts[0].padStart(2, "0")}${parts[1].padStart(2, "0")}${parts[2].slice(-2)}`;
+            } else {
+                const now = new Date();
+                ddmmyy = `${String(now.getDate()).padStart(2, "0")}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getFullYear()).slice(-2)}`;
+            }
+
+            const base = `CE_${initials}${ddmmyy}`;
+            const used = new Set(existingIds.map(x => String(x || "").trim().toUpperCase()));
+            if (!used.has(base.toUpperCase())) return base;
+
+            let seq = 2;
+            while (used.has(`${base}_${seq}`.toUpperCase())) seq++;
+            return `${base}_${seq}`;
+        };
+
+        window.autoFillCandidateId = function (force = false) {
+            const form = document.getElementById("cnd-dynamic-form");
+            if (!form) return;
+
+            const idInput = form.querySelector(`input[name="${CSS.escape(cndPrimaryKey)}"]`)
+                || form.querySelector('input[name="Candidate ID"]');
+            const nameInput = form.querySelector('input[name="Candidate Name"]');
+            const dateInput = form.querySelector('input[name="Interview Date"]');
+            if (!idInput || idInput.readOnly) return;
+
+            if (!force && idInput.dataset.manualEdit === "true") return;
+
+            const existingIds = (cndCache || []).map(r => findKey(r, cndPrimaryKey));
+            const generated = window.buildCandidateIdPreview(
+                nameInput ? nameInput.value : "",
+                dateInput ? dateInput.value : "",
+                existingIds
+            );
+
+            if (generated) {
+                idInput.value = generated;
+                if (force) idInput.dataset.manualEdit = "false";
+            } else if (force) {
+                alert("Enter Candidate Name first to generate an Auto ID.");
+            }
+        };
+
+        function getLookupsFallback(force) {
+            if (typeof window.getHiringLookups === "function") {
+                return window.getHiringLookups(force);
+            }
+            return fetch(`${endpoint}?action=getHiringLookups`).then(r => r.json()).catch(() => ({ status: false, lists: {}, byKey: {} }));
+        }
+
+        function resolveOptionsFallback(lookups, headerName, fallback) {
+            if (typeof window.resolveLookupOptions === "function") {
+                return window.resolveLookupOptions(lookups, headerName, fallback);
+            }
+            const list = lookups && lookups.lists && lookups.lists[headerName];
+            return Array.isArray(list) && list.length ? list : fallback;
+        }
+
+        function getRowCvLink(row) {
+            if (row && row._cv && row._cv.viewUrl) return row._cv.viewUrl;
+            return findKey(row, "Resume URL") || findKey(row, "CV URL") || findKey(row, "Upload Resume") || "";
+        }
+
+        function getRowStatus(row) {
+            return String(findKey(row, "Shortlisting Status") || findKey(row, "Overall Status") || "").trim();
+        }
+
+        function statusBadge(val) {
+            const s = String(val || "").toLowerCase();
+            if (s.includes("selected") || s.includes("shortlisted")) return "bg-emerald-100 text-emerald-800 border border-emerald-200";
+            if (s.includes("reject")) return "bg-rose-100 text-rose-800 border border-rose-200";
+            if (s.includes("hold") || s.includes("scheduled")) return "bg-amber-100 text-amber-800 border border-amber-200";
+            return "bg-sky-100 text-sky-800 border border-sky-200";
+        }
+
+        function ensureQrCodeLib() {
+            if (typeof window.QRCode === "function") {
+                return Promise.resolve(true);
+            }
+            if (qrLibLoadingPromise) return qrLibLoadingPromise;
+
+            qrLibLoadingPromise = new Promise(resolve => {
+                const existing = document.querySelector(`script[src="${QRCODE_LIB_URL}"]`);
+                if (existing) {
+                    existing.addEventListener("load", () => resolve(typeof window.QRCode === "function"), { once: true });
+                    existing.addEventListener("error", () => resolve(false), { once: true });
+                    return;
+                }
+                const sc = document.createElement("script");
+                sc.src = QRCODE_LIB_URL;
+                sc.async = true;
+                sc.onload = () => resolve(typeof window.QRCode === "function");
+                sc.onerror = () => resolve(false);
+                document.head.appendChild(sc);
+            });
+            return qrLibLoadingPromise;
+        }
+
+        function renderQrIntoHost(host, payload) {
+            if (!host) return null;
+            host.innerHTML = "";
+            if (typeof window.QRCode === "function") {
+                new window.QRCode(host, {
+                    text: payload,
+                    width: 204,
+                    height: 204,
+                    correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.M : undefined
+                });
+                return host.querySelector("canvas") || host.querySelector("img") || null;
+            }
+            const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=10&data=${encodeURIComponent(payload)}`;
+            const img = document.createElement("img");
+            img.src = qrUrl;
+            img.alt = "Candidate Form QR Code";
+            img.className = "w-full h-full object-contain";
+            host.appendChild(img);
+            return img;
+        }
+
+        function triggerJpgBlobDownload(canvas, filename) {
+            if (canvas.toBlob) {
+                canvas.toBlob(blob => {
+                    if (!blob) {
+                        alert("Unable to create JPG file.");
+                        return;
+                    }
+                    const blobUrl = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = blobUrl;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+                }, "image/jpeg", 0.95);
+            } else {
+                const a = document.createElement("a");
+                a.href = canvas.toDataURL("image/jpeg", 0.95);
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            }
+        }
+
+        window.openCandidateQrModal = async function (candidateId, candidateName = "") {
+            const cleanId = String(candidateId || "").trim();
+            const cleanName = String(candidateName || "").trim();
+            const qrPayload = CANDIDATE_FORM_BASE_URL;
+            const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=10&data=${encodeURIComponent(qrPayload)}`;
+
+            activeQrMeta = {
+                candidateId: cleanId,
+                candidateName: cleanName,
+                formUrl: CANDIDATE_FORM_BASE_URL,
+                qrUrl: qrUrl,
+                payload: qrPayload
+            };
+
+            const sub = document.getElementById("cnd-qr-subtitle");
+            const host = document.getElementById("cnd-qr-canvas-host");
+            const inp = document.getElementById("cnd-qr-link-input");
+            const nameLbl = document.getElementById("cnd-qr-name-lbl");
+            const idLbl = document.getElementById("cnd-qr-id-lbl");
+            const note = document.getElementById("cnd-qr-note");
+            const modal = document.getElementById("cnd-qr-modal");
+
+            if (sub) sub.textContent = cleanName ? `${cleanId} · ${cleanName}` : cleanId;
+            if (inp) inp.value = CANDIDATE_FORM_BASE_URL;
+            if (nameLbl) nameLbl.textContent = cleanName || "--";
+            if (idLbl) idLbl.textContent = cleanId || "--";
+            if (note) note.textContent = "QR contains only the Google Form link; Name and ID appear below in text.";
+            if (modal) modal.classList.remove("hidden");
+
+            await ensureQrCodeLib();
+            renderQrIntoHost(host, qrPayload);
+            if (window.lucide) lucide.createIcons();
+        };
+
+        window.closeCandidateQrModal = function () {
+            const modal = document.getElementById("cnd-qr-modal");
+            if (modal) modal.classList.add("hidden");
+        };
+
+        window.copyCandidateQrLink = async function () {
+            const inp = document.getElementById("cnd-qr-link-input");
+            if (!inp || !inp.value) return;
+            try {
+                await navigator.clipboard.writeText(inp.value);
+                alert("Form link copied.");
+            } catch (e) {
+                inp.select();
+                document.execCommand("copy");
+                alert("Form link copied.");
+            }
+        };
+
+        window.downloadCandidateQrJpg = async function () {
+            if (!activeQrMeta.payload) return;
+            const filename = `${activeQrMeta.candidateId || "candidate"}-form-qr.jpg`;
+
+            const drawCard = sourceEl => {
+                const canvas = document.createElement("canvas");
+                const pad = 28;
+                const qrSize = 280;
+                const footerH = 76;
+                canvas.width = qrSize + pad * 2;
+                canvas.height = qrSize + pad * 2 + footerH;
+
+                const ctx = canvas.getContext("2d");
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                ctx.drawImage(sourceEl, pad, pad, qrSize, qrSize);
+
+                ctx.fillStyle = "#0f172a";
+                ctx.font = "bold 16px Arial, sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText(`Candidate Name: ${activeQrMeta.candidateName || "--"}`, canvas.width / 2, qrSize + pad + 26);
+
+                ctx.fillStyle = "#0369a1";
+                ctx.font = "bold 15px monospace";
+                ctx.fillText(`Candidate ID: ${activeQrMeta.candidateId || "--"}`, canvas.width / 2, qrSize + pad + 54);
+
+                triggerJpgBlobDownload(canvas, filename);
+            };
+
+            await ensureQrCodeLib();
+            if (typeof window.QRCode === "function") {
+                const tempHost = document.createElement("div");
+                new window.QRCode(tempHost, {
+                    text: activeQrMeta.payload,
+                    width: 280,
+                    height: 280,
+                    correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.M : undefined
+                });
+                const qrCanvas = tempHost.querySelector("canvas");
+                if (qrCanvas) {
+                    drawCard(qrCanvas);
+                    return;
+                }
+                const qrImg = tempHost.querySelector("img");
+                if (qrImg) {
+                    if (qrImg.complete && qrImg.naturalWidth) {
+                        drawCard(qrImg);
+                    } else {
+                        qrImg.onload = () => drawCard(qrImg);
+                    }
+                    return;
+                }
+            }
+
+            const img = new Image();
+            img.crossOrigin = "anonymous";
+            img.onload = () => drawCard(img);
+            img.onerror = () => alert("Unable to export QR JPG in this browser.");
+            img.src = activeQrMeta.qrUrl;
+        };
+
+        window.refreshHiringCandidates = async function (forceLookups = false) {
+            const container = document.getElementById("cnd-data-container");
+            if (container) {
+                container.innerHTML = `<div class="p-10 text-center text-sky-700 font-bold animate-pulse">Synchronizing Hiring_Candidates & DataBase lookups...</div>`;
+            }
+
+            try {
+                const [cndRes, reqRes, lookupData] = await Promise.all([
+                    fetch(`${endpoint}?action=getHiringSheet&sheetKey=CANDIDATES`).then(r => r.json()),
+                    fetch(`${endpoint}?action=getHiringSheet&sheetKey=REQUIREMENTS`).then(r => r.json()).catch(() => ({ status: false, data: [] })),
+                    getLookupsFallback(forceLookups)
+                ]);
+
+                if (!cndRes.status) throw new Error(cndRes.message || "Failed to read Hiring_Candidates.");
+
+                lookupsCache = lookupData;
+                cndHeaders = Array.isArray(cndRes.headers) && cndRes.headers.length ? cndRes.headers : FALLBACK_HEADERS.slice();
+                cndPrimaryKey = cndRes.primaryKey || "Candidate ID";
+                cndCache = Array.isArray(cndRes.data) ? cndRes.data : [];
+
+                reqIdsCache = (reqRes.status && Array.isArray(reqRes.data))
+                    ? reqRes.data.map(r => String(findKey(r, "Req ID")).trim()).filter(Boolean)
+                    : [];
+
+                populateFilterDropdowns();
+                renderSummaryCards(cndCache);
+                window.filterHiringCandidates();
+            } catch (err) {
+                if (container) {
+                    container.innerHTML = `<div class="p-8 text-center text-rose-700 font-black bg-rose-50 border border-rose-200 rounded-xl">Error: ${escHtml(err.message)}</div>`;
+                }
+            }
+        };
+
+        function populateFilterDropdowns() {
+            const statusSel = document.getElementById("cnd-status-filter");
+            const qualSel = document.getElementById("cnd-qual-filter");
+
+            if (statusSel) {
+                const prev = statusSel.value;
+                const dbStatuses = resolveOptionsFallback(lookupsCache, "Shortlisting Status", FALLBACK_STATUSES);
+                const rowStatuses = cndCache.map(r => getRowStatus(r)).filter(Boolean);
+                const merged = Array.from(new Set([...dbStatuses, ...rowStatuses]));
+                statusSel.innerHTML = `<option value="">All Statuses</option>` + merged.map(s =>
+                    `<option value="${escHtml(s)}" ${prev === s ? "selected" : ""}>${escHtml(s)}</option>`
+                ).join("");
+            }
+
+            if (qualSel) {
+                const prev = qualSel.value;
+                const qualOpts = resolveOptionsFallback(lookupsCache, "Qualification", FALLBACK_QUALIFICATIONS);
+                qualSel.innerHTML = `<option value="">All Qualifications</option>` + qualOpts.map(q =>
+                    `<option value="${escHtml(q)}" ${prev === q ? "selected" : ""}>${escHtml(q)}</option>`
+                ).join("");
+            }
+        }
+
+        function renderSummaryCards(rows) {
+            const box = document.getElementById("cnd-summary-cards");
+            if (!box) return;
+
+            const total = rows.length;
+            const shortlisted = rows.filter(r => getRowStatus(r).toLowerCase().includes("shortlist")).length;
+            const scheduled = rows.filter(r => getRowStatus(r).toLowerCase().includes("schedul")).length;
+            const withCv = rows.filter(r => !!getRowCvLink(r)).length;
+
+            const cardClass = (key, activeClasses, idleClasses) => {
+                const isActive = activeSummaryFilter === key;
+                return `${idleClasses} cursor-pointer transition-all select-none ${isActive ? `ring-2 ${activeClasses} scale-[1.01] shadow-md` : "hover:opacity-90"}`;
+            };
+
+            box.innerHTML = `
+                <div onclick="window.handleSummaryCardClick('ALL')" class="${cardClass("ALL", "ring-sky-500", "bg-slate-900 text-white p-3.5 rounded-2xl")}" title="Click to show all candidates">
+                    <span class="text-[9px] font-black uppercase text-slate-400 block">Total Candidates</span>
+                    <strong class="text-xl font-mono font-black">${total}</strong>
+                </div>
+                <div onclick="window.handleSummaryCardClick('SHORTLISTED')" class="${cardClass("SHORTLISTED", "ring-emerald-600", "bg-emerald-50 border border-emerald-200 p-3.5 rounded-2xl")}" title="Click to filter shortlisted candidates">
+                    <span class="text-[9px] font-black uppercase text-emerald-600 block">Shortlisted</span>
+                    <strong class="text-xl font-mono font-black text-emerald-900">${shortlisted}</strong>
+                </div>
+                <div onclick="window.handleSummaryCardClick('SCHEDULED')" class="${cardClass("SCHEDULED", "ring-amber-600", "bg-amber-50 border border-amber-200 p-3.5 rounded-2xl")}" title="Click to filter scheduled interviews">
+                    <span class="text-[9px] font-black uppercase text-amber-600 block">Scheduled</span>
+                    <strong class="text-xl font-mono font-black text-amber-900">${scheduled}</strong>
+                </div>
+                <div onclick="window.handleSummaryCardClick('WITH_CV')" class="${cardClass("WITH_CV", "ring-sky-600", "bg-sky-50 border border-sky-200 p-3.5 rounded-2xl")}" title="Click to filter candidates with CV attached">
+                    <span class="text-[9px] font-black uppercase text-sky-600 block">CVs Attached</span>
+                    <strong class="text-xl font-mono font-black text-sky-900">${withCv}</strong>
+                </div>
+            `;
+        }
+
+        window.handleSummaryCardClick = function (key) {
+            activeSummaryFilter = (activeSummaryFilter === key && key !== "ALL") ? "ALL" : key;
+            const statusSel = document.getElementById("cnd-status-filter");
+            if (statusSel) {
+                if (activeSummaryFilter === "SHORTLISTED") {
+                    const match = Array.from(statusSel.options).find(o => o.value.toLowerCase().includes("shortlist"));
+                    statusSel.value = match ? match.value : "";
+                } else if (activeSummaryFilter === "SCHEDULED") {
+                    const match = Array.from(statusSel.options).find(o => o.value.toLowerCase().includes("schedul"));
+                    statusSel.value = match ? match.value : "";
+                } else if (activeSummaryFilter === "ALL") {
+                    statusSel.value = "";
+                }
+            }
+            renderSummaryCards(cndCache);
+            window.filterHiringCandidates();
+        };
+
+        window.handleStatusSelectFilterChange = function () {
+            const statusSel = document.getElementById("cnd-status-filter");
+            const val = (statusSel?.value || "").toLowerCase();
+            if (!val) activeSummaryFilter = "ALL";
+            else if (val.includes("shortlist")) activeSummaryFilter = "SHORTLISTED";
+            else if (val.includes("schedul")) activeSummaryFilter = "SCHEDULED";
+            else activeSummaryFilter = "ALL";
+            renderSummaryCards(cndCache);
+            window.filterHiringCandidates();
+        };
+
+        window.clearCandidateFilters = function () {
+            activeSummaryFilter = "ALL";
+            sortState = { key: "", dir: "asc" };
+            ["cnd-search-input", "cnd-status-filter", "cnd-qual-filter", "cnd-date-from", "cnd-date-to"].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = "";
+            });
+            renderSummaryCards(cndCache);
+            window.filterHiringCandidates();
+        };
+
+        window.filterHiringCandidates = function () {
+            const q = (document.getElementById("cnd-search-input")?.value || "").trim().toLowerCase();
+            const status = (document.getElementById("cnd-status-filter")?.value || "").trim().toLowerCase();
+            const qual = (document.getElementById("cnd-qual-filter")?.value || "").trim().toLowerCase();
+            const fromStr = (document.getElementById("cnd-date-from")?.value || "").trim();
+            const toStr = (document.getElementById("cnd-date-to")?.value || "").trim();
+            const fromTs = fromStr ? new Date(`${fromStr}T00:00:00`).getTime() : null;
+            const toTs = toStr ? new Date(`${toStr}T23:59:59`).getTime() : null;
+
+            const filtered = cndCache.filter(row => {
+                const rowStatus = getRowStatus(row).toLowerCase();
+
+                if (activeSummaryFilter === "SHORTLISTED" && !rowStatus.includes("shortlist")) return false;
+                if (activeSummaryFilter === "SCHEDULED" && !rowStatus.includes("schedul")) return false;
+                if (activeSummaryFilter === "WITH_CV" && !getRowCvLink(row)) return false;
+
+                const matchesStatus = !status || rowStatus === status;
+                const rowQuals = splitCsvList(findKey(row, "Qualification")).map(x => x.toLowerCase());
+                const matchesQual = !qual || rowQuals.includes(qual) || String(findKey(row, "Qualification")).toLowerCase().includes(qual);
+                const matchesQuery = !q || Object.values(row).some(val => typeof val !== "object" && String(val || "").toLowerCase().includes(q));
+
+                let matchesDate = true;
+                if (fromTs !== null || toTs !== null) {
+                    const rowTs = getRowFilterDateTimestamp(row);
+                    if (rowTs === null) matchesDate = false;
+                    else {
+                        if (fromTs !== null && rowTs < fromTs) matchesDate = false;
+                        if (toTs !== null && rowTs > toTs) matchesDate = false;
+                    }
+                }
+
+                return matchesStatus && matchesQual && matchesQuery && matchesDate;
+            });
+
+            if (sortState.key) {
+                filtered.sort((a, b) => compareRowsByHeader(a, b, sortState.key, sortState.dir));
+            }
+
+            renderCandidatesTable(filtered);
+        };
+
+        function renderQualChips(val) {
+            const items = splitCsvList(val);
+            if (!items.length) return `<span class="text-slate-400 italic">--</span>`;
+            return items.map(i => `<span class="inline-block bg-sky-50 border border-sky-200 text-sky-800 rounded px-1.5 py-0.5 text-[10px] font-black mr-1 mb-1">${escHtml(i)}</span>`).join("");
+        }
+
+        function sortIndicator(headerKey) {
+            if (sortState.key !== headerKey) {
+                return `<span class="ml-1 text-slate-500 opacity-70">⇅</span>`;
+            }
+            return `<span class="ml-1 text-sky-300">${sortState.dir === "asc" ? "↑" : "↓"}</span>`;
+        }
+
+        function renderCandidatesTable(rows) {
+            const container = document.getElementById("cnd-data-container");
+            if (!container) return;
+
+            if (!rows.length) {
+                container.innerHTML = `<div class="p-10 text-center text-slate-500 font-bold bg-slate-50 rounded-xl">No candidates match the current filter.</div>`;
+                return;
+            }
+
+            const visibleHeaders = cndHeaders.filter(h => !READONLY_HEADERS.has(h.toLowerCase()) && !CV_URL_HEADERS.has(h.toLowerCase()));
+            const thHtml = visibleHeaders.map(h => `
+                <th onclick="window.sortCandidatesByHeader('${escHtml(h)}')"
+                    class="px-3.5 py-3 whitespace-nowrap cursor-pointer hover:bg-slate-800 select-none transition">
+                    ${escHtml(h)}${sortIndicator(h)}
+                </th>
+            `).join("")
+                + `<th onclick="window.sortCandidatesByHeader('__cv__')" class="px-3.5 py-3 whitespace-nowrap cursor-pointer hover:bg-slate-800 select-none transition">CV / Resume${sortIndicator("__cv__")}</th>`
+                + `<th class="px-3.5 py-3 text-center whitespace-nowrap sticky right-0 bg-slate-950">Actions</th>`;
+
+            let desktopRows = "";
+            let mobileCards = "";
+
+            rows.forEach((row, idx) => {
+                const cndId = String(findKey(row, cndPrimaryKey) || "");
+                const cndName = String(findKey(row, "Candidate Name") || "");
+                const cvUrl = getRowCvLink(row);
+                const cardId = `cnd_mob_${idx}`;
+
+                const tds = visibleHeaders.map(h => {
+                    const lower = h.toLowerCase();
+                    const val = row[h] ?? "";
+                    if (lower === cndPrimaryKey.toLowerCase()) {
+                        return `<td class="px-3.5 py-3 font-mono font-black text-sky-700 whitespace-nowrap">${escHtml(val)}</td>`;
+                    }
+                    if (lower === "qualification") {
+                        return `<td class="px-3.5 py-3 max-w-xs">${renderQualChips(val)}</td>`;
+                    }
+                    if (lower.includes("status")) {
+                        return `<td class="px-3.5 py-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded text-[10px] font-black uppercase ${statusBadge(val)}">${escHtml(val || "New")}</span></td>`;
+                    }
+                    const formatted = formatHeaderValue(h, val);
+                    const monoCls = (lower.includes("timestamp") || lower.endsWith(" at") || /\bdate\b/.test(lower) || /\btime\b/.test(lower)) ? "font-mono whitespace-nowrap" : "";
+                    return `<td class="px-3.5 py-3 text-slate-800 max-w-xs break-words ${monoCls}">${escHtml(formatted)}</td>`;
+                }).join("");
+
+                const cvCell = cvUrl
+                    ? `<a href="${escHtml(cvUrl)}" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 rounded-lg text-[10px] font-black"><i data-lucide="file-text" class="w-3 h-3"></i> View CV</a>`
+                    : `<span class="text-[10px] text-slate-400 italic">No CV</span>`;
+
+                desktopRows += `
+                    <tr class="hover:bg-slate-50 align-top">
+                        ${tds}
+                        <td class="px-3.5 py-3 whitespace-nowrap">${cvCell}</td>
+                        <td class="px-3.5 py-3 text-center whitespace-nowrap sticky right-0 bg-white border-l border-slate-100">
+                            <button onclick="window.openCandidateQrModal('${escHtml(cndId)}', '${escHtml(cndName)}')"
+                                class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-black rounded-lg text-[11px] mr-1 cursor-pointer">QR</button>
+                            <button onclick="window.openCandidateModalById('${escHtml(cndId)}')"
+                                class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-black rounded-lg text-[11px] mr-1 cursor-pointer">Edit</button>
+                            <button onclick="window.deleteHiringCandidate('${escHtml(cndId)}')"
+                                class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-black rounded-lg text-[11px] cursor-pointer">Delete</button>
+                        </td>
+                    </tr>
+                `;
+
+                const detailItems = visibleHeaders
+                    .filter(h => h.toLowerCase() !== cndPrimaryKey.toLowerCase() && h.toLowerCase() !== "candidate name")
+                    .map(h => `
+                        <div class="flex justify-between gap-3 border-b border-slate-50 pb-1.5">
+                            <span class="text-[9px] uppercase font-black text-slate-400 shrink-0">${escHtml(h)}</span>
+                            <div class="text-[11px] font-bold text-slate-800 text-right break-words">${h.toLowerCase() === "qualification" ? renderQualChips(row[h]) : escHtml(formatHeaderValue(h, row[h]))}</div>
+                        </div>
+                    `).join("");
+
+                mobileCards += `
+                    <div class="bg-white border border-slate-200 rounded-xl shadow-sm mb-3 overflow-hidden">
+                        <div class="px-4 py-3 bg-slate-50 flex justify-between items-center cursor-pointer" onclick="window.toggleCndAccordion('${cardId}')">
+                            <div class="pr-2">
+                                <strong class="text-xs font-black text-slate-900 block">${escHtml(findKey(row, "Candidate Name") || cndId)}</strong>
+                                <span class="text-[10px] font-mono text-sky-700 font-bold">${escHtml(cndId)}</span>
+                            </div>
+                            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
+                        </div>
+                        <div id="${cardId}" class="hidden p-4 space-y-2.5 border-t border-slate-100">
+                            ${detailItems}
+                            <div class="flex items-center justify-between pt-1">${cvCell}</div>
+                            <div class="flex gap-2 pt-2">
+                                <button onclick="window.openCandidateQrModal('${escHtml(cndId)}', '${escHtml(cndName)}')"
+                                    class="flex-1 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-black rounded-xl text-xs cursor-pointer">QR</button>
+                                <button onclick="window.openCandidateModalById('${escHtml(cndId)}')"
+                                    class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-black rounded-xl text-xs cursor-pointer">Edit</button>
+                                <button onclick="window.deleteHiringCandidate('${escHtml(cndId)}')"
+                                    class="flex-1 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 font-black rounded-xl text-xs cursor-pointer">Delete</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = `
+                <div class="hidden md:block overflow-x-auto max-h-[560px] border border-slate-200 rounded-xl">
+                    <table class="w-full text-left border-collapse text-xs min-w-[1300px]">
+                        <thead>
+                            <tr class="bg-slate-950 text-white font-black uppercase text-[10px] tracking-wider sticky top-0 z-10">
+                                ${thHtml}
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 font-bold bg-white">
+                            ${desktopRows}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="md:hidden flex flex-col">${mobileCards}</div>
+            `;
+
+            if (window.lucide) lucide.createIcons();
+        }
+
+        window.filterCndQualificationChecklist = function () {
+            const term = (document.getElementById("cnd-qual-search")?.value || "").trim().toLowerCase();
+            document.querySelectorAll("[data-cnd-qual-item]").forEach(el => {
+                el.classList.toggle("hidden", !!term && !(el.getAttribute("data-cnd-qual-item") || "").includes(term));
+            });
+        };
+
+        window.toggleCndQualification = function (val, checked) {
+            const v = String(val || "").trim();
+            if (!v) return;
+            if (checked) selectedQuals.add(v);
+            else selectedQuals.delete(v);
+            syncCndQualChips();
+        };
+
+        window.addCndCustomQualification = function () {
+            const inp = document.getElementById("cnd-qual-custom-input");
+            if (!inp) return;
+            splitCsvList(inp.value).forEach(v => selectedQuals.add(v));
+            inp.value = "";
+            renderCndQualGrid();
+            syncCndQualChips();
+        };
+
+        window.removeCndQualChip = function (val) {
+            selectedQuals.delete(val);
+            const cb = document.querySelector(`input[name="cnd-qual-cb"][value="${CSS.escape(val)}"]`);
+            if (cb) cb.checked = false;
+            syncCndQualChips();
+        };
+
+        function syncCndQualChips() {
+            const box = document.getElementById("cnd-qual-chips");
+            if (!box) return;
+            const list = Array.from(selectedQuals);
+            box.innerHTML = list.length
+                ? list.map(v => `<span class="inline-flex items-center gap-1 bg-sky-600 text-white text-[10px] font-black px-2 py-0.5 rounded-lg">${escHtml(v)}<button type="button" onclick="window.removeCndQualChip('${escHtml(v)}')" class="cursor-pointer">×</button></span>`).join("")
+                : `<span class="text-[10px] text-slate-400 italic">Select one or more qualifications from DataBase</span>`;
+        }
+
+        function renderCndQualGrid() {
+            const grid = document.getElementById("cnd-qual-grid");
+            if (!grid) return;
+            const base = resolveOptionsFallback(lookupsCache, "Qualification", FALLBACK_QUALIFICATIONS);
+            const merged = Array.from(new Set([...base, ...Array.from(selectedQuals)]));
+            grid.innerHTML = merged.map(opt => `
+                <label data-cnd-qual-item="${escHtml(opt.toLowerCase())}" class="flex items-center gap-2 p-2 bg-white border border-slate-200 rounded-lg hover:bg-sky-50 cursor-pointer select-none">
+                    <input type="checkbox" name="cnd-qual-cb" value="${escHtml(opt)}" ${selectedQuals.has(opt) ? "checked" : ""}
+                        onchange="window.toggleCndQualification(this.value, this.checked)" class="w-4 h-4 accent-sky-600 rounded shrink-0">
+                    <span class="text-[11px] font-bold text-slate-800 leading-tight">${escHtml(opt)}</span>
+                </label>
+            `).join("");
+        }
+
+        window.openCandidateModalById = function (cndId) {
+            const rec = cndCache.find(r => String(findKey(r, cndPrimaryKey)).trim() === String(cndId).trim());
+            window.openCandidateModal(rec || null);
+        };
+
+        window.openCandidateModal = function (record) {
+            editingRecord = record;
+            const modal = document.getElementById("cnd-form-modal");
+            const title = document.getElementById("cnd-modal-title");
+            const wrap = document.getElementById("cnd-dynamic-fields");
+            const fileInput = document.getElementById("cnd-cv-file-input");
+            const badge = document.getElementById("cnd-existing-cv-badge");
+            if (!modal || !title || !wrap) return;
+
+            if (fileInput) fileInput.value = "";
+            const existingCv = record ? getRowCvLink(record) : "";
+            if (badge) {
+                badge.innerHTML = existingCv
+                    ? `<a href="${escHtml(existingCv)}" target="_blank" class="text-blue-600 underline font-black">Current CV Attached</a>`
+                    : "No CV attached yet";
+            }
+
+            title.innerText = record ? `Edit Candidate (${findKey(record, cndPrimaryKey)})` : "Add Candidate";
+            selectedQuals = new Set(record ? splitCsvList(findKey(record, "Qualification")) : []);
+
+            const editableHeaders = cndHeaders.filter(h => !READONLY_HEADERS.has(h.toLowerCase()) && !CV_URL_HEADERS.has(h.toLowerCase()));
+            wrap.innerHTML = editableHeaders.map(header => {
+                const lower = header.toLowerCase();
+                const val = record ? (record[header] ?? "") : "";
+                const isPk = lower === cndPrimaryKey.toLowerCase();
+
+                if (isPk) {
+                    return `
+                        <div>
+                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(header)}${!record ? " (Auto-Generated)" : ""}</label>
+                            <div class="flex gap-1.5">
+                                <input type="text" name="${escHtml(header)}" value="${escHtml(val)}"
+                                    ${record ? "readonly" : `oninput="this.dataset.manualEdit='true'" placeholder="Auto on Name / Date"`}
+                                    class="flex-1 px-3 py-2 border border-slate-300 rounded-xl font-bold font-mono ${record ? "bg-slate-100 text-slate-500" : "bg-white text-slate-900"}">
+                                ${!record ? `<button type="button" onclick="window.autoFillCandidateId(true)"
+                                    class="px-3 py-2 bg-slate-950 hover:bg-slate-800 text-white font-black text-[10px] uppercase rounded-xl shrink-0 cursor-pointer">Auto</button>` : ""}
+                            </div>
+                        </div>
+                    `;
+                }
+
+                if (lower === "qualification") {
+                    return `
+                        <div class="sm:col-span-2 bg-slate-50 border border-slate-300 rounded-2xl p-3.5 space-y-2.5">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <label class="text-[10px] uppercase font-black text-slate-700">${escHtml(header)} (Multi-Select from DataBase)</label>
+                                <input type="text" id="cnd-qual-search" oninput="window.filterCndQualificationChecklist()" placeholder="Filter qualifications..." class="px-2.5 py-1 border border-slate-300 rounded-lg text-[11px] bg-white font-bold">
+                            </div>
+                            <div id="cnd-qual-chips" class="flex flex-wrap gap-1.5 min-h-[24px]"></div>
+                            <div id="cnd-qual-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-44 overflow-y-auto pr-1"></div>
+                            <div class="flex gap-2 pt-1">
+                                <input type="text" id="cnd-qual-custom-input" placeholder="Add custom qualification..." class="flex-1 px-3 py-1.5 border border-slate-300 rounded-xl text-xs bg-white font-bold">
+                                <button type="button" onclick="window.addCndCustomQualification()" class="px-3 py-1.5 bg-slate-900 text-white font-black text-[11px] rounded-xl cursor-pointer">Add</button>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                if (lower === "phone" || lower.includes("mobile") || lower.includes("contact")) {
+                    const digitsOnly = String(val || "").replace(/\D/g, "").slice(0, 10);
+                    return `
+                        <div>
+                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(header)} (10 digits only)</label>
+                            <input type="tel" name="${escHtml(header)}" value="${escHtml(digitsOnly)}"
+                                inputmode="numeric" pattern="[0-9]{10}" maxlength="10"
+                                oninput="window.sanitizeTenDigitPhone(this)"
+                                placeholder="10-digit mobile number"
+                                class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold bg-white text-slate-900 font-mono">
+                        </div>
+                    `;
+                }
+
+                if (/\btime\b/.test(lower)) {
+                    const timeVal = normalizeTimeForInput(val);
+                    return `
+                        <div>
+                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(header)} (AM/PM)</label>
+                            <input type="time" name="${escHtml(header)}" value="${escHtml(timeVal)}"
+                                class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold bg-white text-slate-900 font-mono">
+                        </div>
+                    `;
+                }
+
+                if (lower.includes("mode")) {
+                    const extraVal = val && !INTERVIEW_MODE_OPTIONS.includes(val) ? val : "";
+                    return `
+                        <div>
+                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(header)}</label>
+                            <select name="${escHtml(header)}" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold">
+                                <option value="">-- Select Mode --</option>
+                                ${extraVal ? `<option value="${escHtml(extraVal)}" selected>${escHtml(extraVal)}</option>` : ""}
+                                ${INTERVIEW_MODE_OPTIONS.map(opt => `<option value="${escHtml(opt)}" ${String(val).toLowerCase() === opt.toLowerCase() ? "selected" : ""}>${escHtml(opt)}</option>`).join("")}
+                            </select>
+                        </div>
+                    `;
+                }
+
+                if (lower === "req id" && reqIdsCache.length) {
+                    const hasVal = !val || reqIdsCache.includes(val);
+                    return `
+                        <div>
+                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(header)}</label>
+                            <select name="${escHtml(header)}" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold">
+                                <option value="">-- Select Req ID --</option>
+                                ${!hasVal ? `<option value="${escHtml(val)}" selected>${escHtml(val)}</option>` : ""}
+                                ${reqIdsCache.map(id => `<option value="${escHtml(id)}" ${val === id ? "selected" : ""}>${escHtml(id)}</option>`).join("")}
+                            </select>
+                        </div>
+                    `;
+                }
+
+                const lookupList = lookupsCache && (
+                    (lookupsCache.lists && lookupsCache.lists[header]) ||
+                    (lookupsCache.byKey && lookupsCache.byKey[lower.replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")])
+                );
+
+                if ((Array.isArray(lookupList) && lookupList.length) || lower.includes("status")) {
+                    const opts = (Array.isArray(lookupList) && lookupList.length) ? lookupList : FALLBACK_STATUSES;
+                    const hasVal = !val || opts.includes(val);
+                    return `
+                        <div>
+                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(header)}</label>
+                            <select name="${escHtml(header)}" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold">
+                                <option value="">-- Select --</option>
+                                ${!hasVal ? `<option value="${escHtml(val)}" selected>${escHtml(val)}</option>` : ""}
+                                ${opts.map(o => `<option value="${escHtml(o)}" ${String(val).toLowerCase() === String(o).toLowerCase() ? "selected" : ""}>${escHtml(o)}</option>`).join("")}
+                            </select>
+                        </div>
+                    `;
+                }
+
+                const isDateField = /\bdate\b/.test(lower);
+                const inputType = isDateField ? "date" : "text";
+                const inputVal = isDateField ? normalizeDateForInput(val) : val;
+                const triggerAutoId = (!record && (lower === "candidate name" || lower === "interview date"))
+                    ? `oninput="window.autoFillCandidateId(false)" onchange="window.autoFillCandidateId(false)"`
+                    : "";
+
+                return `
+                    <div>
+                        <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(header)}${isDateField ? " (DD/MM/YYYY)" : ""}</label>
+                        <input type="${inputType}" name="${escHtml(header)}" value="${escHtml(inputVal)}" ${triggerAutoId}
+                            class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold bg-white text-slate-900">
+                    </div>
+                `;
+            }).join("");
+
+            renderCndQualGrid();
+            syncCndQualChips();
+            modal.classList.remove("hidden");
+            if (window.lucide) lucide.createIcons();
+        };
+
+        window.closeCandidateModal = function () {
+            const modal = document.getElementById("cnd-form-modal");
+            if (modal) modal.classList.add("hidden");
+            editingRecord = null;
+            selectedQuals.clear();
+        };
+
+        function readFileAsBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result || ""));
+                reader.onerror = () => reject(new Error("Could not read selected CV file."));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        window.saveHiringCandidate = async function (event) {
+            event.preventDefault();
+            const form = document.getElementById("cnd-dynamic-form");
+            const btn = document.getElementById("cnd-save-btn");
+            const fileInput = document.getElementById("cnd-cv-file-input");
+            if (!form) return;
+
+            const data = {};
+            new FormData(form).forEach((v, k) => { data[k] = String(v).trim(); });
+
+            Object.keys(data).forEach(k => {
+                const lower = k.toLowerCase();
+                if (/\btime\b/.test(lower) && data[k]) {
+                    data[k] = formatIndianTimeAMPM(data[k]);
+                } else if (/\bdate\b/.test(lower) && data[k]) {
+                    data[k] = formatIndianDate(data[k]);
+                }
+            });
+
+            const phoneHeader = Object.keys(data).find(k => {
+                const l = k.toLowerCase();
+                return l === "phone" || l.includes("mobile") || l.includes("contact");
+            });
+            if (phoneHeader) {
+                const digits = data[phoneHeader].replace(/\D/g, "");
+                if (digits && digits.length !== 10) {
+                    alert("Please enter a valid 10-digit phone number.");
+                    return;
+                }
+                data[phoneHeader] = digits;
+            }
+
+            let candidateId = String(data[cndPrimaryKey] || findKey(data, "Candidate ID") || "").trim();
+            if (!candidateId) {
+                const existingIds = (cndCache || []).map(r => findKey(r, cndPrimaryKey));
+                candidateId = window.buildCandidateIdPreview(
+                    findKey(data, "Candidate Name"),
+                    findKey(data, "Interview Date"),
+                    existingIds
+                );
+                if (!candidateId) {
+                    alert("Please enter Candidate Name so an Auto Candidate ID can be generated.");
+                    return;
+                }
+                data[cndPrimaryKey] = candidateId;
+            }
+
+            const qualHeader = cndHeaders.find(h => h.toLowerCase() === "qualification") || "Qualification";
+            data[qualHeader] = Array.from(selectedQuals).join(", ");
+
+            if (btn) { btn.disabled = true; btn.innerText = "Saving..."; }
+
+            try {
+                const actorName = (window.currentUser && currentUser.employeeName) || "HR/Admin";
+                const actorRole = (window.currentUser && currentUser.role) || "";
+
+                const saveRes = await fetch(endpoint, {
+                    method: "POST",
+                    body: JSON.stringify({
+                        action: "saveHiringRecord",
+                        sheetKey: "CANDIDATES",
+                        data: data,
+                        actorName: actorName,
+                        actorRole: actorRole
+                    })
+                }).then(r => r.json());
+
+                if (!saveRes.status) throw new Error(saveRes.message || "Failed to save candidate.");
+
+                const file = fileInput && fileInput.files && fileInput.files[0];
+                if (file) {
+                    const base64Data = await readFileAsBase64(file);
+                    const upRes = await fetch(endpoint, {
+                        method: "POST",
+                        body: JSON.stringify({
+                            action: "uploadHiringCV",
+                            sheetKey: "CANDIDATES",
+                            candidateId: candidateId,
+                            base64Data: base64Data,
+                            mimeType: file.type || "application/pdf",
+                            originalFileName: file.name,
+                            actorName: actorName
+                        })
+                    }).then(r => r.json());
+                    if (!upRes.status) throw new Error(upRes.message || "CV upload failed.");
+                }
+
+                alert(`Candidate saved successfully (${candidateId}).`);
+                window.closeCandidateModal();
+                window.refreshHiringCandidates(false);
+            } catch (err) {
+                alert("Save error: " + err.message);
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerText = "Save Candidate"; }
+            }
+        };
+
+        window.deleteHiringCandidate = async function (cndId) {
+            if (!cndId || !confirm(`Delete candidate ${cndId}?`)) return;
+            try {
+                const res = await fetch(endpoint, {
+                    method: "POST",
+                    body: JSON.stringify({ action: "deleteHiringRecord", sheetKey: "CANDIDATES", id: cndId })
+                }).then(r => r.json());
+                if (!res.status) throw new Error(res.message || "Delete failed.");
+                window.refreshHiringCandidates(false);
+            } catch (err) {
+                alert("Delete error: " + err.message);
+            }
+        };
+
+        window.refreshHiringCandidates(false);
+    })();
+</script>
