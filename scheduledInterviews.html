@@ -89,7 +89,7 @@
 
             <div class="bg-indigo-50/60 border border-indigo-200 rounded-2xl p-4 space-y-3">
                 <div class="flex items-center justify-between border-b border-indigo-200 pb-2 gap-2 flex-wrap">
-                    <span class="text-[10px] font-black uppercase tracking-wider text-indigo-900">Req ID &amp; Interviewer Appointment</span>
+                    <span class="text-[10px] font-black uppercase tracking-wider text-indigo-900">Req ID, Schedule &amp; Interviewer Appointment</span>
                     <span id="sch-req-preview" class="text-[11px] font-bold text-indigo-700"></span>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -105,7 +105,7 @@
                     <div>
                         <label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Interviewer Name (DataBase)</label>
                         <select id="sch-interviewer-name-select" onchange="window.syncSchInterviewerFromName()"
-                            class="sch-guarded-field w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold">
+                            class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white text-slate-900 font-bold">
                             <option value="">-- Select Interviewer --</option>
                         </select>
                         <input type="text" id="sch-interviewer-name-custom" placeholder="Enter custom Interviewer Name"
@@ -117,6 +117,7 @@
                             class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-slate-100 text-slate-700 font-mono font-bold">
                     </div>
                 </div>
+                <div id="sch-appointment-fields" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1"></div>
             </div>
 
             <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
@@ -192,21 +193,11 @@
             ? HIRING_API_URL
             : "https://script.google.com/macros/s/AKfycbx8KKKedog7hDBf1nqM0T8WmB2bb4Fa8DpZunaqGgAhhwoYJ8_gXbju3UlWWbOkp-aE1w/exec";
 
-        var FALLBACK_INTERVIEWERS = [
-            { id: "DIRO", name: "Viplav Verma" },
-            { id: "PC001Temp", name: "Prachi Chauhan" },
-            { id: "DIRF", name: "Mohd. Adnan Izhar" },
-            { id: "DIRH", name: "Raghwan Rai" },
-            { id: "CE11RA", name: "Rahul Kumar Maurya" },
-            { id: "VPRO", name: "Rahul Singh" },
-            { id: "CE82SA", name: "Sanjay Shukla" }
-        ];
-
         var OPTION_LISTS = {
             "status": ["Scheduled", "Interviewed", "Completed", "Selected", "Rejected", "Hold", "Rescheduled", "No Show", "Cancelled", "Form Submitted"],
             "admin verdit": ["Pending", "Selected", "Rejected", "Hold", "Approved for Offer", "Negotiation", "Offer Sent", "Joined", "Dropped"],
             "recommendation": ["Strong Hire", "Hire", "Hold", "Reject"],
-            "mode": ["Online", "Offline / In-Person", "Telephonic", "Hybrid"],
+            "mode": ["Video Conference", "Telephonic", "In-person (HO)", "In-person (RO)"],
             "round": ["HR Round", "Technical Round 1", "Technical Round 2", "Managerial Round", "Final Round"],
             "offer letter issue status": ["Pending", "Issued", "Accepted", "Declined", "On Hold"],
             "joining status": ["Pending", "Joined", "Deferred", "No Show", "Cancelled"],
@@ -216,11 +207,14 @@
         var DATE_HEADERS = new Set(["interview date", "joining date"]);
         var TIME_HEADERS = new Set(["interview time"]);
 
+        var APPOINTMENT_SECTION_HEADERS = new Set([
+            "interview date", "interview time", "mode", "round"
+        ]);
+
         var CANDIDATE_SECTION_HEADERS = new Set([
             "timestamp", "candidate id", "candidate name", "phone", "email",
             "position applied", "qualification", "total experience", "prefered location",
-            "skill set", "current ctc", "expected ctc", "notice period (days)",
-            "mode", "round", "interview date", "interview time"
+            "skill set", "current ctc", "expected ctc", "notice period (days)"
         ]);
 
         var INTERVIEWER_SECTION_HEADERS = new Set([
@@ -350,20 +344,36 @@
         }
 
         function buildInterviewers(lookups) {
-            var rows = (lookups && Array.isArray(lookups.rows)) ? lookups.rows : [];
-            var headers = (lookups && Array.isArray(lookups.headers)) ? lookups.headers : [];
-            var idHdr = headers.find(function (h) { return /interviewer\s*id|interviwer\s*id/i.test(h); });
-            var nameHdr = headers.find(function (h) { return /interviewer\s*name|interviwer\s*name/i.test(h); });
-            if (idHdr && nameHdr) {
-                var map = new Map();
+            var map = new Map();
+            if (!lookups || !lookups.status) return [];
+
+            var rows = Array.isArray(lookups.rows) ? lookups.rows : [];
+            var headers = Array.isArray(lookups.headers) ? lookups.headers : [];
+
+            var idHdr = headers.find(function (h) {
+                var c = String(h || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+                return c === "interviwerid" || c === "interviewerid";
+            });
+            var nameHdr = headers.find(function (h) {
+                var c = String(h || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+                return c === "interviwername" || c === "interviewername";
+            });
+
+            if (idHdr && nameHdr && rows.length) {
                 rows.forEach(function (r) {
-                    var id = String(r[idHdr] || "").trim();
-                    var name = String(r[nameHdr] || "").trim();
-                    if (id && name) map.set(name.toLowerCase(), { id: id, name: name });
+                    var clean = {};
+                    Object.keys(r || {}).forEach(function (k) {
+                        clean[String(k).toLowerCase().replace(/[^a-z0-9]/g, "")] = r[k];
+                    });
+                    var id = String(r[idHdr] ?? clean.interviwerid ?? clean.interviewerid ?? "").trim();
+                    var name = String(r[nameHdr] ?? clean.interviwername ?? clean.interviewername ?? "").trim();
+                    if (name) {
+                        map.set(name.toLowerCase(), { id: id, name: name });
+                    }
                 });
-                if (map.size) return Array.from(map.values());
             }
-            return FALLBACK_INTERVIEWERS.slice();
+
+            return Array.from(map.values());
         }
 
         window.toggleSchAccordion = function (id) {
@@ -389,7 +399,7 @@
             if (denied) denied.classList.add("hidden");
 
             if (container) {
-                container.innerHTML = '<div class="p-10 text-center text-indigo-700 font-bold animate-pulse">Synchronizing Hiring_Interviews &amp; Hiring_Requirement...</div>';
+                container.innerHTML = '<div class="p-10 text-center text-indigo-700 font-bold animate-pulse">Synchronizing Hiring_Interviews, Hiring_Requirement &amp; DataBase...</div>';
             }
 
             try {
@@ -442,7 +452,10 @@
             }
             if (intSel) {
                 var prevInt = intSel.value;
-                var iVals = Array.from(new Set(schCache.map(function (r) { return String(findKey(r, "Interviewer Name") || findKey(r, "Interviwer Name") || "").trim(); }).filter(Boolean)));
+                var iVals = Array.from(new Set([
+                    ...interviewersList.map(function (item) { return item.name; }),
+                    ...schCache.map(function (r) { return String(findKey(r, "Interviewer Name") || findKey(r, "Interviwer Name") || "").trim(); }).filter(Boolean)
+                ]));
                 intSel.innerHTML = '<option value="">All Interviewers</option>' + iVals.map(function (v) {
                     return '<option value="' + escHtml(v) + '"' + (prevInt === v ? " selected" : "") + '>' + escHtml(v) + '</option>';
                 }).join("");
@@ -696,8 +709,9 @@
                     return '<option value="' + escHtml(item.name) + '" data-id="' + escHtml(item.id) + '"' + (item.name.toLowerCase() === curIntName.toLowerCase() ? " selected" : "") + '>' + escHtml(item.name) + ' (' + escHtml(item.id) + ')</option>';
                 }).join("") +
                 '<option value="__CUSTOM__"' + (curIntName && !intMatched ? " selected" : "") + '>Other / Custom Interviewer...</option>';
-            intSel.disabled = true;
-            intSel.classList.add("bg-slate-100", "text-slate-600");
+            intSel.disabled = false;
+            intSel.classList.remove("bg-slate-100", "text-slate-600");
+            intSel.classList.add("bg-white", "text-slate-900");
 
             if (curIntName && !intMatched) {
                 intCustom.classList.remove("hidden");
@@ -714,9 +728,11 @@
                 intIdInp.value = curIntId || (intSel.selectedOptions[0]?.dataset?.id || "");
             }
 
+            var apptBox = document.getElementById("sch-appointment-fields");
             var cndBox = document.getElementById("sch-candidate-fields");
             var intBox = document.getElementById("sch-interviewer-fields");
             var admBox = document.getElementById("sch-admin-fields");
+            apptBox.innerHTML = "";
             cndBox.innerHTML = "";
             intBox.innerHTML = "";
             admBox.innerHTML = "";
@@ -727,12 +743,14 @@
                 if (META_HEADERS.has(l) || l === "req id" || /interviewer\s*id|interviwer\s*id|interviewer\s*name|interviwer\s*name/.test(l)) return;
 
                 var val = row[h] == null ? "" : row[h];
+                var isAppt = APPOINTMENT_SECTION_HEADERS.has(l);
                 var isCnd = CANDIDATE_SECTION_HEADERS.has(l);
                 var isInt = INTERVIEWER_SECTION_HEADERS.has(l);
-                var section = isCnd ? "candidate" : (isInt ? "interviewer" : "admin");
+                var section = isAppt ? "appointment" : (isCnd ? "candidate" : (isInt ? "interviewer" : "admin"));
                 var card = renderFieldControl(h, val, section, isCnd || isInt);
 
-                if (isCnd) cndBox.insertAdjacentHTML("beforeend", card);
+                if (isAppt) apptBox.insertAdjacentHTML("beforeend", card);
+                else if (isCnd) cndBox.insertAdjacentHTML("beforeend", card);
                 else if (isInt) intBox.insertAdjacentHTML("beforeend", card);
                 else admBox.insertAdjacentHTML("beforeend", card);
             });
@@ -833,11 +851,11 @@
             var reqHdr = schHeaders.find(function (h) { return h.toLowerCase() === "req id"; }) || "Req ID";
             data[reqHdr] = reqVal;
 
-            if (unlockedSections.interviewer) {
-                var intSelVal = (document.getElementById("sch-interviewer-name-select")?.value || "").trim();
-                var intCustomVal = (document.getElementById("sch-interviewer-name-custom")?.value || "").trim();
-                var intNameVal = intSelVal === "__CUSTOM__" ? intCustomVal : intSelVal;
-                var intIdVal = (document.getElementById("sch-interviewer-id-input")?.value || "").trim();
+            var intSelVal = (document.getElementById("sch-interviewer-name-select")?.value || "").trim();
+            var intCustomVal = (document.getElementById("sch-interviewer-name-custom")?.value || "").trim();
+            var intNameVal = intSelVal === "__CUSTOM__" ? intCustomVal : intSelVal;
+            var intIdVal = (document.getElementById("sch-interviewer-id-input")?.value || "").trim();
+            if (unlockedSections.interviewer || intNameVal || intIdVal) {
                 var intNameHdr = schHeaders.find(function (h) { return /interviewer\s*name|interviwer\s*name/i.test(h); }) || "Interviewer Name";
                 var intIdHdr = schHeaders.find(function (h) { return /interviewer\s*id|interviwer\s*id/i.test(h); }) || "Interviewer ID";
                 data[intNameHdr] = intNameVal;
@@ -905,6 +923,10 @@
             }
         };
 
+        function hasValue(val) {
+            return String(val == null ? "" : val).trim() !== "";
+        }
+
         window.openInterviewerHardcopyPdfModal = function (cid) {
             var targetCid = String(cid || window.schActiveCandidateId || "").trim();
             var row = schCache.find(function (r) { return String(findKey(r, "Candidate ID")).trim() === targetCid; });
@@ -915,6 +937,19 @@
             var reqRow = reqMap.get(reqId.toLowerCase()) || {};
             var intName = findKey(row, "Interviewer Name") || findKey(row, "Interviwer Name") || "____________________";
             var intId = findKey(row, "Interviewer ID") || findKey(row, "Interviwer ID") || "__________";
+
+            var ratingVal = findKey(row, "Rating (1-5)");
+            var recVal = findKey(row, "Recommendation");
+            var engVal = findKey(row, "English Language Score");
+            var compVal = findKey(row, "Computer Skill Score");
+            var techVal = findKey(row, "Technical Score");
+            var commVal = findKey(row, "Communication Score");
+            var recCtcVal = findKey(row, "Recommended CTC");
+            var feedbackVal = findKey(row, "Interviewer Feedback");
+            var submittedBy = findKey(row, "Interviewer Submitted By");
+            var submittedAt = findKey(row, "Interviewer Submitted At");
+
+            var hasAnyEval = [ratingVal, recVal, engVal, compVal, techVal, commVal, recCtcVal, feedbackVal].some(hasValue);
 
             var reqItems = [
                 ["Job Title", findKey(reqRow, "Job Title")],
@@ -942,6 +977,42 @@
                 ["Schedule", formatIndianDate(findKey(row, "Interview Date")) + " " + formatIndianTimeAMPM(findKey(row, "Interview Time"))]
             ];
 
+            function renderRatingBox() {
+                if (!hasValue(ratingVal)) {
+                    return '<div class="font-mono font-bold text-slate-800">&#9744; 1 &nbsp; &#9744; 2 &nbsp; &#9744; 3 &nbsp; &#9744; 4 &nbsp; &#9744; 5</div>';
+                }
+                var num = String(ratingVal).trim();
+                var choices = ["1", "2", "3", "4", "5"];
+                if (choices.indexOf(num) !== -1) {
+                    return '<div class="font-mono font-bold text-slate-900">' +
+                        choices.map(function (n) { return (n === num ? "&#9746; " : "&#9744; ") + n; }).join(" &nbsp; ") +
+                        '</div>';
+                }
+                return '<div class="font-bold text-slate-900">' + escHtml(ratingVal) + '</div>';
+            }
+
+            function renderRecBox() {
+                if (!hasValue(recVal)) {
+                    return '<div class="font-mono font-bold text-slate-800">&#9744; Strong Hire &nbsp; &#9744; Hire &nbsp; &#9744; Hold &nbsp; &#9744; Reject</div>';
+                }
+                var norm = String(recVal).trim().toLowerCase();
+                var choices = ["Strong Hire", "Hire", "Hold", "Reject"];
+                var matched = choices.some(function (c) { return c.toLowerCase() === norm; });
+                if (matched) {
+                    return '<div class="font-mono font-bold text-slate-900">' +
+                        choices.map(function (c) { return (c.toLowerCase() === norm ? "&#9746; " : "&#9744; ") + c; }).join(" &nbsp; ") +
+                        '</div>';
+                }
+                return '<div class="font-bold text-slate-900">' + escHtml(recVal) + '</div>';
+            }
+
+            function renderScoreLine(val, blankLine) {
+                if (hasValue(val)) {
+                    return '<div class="font-bold text-slate-900 py-0.5">' + escHtml(val) + '</div>';
+                }
+                return '<div class="border-b border-dashed border-slate-500 h-6">' + (blankLine || "") + '</div>';
+            }
+
             var sheet = document.getElementById("sch-int-pdf-sheet");
             sheet.innerHTML =
                 '<div class="flex items-start justify-between border-b-2 border-slate-900 pb-3">' +
@@ -961,22 +1032,29 @@
                     '</div>' +
                 '</div>' +
                 '<div class="space-y-2">' +
-                    '<div class="text-[10px] font-black uppercase tracking-wider text-emerald-900">Interviewer Evaluation (Fill Manually)</div>' +
+                    '<div class="flex items-center justify-between border-b border-emerald-200 pb-1">' +
+                        '<span class="text-[10px] font-black uppercase tracking-wider text-emerald-900">Interviewer Evaluation ' + (hasAnyEval ? '(Recorded)' : '(Fill Manually)') + '</span>' +
+                        (hasValue(submittedAt) ? '<span class="text-[10px] font-mono text-slate-500">Submitted: ' + escHtml(submittedAt) + '</span>' : '') +
+                    '</div>' +
                     '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 border border-slate-400 rounded-lg p-3.5">' +
-                        '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Rating (1-5)</label><div class="font-mono font-bold text-slate-800">&#9744; 1 &nbsp; &#9744; 2 &nbsp; &#9744; 3 &nbsp; &#9744; 4 &nbsp; &#9744; 5</div></div>' +
-                        '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Recommendation</label><div class="font-mono font-bold text-slate-800">&#9744; Strong Hire &nbsp; &#9744; Hire &nbsp; &#9744; Hold &nbsp; &#9744; Reject</div></div>' +
-                        '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">English Language Score</label><div class="border-b border-dashed border-slate-500 h-6"></div></div>' +
-                        '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Computer Skill Score</label><div class="border-b border-dashed border-slate-500 h-6"></div></div>' +
-                        '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Technical Score</label><div class="border-b border-dashed border-slate-500 h-6"></div></div>' +
-                        '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Communication Score</label><div class="border-b border-dashed border-slate-500 h-6"></div></div>' +
-                        '<div class="sm:col-span-2"><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Recommended CTC</label><div class="border-b border-dashed border-slate-500 h-6"></div></div>' +
-                        '<div class="sm:col-span-2"><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Interviewer Feedback</label><div class="border border-dashed border-slate-400 rounded h-24 p-2"></div></div>' +
+                        '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Rating (1-5)</label>' + renderRatingBox() + '</div>' +
+                        '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Recommendation</label>' + renderRecBox() + '</div>' +
+                        '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">English Language Score</label>' + renderScoreLine(engVal) + '</div>' +
+                        '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Computer Skill Score</label>' + renderScoreLine(compVal) + '</div>' +
+                        '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Technical Score</label>' + renderScoreLine(techVal) + '</div>' +
+                        '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Communication Score</label>' + renderScoreLine(commVal) + '</div>' +
+                        '<div class="sm:col-span-2"><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Recommended CTC</label>' + renderScoreLine(recCtcVal) + '</div>' +
+                        '<div class="sm:col-span-2"><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Interviewer Feedback</label>' +
+                            (hasValue(feedbackVal)
+                                ? '<div class="border border-slate-300 rounded min-h-24 p-2.5 font-bold text-slate-900 whitespace-pre-wrap">' + escHtml(feedbackVal) + '</div>'
+                                : '<div class="border border-dashed border-slate-400 rounded h-24 p-2"></div>') +
+                        '</div>' +
                     '</div>' +
                 '</div>' +
                 '<div class="grid grid-cols-3 gap-4 pt-6 text-[11px]">' +
-                    '<div><strong>Interviewer Sign:</strong> _________________</div>' +
-                    '<div><strong>Date:</strong> ____/____/20__</div>' +
-                    '<div class="text-right"><strong>Time:</strong> ____:____ AM/PM</div>' +
+                    '<div><strong>Interviewer Sign:</strong> ' + (hasValue(submittedBy) ? escHtml(submittedBy) : '_________________') + '</div>' +
+                    '<div><strong>Date:</strong> ' + (hasValue(submittedAt) ? escHtml(formatIndianDate(submittedAt)) : '____/____/20__') + '</div>' +
+                    '<div class="text-right"><strong>Time:</strong> ' + (hasValue(submittedAt) ? escHtml(formatIndianTimeAMPM(submittedAt)) : '____:____ AM/PM') + '</div>' +
                 '</div>';
 
             document.getElementById("sch-int-pdf-modal").classList.remove("hidden");
