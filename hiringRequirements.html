@@ -1,4 +1,5 @@
-<div class="w-full max-w-7xl mx-auto glass-panel p-4 sm:p-6 rounded-3xl border border-slate-200 shadow-xl bg-white fade-in-up">
+<div
+    class="w-full max-w-7xl mx-auto glass-panel p-4 sm:p-6 rounded-3xl border border-slate-200 shadow-xl bg-white fade-in-up">
     <!-- Header Section -->
     <div class="border-b border-slate-200 pb-4 mb-5 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -60,9 +61,12 @@
     <div id="req-summary-cards" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5"></div>
 
     <!-- Cross-Portal Drilldown Drawer / Modal -->
-    <div id="req-portal-detail-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/65 backdrop-blur-sm">
-        <div class="bg-white w-full max-w-5xl max-h-[90vh] overflow-hidden rounded-3xl shadow-2xl border border-slate-200 flex flex-col">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 px-5 py-4 gap-3 bg-slate-50">
+    <div id="req-portal-detail-modal"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/65 backdrop-blur-sm">
+        <div
+            class="bg-white w-full max-w-5xl max-h-[90vh] overflow-hidden rounded-3xl shadow-2xl border border-slate-200 flex flex-col">
+            <div
+                class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 px-5 py-4 gap-3 bg-slate-50">
                 <div>
                     <h4 id="req-detail-title" class="text-base font-black text-slate-900">Portal Details</h4>
                     <p id="req-detail-subtitle" class="text-[11px] font-mono text-slate-500 font-bold"></p>
@@ -85,12 +89,75 @@
         </div>
     </div>
 
+    <!-- Candidate / Interview Quick Detail & Edit Modal (Scheduled-Style View) -->
+    <div id="req-candidate-inspector-modal"
+        class="hidden fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div
+            class="bg-white w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-3xl shadow-2xl p-5 sm:p-6 border border-slate-200 space-y-5 text-xs">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 pb-3 gap-2">
+                <div>
+                    <h4 id="req-cnd-insp-title" class="text-base sm:text-lg font-black text-slate-900">Candidate Details</h4>
+                    <p id="req-cnd-insp-subtitle" class="text-[11px] font-mono text-slate-500 font-bold"></p>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <a id="req-cnd-insp-cv-link" href="#" target="_blank"
+                        class="hidden px-3 py-1.5 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 rounded-xl text-[11px] font-black">
+                        Open CV
+                    </a>
+                    <button type="button" id="req-cnd-insp-edit-toggle" onclick="window.toggleCandidateInspectorEdit()"
+                        class="px-3 py-1.5 bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 rounded-xl text-[11px] font-black cursor-pointer">
+                        Edit Record
+                    </button>
+                    <button type="button" onclick="window.closeCandidateInspectorModal()"
+                        class="p-1.5 bg-slate-100 hover:bg-slate-200 rounded-full cursor-pointer">
+                        <i data-lucide="x" class="w-4 h-4 text-slate-600"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Requirement Context -->
+            <div class="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-3.5 space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-black uppercase tracking-wider text-indigo-900">Requirement Details</span>
+                    <span id="req-cnd-insp-req-chip" class="font-mono text-[10px] font-black bg-white text-indigo-800 border border-indigo-200 px-2 py-0.5 rounded">--</span>
+                </div>
+                <div id="req-cnd-insp-req-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+            </div>
+
+            <!-- Read-Only Scheduled-Style Snapshot -->
+            <div id="req-cnd-insp-view-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 bg-slate-50 border border-slate-200 rounded-2xl p-3.5"></div>
+
+            <!-- Editable Form (hidden until Edit Record is clicked) -->
+            <form id="req-cnd-insp-form" onsubmit="window.saveInspectedCandidateRecord(event)"
+                class="hidden bg-emerald-50/40 border border-emerald-200 rounded-2xl p-4 space-y-4">
+                <div class="flex items-center justify-between border-b border-emerald-200 pb-2">
+                    <span id="req-cnd-insp-form-label" class="text-[10px] font-black uppercase tracking-wider text-emerald-900">Edit Record</span>
+                    <span id="req-cnd-insp-target-sheet" class="text-[10px] font-mono font-bold text-slate-600"></span>
+                </div>
+                <div id="req-cnd-insp-fields" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-emerald-200">
+                    <button type="button" onclick="window.toggleCandidateInspectorEdit(false)"
+                        class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs rounded-xl cursor-pointer">
+                        Cancel Edit
+                    </button>
+                    <button type="submit" id="req-cnd-insp-save-btn"
+                        class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl shadow-sm cursor-pointer">
+                        Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Add / Edit Dynamic Form Modal -->
-    <div id="req-form-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-        <div class="bg-white w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl shadow-2xl p-6 relative border border-slate-200">
+    <div id="req-form-modal"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div
+            class="bg-white w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl shadow-2xl p-6 relative border border-slate-200">
             <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
                 <h4 id="req-modal-title" class="text-base font-black text-slate-900">Add Hiring Requirement</h4>
-                <button onclick="window.closeReqFormModal()" class="p-1.5 bg-slate-100 hover:bg-slate-200 rounded-full cursor-pointer">
+                <button onclick="window.closeReqFormModal()"
+                    class="p-1.5 bg-slate-100 hover:bg-slate-200 rounded-full cursor-pointer">
                     <i data-lucide="x" class="w-4 h-4 text-slate-600"></i>
                 </button>
             </div>
@@ -122,28 +189,12 @@
     (() => {
         const endpoint = (typeof HIRING_API_URL !== "undefined" && HIRING_API_URL)
             || (typeof API_URL !== "undefined" && API_URL)
-            || "https://script.google.com/macros/s/AKfycbx8KKKedog7hDBf1nqM0T8WmB2bb4Fa8DpZunaqGgAhhwoYJ8_gXbju3UlWWbOkp-aE1w/exec";
+            || "https://script.google.com/macros/s/AKfycbxj23wlh4z5CgNUG6rZ4D6ShL9tmNjVGNzD15sroOw4LjVrNZtjNwafA2bfAPoYfL-H/exec";
 
         const FALLBACK_HEADERS = [
             "Req ID", "Job Title", "Department / Project", "Location", "Openings",
             "Experience Required", "Qualification", "Priority", "Hired Count",
             "Created By", "Created At"
-        ];
-
-        const FALLBACK_QUALIFICATIONS = [
-            "B.Tech (Electrical)",
-            "B.Tech (Electrical & Electronics)",
-            "B.Tech (Electronics & Communication)",
-            "B.Tech (Mechanical)",
-            "B.Tech (Civil)",
-            "B.Tech (CS or IT)",
-            "B.Tech (Other)",
-            "Diploma (Electrical)",
-            "Diploma (Electronics)",
-            "Diploma (Mechanical)",
-            "Diploma (Civil)",
-            "Diploma (Computer)",
-            "Graduation (Non-Tech)"
         ];
 
         const READONLY_HEADERS = new Set(["created by", "created at", "updated by", "updated at"]);
@@ -154,7 +205,7 @@
                 return window._hiringLookupsCache;
             }
             try {
-                const res = await fetch(`${endpoint}?action=getHiringLookups`);
+                const res = await fetch(`${endpoint}?action=getHiringLookups`, { redirect: "follow" });
                 const data = await res.json();
                 if (data && data.status) {
                     window._hiringLookupsCache = data;
@@ -179,15 +230,41 @@
             return Array.isArray(byKey) && byKey.length ? byKey : fallback;
         };
 
+        function getDatabaseQualifications(lookups) {
+            if (!lookups || !lookups.status) return [];
+            const exact = lookups.lists && (lookups.lists["Qualifications"] || lookups.lists["Qualification"]);
+            if (Array.isArray(exact)) return exact.filter(Boolean);
+
+            const byKey = lookups.byKey && (lookups.byKey["qualifications"] || lookups.byKey["qualification"]);
+            return Array.isArray(byKey) ? byKey.filter(Boolean) : [];
+        }
+
+        async function postHiringJson(payload) {
+            const res = await fetch(endpoint, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                redirect: "follow",
+                body: JSON.stringify(payload)
+            });
+            const raw = await res.text();
+            try {
+                return JSON.parse(raw);
+            } catch (_) {
+                throw new Error(`Non-JSON response (${res.status}): ${raw.slice(0, 180)}`);
+            }
+        }
+
         let reqHeaders = [];
         let reqPrimaryKey = "Req ID";
         let reqCache = [];
         let cndRowsCache = [];
         let intRowsCache = [];
+        let reqMap = new Map();
         let lookupsCache = null;
         let editingRecord = null;
         let selectedQualifications = new Set();
         let activeDetailContext = { portal: "CANDIDATES", filter: "ALL", file: "hiringCandidates.html" };
+        let inspectedContext = { portal: "CANDIDATES", sheetKey: "CANDIDATES", candidateId: "", isEditing: false };
 
         window.toggleReqAccordion = function (id) {
             const el = document.getElementById(id);
@@ -266,6 +343,165 @@
             });
         }
 
+        function renderCandidateIdButton(cid, colorCls = "text-sky-700") {
+            const clean = String(cid || "").trim();
+            if (!clean) return `<span class="text-slate-400">--</span>`;
+            return `<button type="button" onclick="window.openCandidateInspectorModal('${escHtml(clean)}', '${escHtml(activeDetailContext.portal)}')"
+                class="font-mono font-black ${colorCls} hover:underline cursor-pointer text-left">${escHtml(clean)}</button>`;
+        }
+
+        window.openCandidateInspectorModal = function (candidateId, preferredPortal = "") {
+            const cleanId = String(candidateId || "").trim();
+            if (!cleanId) return;
+
+            const portal = preferredPortal || activeDetailContext.portal || "CANDIDATES";
+            const cndRow = cndRowsCache.find(r => String(findKey(r, "Candidate ID")).trim().toLowerCase() === cleanId.toLowerCase());
+            const intRow = intRowsCache.find(r => String(findKey(r, "Candidate ID")).trim().toLowerCase() === cleanId.toLowerCase());
+
+            const useInterview = (portal === "INTERVIEWS" || portal === "SCHEDULED") ? (intRow || cndRow) : (cndRow || intRow);
+            if (!useInterview) return;
+
+            const isIntRecord = (useInterview === intRow);
+            inspectedContext = {
+                portal: portal,
+                sheetKey: isIntRecord ? "INTERVIEWS" : "CANDIDATES",
+                candidateId: cleanId,
+                isEditing: false
+            };
+
+            const name = findKey(useInterview, "Candidate Name") || (cndRow && findKey(cndRow, "Candidate Name")) || cleanId;
+            const reqId = findKey(useInterview, "Req ID") || (cndRow && findKey(cndRow, "Req ID")) || "";
+
+            document.getElementById("req-cnd-insp-title").textContent = `${name} (${cleanId})`;
+            document.getElementById("req-cnd-insp-subtitle").textContent =
+                `Source: ${isIntRecord ? "Hiring_Interviews" : "Hiring_Candidates"} · Req ID: ${reqId || "--"}`;
+
+            const cvUrl = (cndRow && ((cndRow._cv && cndRow._cv.viewUrl) || findKey(cndRow, "Resume URL") || findKey(cndRow, "CV URL") || findKey(cndRow, "Upload Resume")))
+                || (intRow && ((intRow._cv && intRow._cv.viewUrl) || findKey(intRow, "CV URL") || findKey(intRow, "Resume URL") || ""))
+                || "";
+            const cvLink = document.getElementById("req-cnd-insp-cv-link");
+            if (cvUrl) {
+                cvLink.href = cvUrl;
+                cvLink.classList.remove("hidden");
+            } else {
+                cvLink.classList.add("hidden");
+            }
+
+            // Requirement snapshot
+            const chip = document.getElementById("req-cnd-insp-req-chip");
+            const reqGrid = document.getElementById("req-cnd-insp-req-grid");
+            chip.textContent = reqId || "Not Linked";
+            const reqRow = reqMap.get(String(reqId).toLowerCase());
+            if (reqRow) {
+                const rFields = [
+                    ["Job Title", findKey(reqRow, "Job Title")],
+                    ["Department", findKey(reqRow, "Department / Project")],
+                    ["Location", findKey(reqRow, "Location")],
+                    ["Priority", findKey(reqRow, "Priority")]
+                ];
+                reqGrid.innerHTML = rFields.map(([l, v]) => `
+                    <div class="bg-white p-2 rounded-xl border border-indigo-100">
+                        <span class="text-[9px] uppercase font-black text-indigo-400 block">${escHtml(l)}</span>
+                        <span class="font-bold text-slate-800 break-words">${escHtml(v || "--")}</span>
+                    </div>
+                `).join("");
+            } else {
+                reqGrid.innerHTML = `<div class="col-span-full text-slate-500 italic">No matching requirement row found.</div>`;
+            }
+
+            // Scheduled-style read-only view
+            const viewGrid = document.getElementById("req-cnd-insp-view-grid");
+            const entries = Object.entries(useInterview).filter(([k]) => !k.startsWith("_"));
+            viewGrid.innerHTML = entries.map(([k, v]) => `
+                <div class="bg-white p-2.5 rounded-xl border border-slate-200">
+                    <span class="text-[9px] uppercase font-black text-slate-400 block">${escHtml(k)}</span>
+                    <span class="font-bold text-slate-900 whitespace-pre-wrap break-words">${escHtml(v || "--")}</span>
+                </div>
+            `).join("");
+
+            // Prepare editable form
+            document.getElementById("req-cnd-insp-form-label").textContent =
+                `Edit ${isIntRecord ? "Interview / Verdict Record" : "Candidate Record"}`;
+            document.getElementById("req-cnd-insp-target-sheet").textContent =
+                `Tab: ${isIntRecord ? "Hiring_Interviews" : "Hiring_Candidates"}`;
+
+            const fieldsBox = document.getElementById("req-cnd-insp-fields");
+            fieldsBox.innerHTML = entries
+                .filter(([k]) => !READONLY_HEADERS.has(k.toLowerCase()) && !["admin updated by", "admin updated at"].includes(k.toLowerCase()))
+                .map(([k, v]) => {
+                    const isPk = k.toLowerCase() === "candidate id";
+                    const isFeedback = k.toLowerCase().includes("feedback");
+                    if (isFeedback) {
+                        return `
+                            <div class="sm:col-span-2 md:col-span-3">
+                                <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(k)}</label>
+                                <textarea name="${escHtml(k)}" rows="3" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-medium">${escHtml(v || "")}</textarea>
+                            </div>
+                        `;
+                    }
+                    return `
+                        <div>
+                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(k)}</label>
+                            <input type="text" name="${escHtml(k)}" value="${escHtml(v || "")}" ${isPk ? "readonly" : ""}
+                                class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold ${isPk ? "bg-slate-100 text-slate-500 font-mono" : "bg-white text-slate-900"}">
+                        </div>
+                    `;
+                }).join("");
+
+            window.toggleCandidateInspectorEdit(false);
+            document.getElementById("req-candidate-inspector-modal").classList.remove("hidden");
+            if (window.lucide) lucide.createIcons();
+        };
+
+        window.toggleCandidateInspectorEdit = function (forceState) {
+            const next = typeof forceState === "boolean" ? forceState : !inspectedContext.isEditing;
+            inspectedContext.isEditing = next;
+            const form = document.getElementById("req-cnd-insp-form");
+            const btn = document.getElementById("req-cnd-insp-edit-toggle");
+            if (form) form.classList.toggle("hidden", !next);
+            if (btn) btn.textContent = next ? "Viewing Edit Form" : "Edit Record";
+        };
+
+        window.closeCandidateInspectorModal = function () {
+            const modal = document.getElementById("req-candidate-inspector-modal");
+            if (modal) modal.classList.add("hidden");
+            inspectedContext.isEditing = false;
+        };
+
+        window.saveInspectedCandidateRecord = async function (event) {
+            event.preventDefault();
+            const form = document.getElementById("req-cnd-insp-form");
+            const btn = document.getElementById("req-cnd-insp-save-btn");
+            if (!form) return;
+
+            const data = {};
+            for (const [k, v] of new FormData(form).entries()) {
+                data[k] = String(v).trim();
+            }
+            data["Candidate ID"] = inspectedContext.candidateId;
+
+            if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
+            try {
+                const res = await postHiringJson({
+                    action: "saveHiringRecord",
+                    sheetKey: inspectedContext.sheetKey,
+                    data: data,
+                    actorName: (window.currentUser && currentUser.employeeName) || "HR/Admin",
+                    actorRole: (window.currentUser && currentUser.role) || "ADMIN"
+                });
+                if (!res.status) throw new Error(res.message || "Save failed.");
+
+                alert(res.message || "Record updated.");
+                await window.refreshHiringRequirements(false);
+                window.renderPortalDetailRows();
+                window.openCandidateInspectorModal(inspectedContext.candidateId, inspectedContext.portal);
+            } catch (err) {
+                alert("Save error: " + err.message);
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = "Save Changes"; }
+            }
+        };
+
         window.openPortalDetailModal = function (portal, filterKey = "ALL") {
             const fileMap = {
                 CANDIDATES: "hiringCandidates.html",
@@ -290,7 +526,7 @@
             const jumpBtn = document.getElementById("req-detail-jump-btn");
 
             if (title) title.textContent = titleMap[portal] || "Portal Details";
-            if (sub) sub.textContent = `Source: ${activeDetailContext.file} · Filter: ${filterKey}`;
+            if (sub) sub.textContent = `Source: ${activeDetailContext.file} · Filter: ${filterKey} · Click Candidate ID to inspect/edit`;
             if (search) search.value = "";
             if (jumpBtn) jumpBtn.textContent = `Open ${activeDetailContext.file.replace(".html", "")}`;
 
@@ -342,7 +578,7 @@
                             <tbody class="divide-y divide-slate-200 font-bold">
                                 ${rows.map(r => `
                                     <tr class="hover:bg-slate-50">
-                                        <td class="px-3 py-2.5 font-mono text-sky-700">${escHtml(findKey(r, "Candidate ID") || "--")}</td>
+                                        <td class="px-3 py-2.5">${renderCandidateIdButton(findKey(r, "Candidate ID"), "text-sky-700")}</td>
                                         <td class="px-3 py-2.5 text-slate-900">${escHtml(findKey(r, "Candidate Name") || "--")}</td>
                                         <td class="px-3 py-2.5 font-mono text-indigo-700">${escHtml(findKey(r, "Req ID") || "--")}</td>
                                         <td class="px-3 py-2.5 font-mono">${escHtml(findKey(r, "Phone") || "--")}</td>
@@ -368,7 +604,7 @@
                             <tbody class="divide-y divide-slate-200 font-bold">
                                 ${rows.map(r => `
                                     <tr class="hover:bg-slate-50">
-                                        <td class="px-3 py-2.5 font-mono text-emerald-700">${escHtml(findKey(r, "Candidate ID") || "--")}</td>
+                                        <td class="px-3 py-2.5">${renderCandidateIdButton(findKey(r, "Candidate ID"), "text-emerald-700")}</td>
                                         <td class="px-3 py-2.5 text-slate-900">${escHtml(findKey(r, "Candidate Name") || "--")}</td>
                                         <td class="px-3 py-2.5 font-mono text-indigo-700">${escHtml(findKey(r, "Req ID") || "--")}</td>
                                         <td class="px-3 py-2.5">${escHtml(findKey(r, "Interviewer Name") || findKey(r, "Interviewer ID") || "--")}</td>
@@ -394,7 +630,7 @@
                         <tbody class="divide-y divide-slate-200 font-bold">
                             ${rows.map(r => `
                                 <tr class="hover:bg-slate-50">
-                                    <td class="px-3 py-2.5 font-mono text-rose-700">${escHtml(findKey(r, "Candidate ID") || "--")}</td>
+                                    <td class="px-3 py-2.5">${renderCandidateIdButton(findKey(r, "Candidate ID"), "text-rose-700")}</td>
                                     <td class="px-3 py-2.5 text-slate-900">${escHtml(findKey(r, "Candidate Name") || "--")}</td>
                                     <td class="px-3 py-2.5">${escHtml(findKey(r, "Interviewer Name") || findKey(r, "Interviewer ID") || "Unassigned")}</td>
                                     <td class="px-3 py-2.5 text-rose-700">${escHtml(findKey(r, "Admin Verdit") || "--")}</td>
@@ -487,10 +723,10 @@
 
             try {
                 const [sheetRes, lookupData, cndRes, intRes] = await Promise.all([
-                    fetch(`${endpoint}?action=getHiringSheet&sheetKey=REQUIREMENTS`).then(r => r.json()),
+                    fetch(`${endpoint}?action=getHiringSheet&sheetKey=REQUIREMENTS`, { redirect: "follow" }).then(r => r.json()),
                     window.getHiringLookups(forceLookups),
-                    fetch(`${endpoint}?action=getHiringSheet&sheetKey=CANDIDATES`).then(r => r.json()).catch(() => ({ status: false, data: [] })),
-                    fetch(`${endpoint}?action=getHiringSheet&sheetKey=INTERVIEWS`).then(r => r.json()).catch(() => ({ status: false, data: [] }))
+                    fetch(`${endpoint}?action=getHiringSheet&sheetKey=CANDIDATES`, { redirect: "follow" }).then(r => r.json()).catch(() => ({ status: false, data: [] })),
+                    fetch(`${endpoint}?action=getHiringSheet&sheetKey=INTERVIEWS`, { redirect: "follow" }).then(r => r.json()).catch(() => ({ status: false, data: [] }))
                 ]);
 
                 if (!sheetRes.status) {
@@ -498,12 +734,18 @@
                 }
 
                 lookupsCache = lookupData;
-                const qualOptions = window.resolveLookupOptions(lookupsCache, "Qualification", FALLBACK_QUALIFICATIONS);
+                const qualOptions = getDatabaseQualifications(lookupsCache);
                 populateQualificationFilterDropdown(qualOptions);
 
                 reqHeaders = Array.isArray(sheetRes.headers) && sheetRes.headers.length ? sheetRes.headers : FALLBACK_HEADERS.slice();
                 reqPrimaryKey = sheetRes.primaryKey || "Req ID";
                 reqCache = Array.isArray(sheetRes.data) ? sheetRes.data : [];
+
+                reqMap = new Map();
+                reqCache.forEach(r => {
+                    const rid = String(findKey(r, "Req ID") || "").trim().toLowerCase();
+                    if (rid) reqMap.set(rid, r);
+                });
 
                 cndRowsCache = (cndRes && cndRes.status && Array.isArray(cndRes.data)) ? cndRes.data : [];
                 intRowsCache = (intRes && intRes.status && Array.isArray(intRes.data)) ? intRes.data : [];
@@ -734,21 +976,23 @@
         function renderQualificationPickerBody() {
             const grid = document.getElementById("req-qual-checkbox-grid");
             if (!grid) return;
-            const options = window.resolveLookupOptions(lookupsCache, "Qualification", FALLBACK_QUALIFICATIONS);
+            const options = getDatabaseQualifications(lookupsCache);
             const allOptions = Array.from(new Set([...options, ...Array.from(selectedQualifications)]));
 
-            grid.innerHTML = allOptions.map(opt => {
-                const isChecked = selectedQualifications.has(opt) ? "checked" : "";
-                return `
-                    <label data-qual-item="${escHtml(opt.toLowerCase())}"
-                        class="flex items-center gap-2.5 p-2 bg-white border border-slate-200 rounded-lg hover:bg-indigo-50 cursor-pointer select-none">
-                        <input type="checkbox" name="req-qual-checkbox" value="${escHtml(opt)}" ${isChecked}
-                            onchange="window.toggleQualificationSelection(this.value, this.checked)"
-                            class="w-4 h-4 accent-indigo-600 rounded shrink-0">
-                        <span class="text-[11px] font-bold text-slate-800 leading-tight">${escHtml(opt)}</span>
-                    </label>
-                `;
-            }).join("");
+            grid.innerHTML = allOptions.length
+                ? allOptions.map(opt => {
+                    const isChecked = selectedQualifications.has(opt) ? "checked" : "";
+                    return `
+                        <label data-qual-item="${escHtml(opt.toLowerCase())}"
+                            class="flex items-center gap-2.5 p-2 bg-white border border-slate-200 rounded-lg hover:bg-indigo-50 cursor-pointer select-none">
+                            <input type="checkbox" name="req-qual-checkbox" value="${escHtml(opt)}" ${isChecked}
+                                onchange="window.toggleQualificationSelection(this.value, this.checked)"
+                                class="w-4 h-4 accent-indigo-600 rounded shrink-0">
+                            <span class="text-[11px] font-bold text-slate-800 leading-tight">${escHtml(opt)}</span>
+                        </label>
+                    `;
+                }).join("")
+                : `<div class="col-span-full text-[11px] text-slate-400 italic p-2">No qualifications found in DataBase sheet. Add rows under "Qualifications" and click Refresh.</div>`;
         }
 
         window.openReqFormModalById = function (pkVal) {
@@ -872,11 +1116,7 @@
                     actorRole: (window.currentUser && currentUser.role) || ""
                 };
 
-                const res = await fetch(endpoint, {
-                    method: "POST",
-                    body: JSON.stringify(payload)
-                });
-                const result = await res.json();
+                const result = await postHiringJson(payload);
                 if (!result.status) throw new Error(result.message || "Save failed.");
 
                 alert(result.message || "Requirement saved.");
@@ -897,15 +1137,11 @@
             if (!confirm(`Delete requirement ${pkVal}?`)) return;
 
             try {
-                const res = await fetch(endpoint, {
-                    method: "POST",
-                    body: JSON.stringify({
-                        action: "deleteHiringRecord",
-                        sheetKey: "REQUIREMENTS",
-                        id: pkVal
-                    })
+                const result = await postHiringJson({
+                    action: "deleteHiringRecord",
+                    sheetKey: "REQUIREMENTS",
+                    id: pkVal
                 });
-                const result = await res.json();
                 if (!result.status) throw new Error(result.message || "Delete failed.");
 
                 window.refreshHiringRequirements(false);
