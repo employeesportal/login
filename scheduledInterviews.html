@@ -1,17 +1,19 @@
-<div class="w-full max-w-7xl mx-auto glass-panel p-4 sm:p-6 rounded-3xl border border-slate-200 shadow-xl bg-white fade-in-up" id="sch-portal-root">
+<div class="w-full max-w-7xl mx-auto glass-panel p-4 sm:p-6 rounded-3xl border border-slate-200 shadow-xl bg-white fade-in-up"
+    id="sch-portal-root">
     <!-- Header Section -->
     <div class="border-b border-slate-200 pb-4 mb-5 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
                 <h3 class="text-lg sm:text-xl font-black tracking-tight text-slate-900 flex items-center gap-2">
-                    <i data-lucide="calendar-check-2" class="text-indigo-600 w-5 h-5"></i> Scheduled Interviews Console
+                    <i data-lucide="calendar-check-2" class="text-indigo-600 w-5 h-5"></i> Interviews Console
                 </h3>
                 <p class="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">
                     Admin &amp; HR Only · Full Column Edit, Req ID &amp; Interviewer Allotment
                 </p>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
-                <span id="sch-role-badge" class="px-3 py-1.5 rounded-xl text-[10px] font-mono font-black uppercase bg-indigo-50 text-indigo-800 border border-indigo-200"></span>
+                <span id="sch-role-badge"
+                    class="px-3 py-1.5 rounded-xl text-[10px] font-mono font-black uppercase bg-indigo-50 text-indigo-800 border border-indigo-200"></span>
                 <button type="button" onclick="window.refreshScheduledInterviews(true)"
                     class="px-3.5 py-2.5 bg-slate-950 hover:bg-slate-900 text-white font-black text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
                     <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh
@@ -40,6 +42,17 @@
                 <option value="">All Interviewers</option>
             </select>
 
+            <select id="sch-rec-filter" onchange="window.filterScheduledInterviews()"
+                class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-slate-50 font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
+                <option value="">All Recommendations</option>
+            </select>
+
+            <div class="flex items-center gap-1.5">
+                <label for="sch-interview-date" class="text-[10px] font-black uppercase text-slate-500 whitespace-nowrap">Interview Date</label>
+                <input type="date" id="sch-interview-date" onchange="window.filterScheduledInterviews()"
+                    class="px-2.5 py-2 border border-slate-300 rounded-xl text-xs bg-slate-50 font-mono font-bold focus:ring-2 focus:ring-indigo-500 outline-none text-slate-900">
+            </div>
+
             <button type="button" onclick="window.clearScheduledFilters()"
                 class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 shrink-0">
                 <i data-lucide="x-circle" class="w-4 h-4 text-indigo-600"></i> Clear
@@ -51,7 +64,8 @@
     <div id="sch-summary-cards" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5"></div>
 
     <!-- Access Denied Guard (shown to non-Admin/HR) -->
-    <div id="sch-access-denied" class="hidden p-10 text-center bg-rose-50 border-2 border-rose-200 rounded-2xl space-y-2">
+    <div id="sch-access-denied"
+        class="hidden p-10 text-center bg-rose-50 border-2 border-rose-200 rounded-2xl space-y-2">
         <div class="text-sm font-black uppercase text-rose-800">Access Denied — Admin &amp; HR Only</div>
         <p class="text-xs font-bold text-rose-600">This console is restricted to authorized Admin and HR accounts.</p>
     </div>
@@ -63,11 +77,15 @@
 </div>
 
 <!-- Edit All Columns Modal -->
-<div id="sch-edit-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/70 backdrop-blur-sm">
-    <div class="bg-white w-full max-w-6xl max-h-[94vh] overflow-y-auto rounded-3xl shadow-2xl p-4 sm:p-6 relative border border-slate-200">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 pb-3 mb-4 gap-2">
+<div id="sch-edit-modal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/70 backdrop-blur-sm">
+    <div
+        class="bg-white w-full max-w-6xl max-h-[94vh] overflow-y-auto rounded-3xl shadow-2xl p-4 sm:p-6 relative border border-slate-200">
+        <div
+            class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 pb-3 mb-4 gap-2">
             <div>
-                <h4 id="sch-modal-title" class="text-base sm:text-lg font-black text-slate-900">Edit Scheduled Interview</h4>
+                <h4 id="sch-modal-title" class="text-base sm:text-lg font-black text-slate-900">Edit Scheduled Interview
+                </h4>
                 <p id="sch-modal-subtitle" class="text-[11px] font-mono text-slate-500 font-bold"></p>
             </div>
             <div class="flex items-center gap-2 self-end sm:self-auto">
@@ -75,26 +93,32 @@
                     class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[11px] font-black cursor-pointer flex items-center gap-1">
                     <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Interviewer PDF Form
                 </button>
-                <button type="button" onclick="window.closeScheduledModal()" class="p-2 bg-slate-100 hover:bg-slate-200 rounded-full cursor-pointer">
+                <button type="button" onclick="window.closeScheduledModal()"
+                    class="p-2 bg-slate-100 hover:bg-slate-200 rounded-full cursor-pointer">
                     <i data-lucide="x" class="w-4 h-4 text-slate-600"></i>
                 </button>
             </div>
         </div>
 
         <form id="sch-edit-form" onsubmit="window.saveScheduledInterviewRecord(event)" class="space-y-5 text-xs">
-            <div id="sch-override-banner" class="hidden p-3.5 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-950 font-bold flex items-center justify-between gap-3 flex-wrap">
-                <span>Candidate &amp; Interviewer sections are <strong>unlocked</strong> for this session. Changes will be logged under Admin Updated By/At.</span>
-                <span class="text-[10px] font-mono uppercase bg-amber-200 text-amber-950 px-2 py-0.5 rounded">Override Active</span>
+            <div id="sch-override-banner"
+                class="hidden p-3.5 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-950 font-bold flex items-center justify-between gap-3 flex-wrap">
+                <span>Candidate &amp; Interviewer sections are <strong>unlocked</strong> for this session. Changes will
+                    be logged under Admin Updated By/At.</span>
+                <span class="text-[10px] font-mono uppercase bg-amber-200 text-amber-950 px-2 py-0.5 rounded">Override
+                    Active</span>
             </div>
 
             <div class="bg-indigo-50/60 border border-indigo-200 rounded-2xl p-4 space-y-3">
                 <div class="flex items-center justify-between border-b border-indigo-200 pb-2 gap-2 flex-wrap">
-                    <span class="text-[10px] font-black uppercase tracking-wider text-indigo-900">Req ID, Schedule &amp; Interviewer Appointment</span>
+                    <span class="text-[10px] font-black uppercase tracking-wider text-indigo-900">Req ID, Schedule &amp;
+                        Interviewer Appointment</span>
                     <span id="sch-req-preview" class="text-[11px] font-bold text-indigo-700"></span>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                        <label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Req ID (Available Requirements)</label>
+                        <label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Req ID (Available
+                            Requirements)</label>
                         <select id="sch-req-id-select" onchange="window.handleSchReqIdChange()"
                             class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold">
                             <option value="">-- Select Req ID --</option>
@@ -103,7 +127,8 @@
                             class="hidden mt-1.5 w-full px-3 py-2 border border-indigo-300 rounded-xl bg-white font-mono font-bold">
                     </div>
                     <div>
-                        <label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Interviewer Name (DataBase)</label>
+                        <label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Interviewer Name
+                            (DataBase)</label>
                         <select id="sch-interviewer-name-select" onchange="window.syncSchInterviewerFromName()"
                             class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white text-slate-900 font-bold">
                             <option value="">-- Select Interviewer --</option>
@@ -112,17 +137,20 @@
                             class="hidden mt-1.5 w-full px-3 py-2 border border-emerald-300 rounded-xl bg-white font-bold">
                     </div>
                     <div>
-                        <label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Interviewer ID (Auto / Custom)</label>
+                        <label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Interviewer ID (Auto /
+                            Custom)</label>
                         <input type="text" id="sch-interviewer-id-input" readonly
                             class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-slate-100 text-slate-700 font-mono font-bold">
                     </div>
                 </div>
-                <div id="sch-appointment-fields" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1"></div>
+                <div id="sch-appointment-fields" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+                </div>
             </div>
 
             <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
                 <div class="flex items-center justify-between border-b border-slate-200 pb-2 gap-2 flex-wrap">
-                    <span class="text-[10px] font-black uppercase tracking-wider text-slate-800">Candidate Columns</span>
+                    <span class="text-[10px] font-black uppercase tracking-wider text-slate-800">Candidate
+                        Columns</span>
                     <button type="button" id="sch-unlock-cnd-btn" onclick="window.unlockSectionWithWarning('candidate')"
                         class="px-3 py-1 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded-lg text-[10px] font-black uppercase cursor-pointer">
                         Warn &amp; Unlock Candidate Fields
@@ -133,8 +161,10 @@
 
             <div class="bg-emerald-50/40 border border-emerald-200 rounded-2xl p-4 space-y-3">
                 <div class="flex items-center justify-between border-b border-emerald-200 pb-2 gap-2 flex-wrap">
-                    <span class="text-[10px] font-black uppercase tracking-wider text-emerald-900">Interviewer Evaluation Columns</span>
-                    <button type="button" id="sch-unlock-int-btn" onclick="window.unlockSectionWithWarning('interviewer')"
+                    <span class="text-[10px] font-black uppercase tracking-wider text-emerald-900">Interviewer
+                        Evaluation Columns</span>
+                    <button type="button" id="sch-unlock-int-btn"
+                        onclick="window.unlockSectionWithWarning('interviewer')"
                         class="px-3 py-1 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded-lg text-[10px] font-black uppercase cursor-pointer">
                         Warn &amp; Unlock Interview Fields
                     </button>
@@ -144,7 +174,8 @@
 
             <div class="bg-rose-50/40 border border-rose-200 rounded-2xl p-4 space-y-3">
                 <div class="flex items-center justify-between border-b border-rose-200 pb-2 gap-2 flex-wrap">
-                    <span class="text-[10px] font-black uppercase tracking-wider text-rose-900">Final Verdict, CTC, Offer &amp; Joining Details</span>
+                    <span class="text-[10px] font-black uppercase tracking-wider text-rose-900">Final Verdict, CTC,
+                        Offer &amp; Joining Details</span>
                     <span id="sch-audit-stamp" class="text-[10px] font-mono text-slate-600 font-bold"></span>
                 </div>
                 <div id="sch-admin-fields" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
@@ -165,12 +196,15 @@
 </div>
 
 <!-- Hardcopy Interviewer PDF Form Modal (Matches Interviewer Portal Info & Evaluation) -->
-<div id="sch-int-pdf-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-4 bg-slate-950/75 backdrop-blur-sm">
-    <div class="bg-white w-full max-w-4xl max-h-[95vh] overflow-y-auto rounded-3xl shadow-2xl p-4 sm:p-6 border border-slate-200">
+<div id="sch-int-pdf-modal"
+    class="hidden fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div
+        class="bg-white w-full max-w-4xl max-h-[95vh] overflow-y-auto rounded-3xl shadow-2xl p-4 sm:p-6 border border-slate-200">
         <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4 gap-2 flex-wrap">
             <div>
                 <h4 class="text-base font-black text-slate-900">Interviewer Hardcopy Assessment Form (PDF)</h4>
-                <p class="text-[11px] text-slate-500 font-bold">Shows Requirement Details, Candidate Snapshot &amp; Interviewer Evaluation Fields</p>
+                <p class="text-[11px] text-slate-500 font-bold">Shows Requirement Details, Candidate Snapshot &amp;
+                    Interviewer Evaluation Fields</p>
             </div>
             <div class="flex items-center gap-2">
                 <button type="button" onclick="window.downloadInterviewerHardcopyPdf()"
@@ -183,7 +217,8 @@
                 </button>
             </div>
         </div>
-        <div id="sch-int-pdf-sheet" class="bg-white text-slate-900 border border-slate-300 rounded-xl p-6 space-y-5 text-xs"></div>
+        <div id="sch-int-pdf-sheet"
+            class="bg-white text-slate-900 border border-slate-300 rounded-xl p-6 space-y-5 text-xs"></div>
     </div>
 </div>
 
@@ -191,7 +226,7 @@
     (function () {
         var endpoint = (typeof HIRING_API_URL !== "undefined" && HIRING_API_URL)
             ? HIRING_API_URL
-            : "https://script.google.com/macros/s/AKfycbx8KKKedog7hDBf1nqM0T8WmB2bb4Fa8DpZunaqGgAhhwoYJ8_gXbju3UlWWbOkp-aE1w/exec";
+            : "https://script.google.com/macros/s/AKfycbxj23wlh4z5CgNUG6rZ4D6ShL9tmNjVGNzD15sroOw4LjVrNZtjNwafA2bfAPoYfL-H/exec";
 
         var OPTION_LISTS = {
             "status": ["Scheduled", "Interviewed", "Completed", "Selected", "Rejected", "Hold", "Rescheduled", "No Show", "Cancelled", "Form Submitted"],
@@ -235,6 +270,7 @@
         var activeRow = null;
         var activeSummaryFilter = "ALL";
         var unlockedSections = { candidate: false, interviewer: false };
+        var sortState = { key: "", dir: "asc" };
 
         window.schActiveCandidateId = "";
 
@@ -247,7 +283,7 @@
                         u = JSON.parse(cached);
                         window.currentUser = u;
                     }
-                } catch (e) {}
+                } catch (e) { }
             }
             return u || null;
         }
@@ -343,6 +379,96 @@
             return d + " " + t;
         }
 
+        function parseShortStampToDate(stampStr) {
+            var s = String(stampStr || "").trim();
+            var m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*(AM|PM))?)?/i);
+            if (!m) return null;
+            var day = parseInt(m[1], 10);
+            var mon = parseInt(m[2], 10) - 1;
+            var yr = parseInt(m[3], 10);
+            if (yr < 100) yr += 2000;
+            var hr = m[4] ? parseInt(m[4], 10) : 0;
+            var min = m[5] ? parseInt(m[5], 10) : 0;
+            var sec = m[6] ? parseInt(m[6], 10) : 0;
+            if (m[7]) {
+                var mer = m[7].toUpperCase();
+                if (mer === "PM" && hr < 12) hr += 12;
+                if (mer === "AM" && hr === 12) hr = 0;
+            }
+            var d = new Date(yr, mon, day, hr, min, sec);
+            return isNaN(d.getTime()) ? null : d;
+        }
+
+        function parseInterviewLog(row) {
+            var feedback = String(findKey(row, "Interviewer Feedback") || "");
+            var startMatch = feedback.match(/Inteview\s*Start\s*:\s*([0-9]{1,2}[-/][0-9]{1,2}[-/][0-9]{2,4}(?:\s+[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?:\s*[AP]M)?)?)/i)
+                || feedback.match(/Interview\s*Start\s*:\s*([0-9]{1,2}[-/][0-9]{1,2}[-/][0-9]{2,4}(?:\s+[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?:\s*[AP]M)?)?)/i);
+            var endMatch = feedback.match(/Interview\s*End\s*:\s*([0-9]{1,2}[-/][0-9]{1,2}[-/][0-9]{2,4}(?:\s+[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?:\s*[AP]M)?)?)/i);
+
+            var startRaw = startMatch ? startMatch[1].trim() : "";
+            var endRaw = endMatch ? endMatch[1].trim() : "";
+            var startDateObj = parseShortStampToDate(startRaw);
+            var endDateObj = parseShortStampToDate(endRaw);
+
+            var durationText = "";
+            if (startDateObj && endDateObj && endDateObj >= startDateObj) {
+                var diffSec = Math.round((endDateObj.getTime() - startDateObj.getTime()) / 1000);
+                var mins = Math.floor(diffSec / 60);
+                var secs = diffSec % 60;
+                durationText = mins > 0 ? (mins + "m " + secs + "s") : (secs + "s");
+            }
+
+            var endDatePart = endRaw ? endRaw.split(/\s+/)[0] : "";
+            var endDateStr = endDatePart ? formatIndianDate(endDatePart) : "";
+            var endIsoDate = endDatePart ? toIsoDateInput(endDatePart) : "";
+            var endTimeRaw = endRaw ? (endRaw.split(/\s+/).slice(1).join(" ") || "") : "";
+            var endTimeStr = endTimeRaw ? formatIndianTimeAMPM(endTimeRaw) : "";
+
+            return {
+                hasEnd: !!endRaw,
+                startRaw: startRaw,
+                endRaw: endRaw,
+                endDateObj: endDateObj,
+                endDateStr: endDateStr,
+                endIsoDate: endIsoDate,
+                endTimeStr: endTimeStr,
+                durationText: durationText
+            };
+        }
+
+        function getSortValue(row, key) {
+            if (key === "cid") return String(findKey(row, "Candidate ID") || "").toLowerCase();
+            if (key === "name") return String(findKey(row, "Candidate Name") || "").toLowerCase();
+            if (key === "reqId") return String(findKey(row, "Req ID") || "").toLowerCase();
+            if (key === "interviewer") return String(findKey(row, "Interviewer Name") || findKey(row, "Interviwer Name") || "").toLowerCase();
+            if (key === "intEnd") {
+                var log = parseInterviewLog(row);
+                if (log.endDateObj) return log.endDateObj.getTime();
+                var schedIso = toIsoDateInput(findKey(row, "Interview Date"));
+                return schedIso ? new Date(schedIso + "T00:00:00").getTime() : 0;
+            }
+            if (key === "rating") return parseFloat(findKey(row, "Rating (1-5)")) || 0;
+            if (key === "rec") return String(findKey(row, "Recommendation") || "").toLowerCase();
+            if (key === "status") return String(findKey(row, "Status") || "").toLowerCase();
+            if (key === "verdict") return String(findKey(row, "Admin Verdit") || "").toLowerCase();
+            return "";
+        }
+
+        window.sortScheduledBy = function (key) {
+            if (sortState.key === key) {
+                sortState.dir = sortState.dir === "asc" ? "desc" : "asc";
+            } else {
+                sortState.key = key;
+                sortState.dir = "asc";
+            }
+            window.filterScheduledInterviews();
+        };
+
+        function sortIcon(key) {
+            if (sortState.key !== key) return '<span class="ml-1 text-slate-500 opacity-70">⇅</span>';
+            return '<span class="ml-1 text-indigo-300">' + (sortState.dir === "asc" ? "↑" : "↓") + '</span>';
+        }
+
         function buildInterviewers(lookups) {
             var map = new Map();
             if (!lookups || !lookups.status) return [];
@@ -404,11 +530,11 @@
 
             try {
                 var responses = await Promise.all([
-                    fetch(endpoint + "?action=getHiringSheet&sheetKey=INTERVIEWS").then(function (r) { return r.json(); }),
-                    fetch(endpoint + "?action=getHiringSheet&sheetKey=REQUIREMENTS").then(function (r) { return r.json(); }).catch(function () { return { status: false, data: [] }; }),
+                    fetch(endpoint + "?action=getHiringSheet&sheetKey=INTERVIEWS", { redirect: "follow" }).then(function (r) { return r.json(); }),
+                    fetch(endpoint + "?action=getHiringSheet&sheetKey=REQUIREMENTS", { redirect: "follow" }).then(function (r) { return r.json(); }).catch(function () { return { status: false, data: [] }; }),
                     (typeof window.getHiringLookups === "function"
                         ? window.getHiringLookups(!!forceLookups)
-                        : fetch(endpoint + "?action=getHiringLookups").then(function (r) { return r.json(); })).catch(function () { return { status: false, rows: [], headers: [] }; })
+                        : fetch(endpoint + "?action=getHiringLookups", { redirect: "follow" }).then(function (r) { return r.json(); })).catch(function () { return { status: false, rows: [], headers: [] }; })
                 ]);
 
                 var intRes = responses[0];
@@ -442,6 +568,7 @@
         function populateScheduledFilters() {
             var statusSel = document.getElementById("sch-status-filter");
             var intSel = document.getElementById("sch-interviewer-filter");
+            var recSel = document.getElementById("sch-rec-filter");
 
             if (statusSel) {
                 var prev = statusSel.value;
@@ -460,6 +587,16 @@
                     return '<option value="' + escHtml(v) + '"' + (prevInt === v ? " selected" : "") + '>' + escHtml(v) + '</option>';
                 }).join("");
             }
+            if (recSel) {
+                var prevRec = recSel.value;
+                var rVals = Array.from(new Set([
+                    ...OPTION_LISTS["recommendation"],
+                    ...schCache.map(function (r) { return String(findKey(r, "Recommendation") || "").trim(); }).filter(Boolean)
+                ]));
+                recSel.innerHTML = '<option value="">All Recommendations</option>' + rVals.map(function (v) {
+                    return '<option value="' + escHtml(v) + '"' + (prevRec === v ? " selected" : "") + '>' + escHtml(v) + '</option>';
+                }).join("");
+            }
         }
 
         function renderScheduledSummaryCards(rows) {
@@ -467,7 +604,7 @@
             if (!box) return;
             var total = rows.length;
             var unassigned = rows.filter(function (r) { return !String(findKey(r, "Interviewer ID") || findKey(r, "Interviwer ID") || "").trim(); }).length;
-            var interviewed = rows.filter(function (r) { return String(findKey(r, "Status") || "").toLowerCase().indexOf("interviewed") !== -1; }).length;
+            var interviewed = rows.filter(function (r) { return String(findKey(r, "Status") || "").toLowerCase().indexOf("interviewed") !== -1 || parseInterviewLog(r).hasEnd; }).length;
             var verdictDone = rows.filter(function (r) { return String(findKey(r, "Admin Verdit") || "").trim() !== ""; }).length;
 
             function cls(k, ring, base) {
@@ -495,7 +632,8 @@
 
         window.clearScheduledFilters = function () {
             activeSummaryFilter = "ALL";
-            ["sch-search-input", "sch-status-filter", "sch-interviewer-filter"].forEach(function (id) {
+            sortState = { key: "", dir: "asc" };
+            ["sch-search-input", "sch-status-filter", "sch-interviewer-filter", "sch-rec-filter", "sch-interview-date"].forEach(function (id) {
                 var el = document.getElementById(id);
                 if (el) el.value = "";
             });
@@ -507,22 +645,42 @@
             var q = (document.getElementById("sch-search-input")?.value || "").trim().toLowerCase();
             var status = (document.getElementById("sch-status-filter")?.value || "").trim().toLowerCase();
             var interviewer = (document.getElementById("sch-interviewer-filter")?.value || "").trim().toLowerCase();
+            var rec = (document.getElementById("sch-rec-filter")?.value || "").trim().toLowerCase();
+            var filterDate = (document.getElementById("sch-interview-date")?.value || "").trim();
 
             var filtered = schCache.filter(function (row) {
                 var rowStatus = String(findKey(row, "Status") || "").trim().toLowerCase();
                 var rowIntName = String(findKey(row, "Interviewer Name") || findKey(row, "Interviwer Name") || "").trim().toLowerCase();
                 var rowIntId = String(findKey(row, "Interviewer ID") || findKey(row, "Interviwer ID") || "").trim();
+                var rowRec = String(findKey(row, "Recommendation") || "").trim().toLowerCase();
                 var rowVerdict = String(findKey(row, "Admin Verdit") || "").trim();
+                var log = parseInterviewLog(row);
 
                 if (activeSummaryFilter === "UNASSIGNED" && rowIntId) return false;
-                if (activeSummaryFilter === "INTERVIEWED" && rowStatus.indexOf("interviewed") === -1) return false;
+                if (activeSummaryFilter === "INTERVIEWED" && !(rowStatus.indexOf("interviewed") !== -1 || log.hasEnd)) return false;
                 if (activeSummaryFilter === "VERDICT_DONE" && !rowVerdict) return false;
 
                 if (status && rowStatus !== status) return false;
                 if (interviewer && rowIntName !== interviewer) return false;
+                if (rec && rowRec !== rec) return false;
+
+                if (filterDate) {
+                    if (!log.endIsoDate || log.endIsoDate !== filterDate) return false;
+                }
+
                 if (q && !Object.values(row).some(function (v) { return typeof v !== "object" && String(v || "").toLowerCase().indexOf(q) !== -1; })) return false;
                 return true;
             });
+
+            if (sortState.key) {
+                var mult = sortState.dir === "desc" ? -1 : 1;
+                filtered.sort(function (a, b) {
+                    var va = getSortValue(a, sortState.key);
+                    var vb = getSortValue(b, sortState.key);
+                    if (typeof va === "number" && typeof vb === "number") return (va - vb) * mult;
+                    return String(va).localeCompare(String(vb), undefined, { numeric: true, sensitivity: "base" }) * mult;
+                });
+            }
 
             renderScheduledTable(filtered);
         };
@@ -544,54 +702,77 @@
                 var reqId = String(findKey(row, "Req ID") || "--");
                 var intName = String(findKey(row, "Interviewer Name") || findKey(row, "Interviwer Name") || "Unassigned");
                 var intId = String(findKey(row, "Interviewer ID") || findKey(row, "Interviwer ID") || "--");
+                var rating = String(findKey(row, "Rating (1-5)") || "--");
+                var rec = String(findKey(row, "Recommendation") || "--");
                 var status = String(findKey(row, "Status") || "Scheduled");
                 var verdict = String(findKey(row, "Admin Verdit") || "--");
-                var dt = formatIndianDate(findKey(row, "Interview Date")) + " " + formatIndianTimeAMPM(findKey(row, "Interview Time"));
+                var log = parseInterviewLog(row);
+
+                var dtHtml = log.hasEnd
+                    ? '<div class="font-bold text-emerald-700">' + escHtml(log.endDateStr) + '</div>' +
+                      '<div class="text-[10px] text-emerald-600">' + escHtml(log.endTimeStr) + (log.durationText ? ' · ' + escHtml(log.durationText) : '') + '</div>' +
+                      '<div class="text-[9px] uppercase text-slate-400">Interview End</div>'
+                    : '<div class="text-slate-700">' + escHtml(formatIndianDate(findKey(row, "Interview Date"))) + '</div>' +
+                      '<div class="text-[10px] text-slate-500">' + escHtml(formatIndianTimeAMPM(findKey(row, "Interview Time"))) + '</div>' +
+                      '<div class="text-[9px] uppercase text-amber-600">Scheduled</div>';
+
                 var cardId = "sch_mob_" + idx;
 
                 desktopRows +=
                     '<tr class="hover:bg-slate-50 align-top">' +
-                        '<td class="px-3.5 py-3 font-mono font-black text-indigo-700 whitespace-nowrap">' + escHtml(cid) + '</td>' +
-                        '<td class="px-3.5 py-3"><strong class="text-slate-900 block">' + escHtml(name) + '</strong><span class="text-[11px] text-slate-500">' + escHtml(findKey(row, "Position Applied") || "--") + '</span></td>' +
-                        '<td class="px-3.5 py-3 font-mono text-[11px] whitespace-nowrap">' + escHtml(reqId) + '</td>' +
-                        '<td class="px-3.5 py-3 whitespace-nowrap"><div class="font-bold text-slate-900">' + escHtml(intName) + '</div><div class="text-[10px] font-mono text-slate-500">' + escHtml(intId) + '</div></td>' +
-                        '<td class="px-3.5 py-3 font-mono text-[11px] whitespace-nowrap">' + escHtml(dt) + '</td>' +
-                        '<td class="px-3.5 py-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-slate-100 text-slate-800 border border-slate-200">' + escHtml(status) + '</span></td>' +
-                        '<td class="px-3.5 py-3 text-rose-700 font-bold max-w-[200px] truncate" title="' + escHtml(verdict) + '">' + escHtml(verdict) + '</td>' +
-                        '<td class="px-3.5 py-3 text-center whitespace-nowrap sticky right-0 bg-white border-l border-slate-100">' +
-                            '<button type="button" onclick="window.openScheduledEditModal(\'' + escHtml(cid) + '\')" class="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-black rounded-xl text-[11px] mr-1 cursor-pointer">Edit</button>' +
-                            '<button type="button" onclick="window.openInterviewerHardcopyPdfModal(\'' + escHtml(cid) + '\')" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-xl text-[11px] cursor-pointer">PDF</button>' +
-                        '</td>' +
+                    '<td class="px-3.5 py-3 font-mono font-black text-indigo-700 whitespace-nowrap">' + escHtml(cid) + '</td>' +
+                    '<td class="px-3.5 py-3"><strong class="text-slate-900 block">' + escHtml(name) + '</strong><span class="text-[11px] text-slate-500">' + escHtml(findKey(row, "Position Applied") || "--") + '</span></td>' +
+                    '<td class="px-3.5 py-3 font-mono text-[11px] whitespace-nowrap">' + escHtml(reqId) + '</td>' +
+                    '<td class="px-3.5 py-3 whitespace-nowrap"><div class="font-bold text-slate-900">' + escHtml(intName) + '</div><div class="text-[10px] font-mono text-slate-500">' + escHtml(intId) + '</div></td>' +
+                    '<td class="px-3.5 py-3 font-mono text-[11px] whitespace-nowrap">' + dtHtml + '</td>' +
+                    '<td class="px-3.5 py-3 font-mono text-[11px] whitespace-nowrap">' + escHtml(rating) + '</td>' +
+                    '<td class="px-3.5 py-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-indigo-50 text-indigo-800 border border-indigo-200">' + escHtml(rec) + '</span></td>' +
+                    '<td class="px-3.5 py-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-slate-100 text-slate-800 border border-slate-200">' + escHtml(status) + '</span></td>' +
+                    '<td class="px-3.5 py-3 text-rose-700 font-bold max-w-[180px] truncate" title="' + escHtml(verdict) + '">' + escHtml(verdict) + '</td>' +
+                    '<td class="px-3.5 py-3 text-center whitespace-nowrap sticky right-0 bg-white border-l border-slate-100">' +
+                    '<button type="button" onclick="window.openScheduledEditModal(\'' + escHtml(cid) + '\')" class="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-black rounded-xl text-[11px] mr-1 cursor-pointer">Edit</button>' +
+                    '<button type="button" onclick="window.openInterviewerHardcopyPdfModal(\'' + escHtml(cid) + '\')" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-xl text-[11px] cursor-pointer">PDF</button>' +
+                    '</td>' +
                     '</tr>';
 
                 mobileCards +=
                     '<div class="bg-white border border-slate-200 rounded-xl shadow-sm mb-3 overflow-hidden">' +
-                        '<div class="px-4 py-3 bg-slate-50 flex justify-between items-center cursor-pointer" onclick="window.toggleSchAccordion(\'' + cardId + '\')">' +
-                            '<div class="pr-2"><strong class="text-xs font-black text-slate-900 block">' + escHtml(name) + '</strong><span class="text-[10px] font-mono text-indigo-700 font-bold">' + escHtml(cid) + ' · ' + escHtml(status) + '</span></div>' +
-                            '<i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>' +
-                        '</div>' +
-                        '<div id="' + cardId + '" class="hidden p-4 space-y-2 text-xs border-t border-slate-100">' +
-                            '<div class="flex justify-between"><span class="text-slate-400 font-bold">Req ID</span><span class="font-mono">' + escHtml(reqId) + '</span></div>' +
-                            '<div class="flex justify-between"><span class="text-slate-400 font-bold">Interviewer</span><span>' + escHtml(intName) + ' (' + escHtml(intId) + ')</span></div>' +
-                            '<div class="flex justify-between"><span class="text-slate-400 font-bold">Verdict</span><span class="text-rose-700 font-bold">' + escHtml(verdict) + '</span></div>' +
-                            '<div class="flex gap-2 pt-2">' +
-                                '<button type="button" onclick="window.openScheduledEditModal(\'' + escHtml(cid) + '\')" class="flex-1 py-2 bg-slate-900 text-white font-black rounded-xl text-xs cursor-pointer">Edit</button>' +
-                                '<button type="button" onclick="window.openInterviewerHardcopyPdfModal(\'' + escHtml(cid) + '\')" class="flex-1 py-2 bg-indigo-600 text-white font-black rounded-xl text-xs cursor-pointer">PDF</button>' +
-                            '</div>' +
-                        '</div>' +
+                    '<div class="px-4 py-3 bg-slate-50 flex justify-between items-center cursor-pointer" onclick="window.toggleSchAccordion(\'' + cardId + '\')">' +
+                    '<div class="pr-2"><strong class="text-xs font-black text-slate-900 block">' + escHtml(name) + '</strong><span class="text-[10px] font-mono text-indigo-700 font-bold">' + escHtml(cid) + ' · ' + escHtml(status) + '</span></div>' +
+                    '<i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>' +
+                    '</div>' +
+                    '<div id="' + cardId + '" class="hidden p-4 space-y-2 text-xs border-t border-slate-100">' +
+                    '<div class="flex justify-between"><span class="text-slate-400 font-bold">Req ID</span><span class="font-mono">' + escHtml(reqId) + '</span></div>' +
+                    '<div class="flex justify-between"><span class="text-slate-400 font-bold">Interviewer</span><span>' + escHtml(intName) + ' (' + escHtml(intId) + ')</span></div>' +
+                    '<div class="flex justify-between"><span class="text-slate-400 font-bold">' + (log.hasEnd ? 'Interview End' : 'Scheduled') + '</span><span class="font-mono">' + (log.hasEnd ? escHtml(log.endDateStr + ' ' + log.endTimeStr) : escHtml(formatIndianDate(findKey(row, "Interview Date")) + ' ' + formatIndianTimeAMPM(findKey(row, "Interview Time")))) + '</span></div>' +
+                    (log.durationText ? '<div class="flex justify-between"><span class="text-slate-400 font-bold">Duration</span><span class="font-mono text-emerald-700">' + escHtml(log.durationText) + '</span></div>' : '') +
+                    '<div class="flex justify-between"><span class="text-slate-400 font-bold">Rating / Rec.</span><span>' + escHtml(rating) + ' · ' + escHtml(rec) + '</span></div>' +
+                    '<div class="flex justify-between"><span class="text-slate-400 font-bold">Verdict</span><span class="text-rose-700 font-bold">' + escHtml(verdict) + '</span></div>' +
+                    '<div class="flex gap-2 pt-2">' +
+                    '<button type="button" onclick="window.openScheduledEditModal(\'' + escHtml(cid) + '\')" class="flex-1 py-2 bg-slate-900 text-white font-black rounded-xl text-xs cursor-pointer">Edit</button>' +
+                    '<button type="button" onclick="window.openInterviewerHardcopyPdfModal(\'' + escHtml(cid) + '\')" class="flex-1 py-2 bg-indigo-600 text-white font-black rounded-xl text-xs cursor-pointer">PDF</button>' +
+                    '</div>' +
+                    '</div>' +
                     '</div>';
             });
 
             container.innerHTML =
                 '<div class="hidden md:block overflow-x-auto max-h-[560px] border border-slate-200 rounded-xl">' +
-                    '<table class="w-full text-left border-collapse text-xs min-w-[1220px]">' +
-                        '<thead><tr class="bg-slate-950 text-white font-black uppercase text-[10px] tracking-wider sticky top-0 z-10">' +
-                            '<th class="px-3.5 py-3">Candidate ID</th><th class="px-3.5 py-3">Candidate &amp; Role</th><th class="px-3.5 py-3">Req ID</th>' +
-                            '<th class="px-3.5 py-3">Interviewer</th><th class="px-3.5 py-3">Interview Date/Time</th><th class="px-3.5 py-3">Status</th>' +
-                            '<th class="px-3.5 py-3">Admin Verdit</th><th class="px-3.5 py-3 text-center sticky right-0 bg-slate-950">Action</th>' +
-                        '</tr></thead>' +
-                        '<tbody class="divide-y divide-slate-200 font-bold bg-white">' + desktopRows + '</tbody>' +
-                    '</table>' +
+                '<table class="w-full text-left border-collapse text-xs min-w-[1320px]">' +
+                '<thead><tr class="bg-slate-950 text-white font-black uppercase text-[10px] tracking-wider sticky top-0 z-10">' +
+                '<th onclick="window.sortScheduledBy(\'cid\')" class="px-3.5 py-3 cursor-pointer hover:bg-slate-800 select-none whitespace-nowrap">Candidate ID' + sortIcon("cid") + '</th>' +
+                '<th onclick="window.sortScheduledBy(\'name\')" class="px-3.5 py-3 cursor-pointer hover:bg-slate-800 select-none whitespace-nowrap">Candidate &amp; Role' + sortIcon("name") + '</th>' +
+                '<th onclick="window.sortScheduledBy(\'reqId\')" class="px-3.5 py-3 cursor-pointer hover:bg-slate-800 select-none whitespace-nowrap">Req ID' + sortIcon("reqId") + '</th>' +
+                '<th onclick="window.sortScheduledBy(\'interviewer\')" class="px-3.5 py-3 cursor-pointer hover:bg-slate-800 select-none whitespace-nowrap">Interviewer' + sortIcon("interviewer") + '</th>' +
+                '<th onclick="window.sortScheduledBy(\'intEnd\')" class="px-3.5 py-3 cursor-pointer hover:bg-slate-800 select-none whitespace-nowrap">Interview Date/Time' + sortIcon("intEnd") + '</th>' +
+                '<th onclick="window.sortScheduledBy(\'rating\')" class="px-3.5 py-3 cursor-pointer hover:bg-slate-800 select-none whitespace-nowrap">Rating' + sortIcon("rating") + '</th>' +
+                '<th onclick="window.sortScheduledBy(\'rec\')" class="px-3.5 py-3 cursor-pointer hover:bg-slate-800 select-none whitespace-nowrap">Rec.' + sortIcon("rec") + '</th>' +
+                '<th onclick="window.sortScheduledBy(\'status\')" class="px-3.5 py-3 cursor-pointer hover:bg-slate-800 select-none whitespace-nowrap">Status' + sortIcon("status") + '</th>' +
+                '<th onclick="window.sortScheduledBy(\'verdict\')" class="px-3.5 py-3 cursor-pointer hover:bg-slate-800 select-none whitespace-nowrap">Admin Verdit' + sortIcon("verdict") + '</th>' +
+                '<th class="px-3.5 py-3 text-center sticky right-0 bg-slate-950">Action</th>' +
+                '</tr></thead>' +
+                '<tbody class="divide-y divide-slate-200 font-bold bg-white">' + desktopRows + '</tbody>' +
+                '</table>' +
                 '</div>' +
                 '<div class="md:hidden flex flex-col">' + mobileCards + '</div>';
 
@@ -609,10 +790,10 @@
                 return '<div>' +
                     '<label class="block text-[10px] uppercase font-black text-slate-600 mb-1">' + escHtml(hdr) + '</label>' +
                     '<div class="flex gap-1.5">' +
-                        '<input type="date" data-hdr="' + escHtml(hdr) + '" data-kind="date" data-section="' + section + '" ' + disabledAttr + ' value="' + escHtml(isoVal) + '" class="sch-dyn-input flex-1 px-2.5 py-2 border border-slate-300 rounded-xl font-mono font-bold ' + baseCls + '">' +
-                        '<input type="text" data-hdr-custom="' + escHtml(hdr) + '" data-section="' + section + '" ' + disabledAttr + ' value="' + escHtml(isoVal ? "" : strVal) + '" placeholder="Custom date" class="sch-dyn-custom w-28 px-2.5 py-2 border border-slate-300 rounded-xl font-bold ' + baseCls + '">' +
+                    '<input type="date" data-hdr="' + escHtml(hdr) + '" data-kind="date" data-section="' + section + '" ' + disabledAttr + ' value="' + escHtml(isoVal) + '" class="sch-dyn-input flex-1 px-2.5 py-2 border border-slate-300 rounded-xl font-mono font-bold ' + baseCls + '">' +
+                    '<input type="text" data-hdr-custom="' + escHtml(hdr) + '" data-section="' + section + '" ' + disabledAttr + ' value="' + escHtml(isoVal ? "" : strVal) + '" placeholder="Custom date" class="sch-dyn-custom w-28 px-2.5 py-2 border border-slate-300 rounded-xl font-bold ' + baseCls + '">' +
                     '</div>' +
-                '</div>';
+                    '</div>';
             }
 
             if (TIME_HEADERS.has(lower)) {
@@ -620,10 +801,10 @@
                 return '<div>' +
                     '<label class="block text-[10px] uppercase font-black text-slate-600 mb-1">' + escHtml(hdr) + '</label>' +
                     '<div class="flex gap-1.5">' +
-                        '<input type="time" data-hdr="' + escHtml(hdr) + '" data-kind="time" data-section="' + section + '" ' + disabledAttr + ' value="' + escHtml(t24) + '" class="sch-dyn-input flex-1 px-2.5 py-2 border border-slate-300 rounded-xl font-mono font-bold ' + baseCls + '">' +
-                        '<input type="text" data-hdr-custom="' + escHtml(hdr) + '" data-section="' + section + '" ' + disabledAttr + ' value="' + escHtml(t24 ? "" : strVal) + '" placeholder="Custom AM/PM" class="sch-dyn-custom w-28 px-2.5 py-2 border border-slate-300 rounded-xl font-bold ' + baseCls + '">' +
+                    '<input type="time" data-hdr="' + escHtml(hdr) + '" data-kind="time" data-section="' + section + '" ' + disabledAttr + ' value="' + escHtml(t24) + '" class="sch-dyn-input flex-1 px-2.5 py-2 border border-slate-300 rounded-xl font-mono font-bold ' + baseCls + '">' +
+                    '<input type="text" data-hdr-custom="' + escHtml(hdr) + '" data-section="' + section + '" ' + disabledAttr + ' value="' + escHtml(t24 ? "" : strVal) + '" placeholder="Custom AM/PM" class="sch-dyn-custom w-28 px-2.5 py-2 border border-slate-300 rounded-xl font-bold ' + baseCls + '">' +
                     '</div>' +
-                '</div>';
+                    '</div>';
             }
 
             if (OPTION_LISTS[lower]) {
@@ -636,18 +817,18 @@
                 return '<div>' +
                     '<label class="block text-[10px] uppercase font-black text-slate-600 mb-1">' + escHtml(hdr) + '</label>' +
                     '<select data-hdr="' + escHtml(hdr) + '" data-kind="select" data-section="' + section + '" ' + disabledAttr + ' onchange="window.toggleSchSelectCustom(this)" class="sch-dyn-input w-full px-3 py-2 border border-slate-300 rounded-xl font-bold ' + baseCls + '">' +
-                        '<option value="">-- Select --</option>' +
-                        opts.map(function (o) { return '<option value="' + escHtml(o) + '"' + (o === selectedVal ? " selected" : "") + '>' + escHtml(o) + '</option>'; }).join("") +
-                        '<option value="__CUSTOM__"' + (selectedVal === "__CUSTOM__" ? " selected" : "") + '>Other / Custom...</option>' +
+                    '<option value="">-- Select --</option>' +
+                    opts.map(function (o) { return '<option value="' + escHtml(o) + '"' + (o === selectedVal ? " selected" : "") + '>' + escHtml(o) + '</option>'; }).join("") +
+                    '<option value="__CUSTOM__"' + (selectedVal === "__CUSTOM__" ? " selected" : "") + '>Other / Custom...</option>' +
                     '</select>' +
                     '<input type="text" data-hdr-custom="' + escHtml(hdr) + '" data-section="' + section + '" ' + disabledAttr + ' value="' + escHtml(customVal) + '" placeholder="Enter custom ' + escHtml(hdr) + '" class="sch-dyn-custom ' + customHiddenCls + ' mt-1.5 w-full px-3 py-2 border border-indigo-300 rounded-xl font-bold ' + baseCls + '">' +
-                '</div>';
+                    '</div>';
             }
 
             return '<div>' +
                 '<label class="block text-[10px] uppercase font-black text-slate-600 mb-1">' + escHtml(hdr) + '</label>' +
                 '<input type="text" data-hdr="' + escHtml(hdr) + '" data-kind="text" data-section="' + section + '" ' + disabledAttr + ' value="' + escHtml(strVal) + '" class="sch-dyn-input w-full px-3 py-2 border border-slate-300 rounded-xl font-bold ' + baseCls + '">' +
-            '</div>';
+                '</div>';
         }
 
         window.toggleSchSelectCustom = function (sel) {
@@ -901,8 +1082,10 @@
             if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
 
             try {
-                var res = await fetch(endpoint, {
+                var resRaw = await fetch(endpoint, {
                     method: "POST",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    redirect: "follow",
                     body: JSON.stringify({
                         action: "saveHiringRecord",
                         sheetKey: "INTERVIEWS",
@@ -910,7 +1093,14 @@
                         actorName: actorName,
                         actorRole: actorRole
                     })
-                }).then(function (r) { return r.json(); });
+                });
+                var rawText = await resRaw.text();
+                var res;
+                try {
+                    res = JSON.parse(rawText);
+                } catch (_) {
+                    throw new Error("Non-JSON response (" + resRaw.status + "): " + rawText.slice(0, 180));
+                }
 
                 if (!res.status) throw new Error(res.message || "Failed to save changes.");
                 alert("Scheduled interview updated successfully.");
@@ -925,6 +1115,13 @@
 
         function hasValue(val) {
             return String(val == null ? "" : val).trim() !== "";
+        }
+
+        function renderPdfCheckBox(checked) {
+            var boxCls = checked
+                ? "display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border:2px solid #0f172a;border-radius:3px;background:#0f172a;color:#ffffff;font-weight:900;font-size:13px;line-height:1;vertical-align:-3px;"
+                : "display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border:2px solid #334155;border-radius:3px;background:#ffffff;color:transparent;font-weight:900;font-size:13px;line-height:1;vertical-align:-3px;";
+            return '<span style="' + boxCls + '">' + (checked ? "&#10005;" : "&nbsp;") + '</span>';
         }
 
         window.openInterviewerHardcopyPdfModal = function (cid) {
@@ -948,8 +1145,12 @@
             var feedbackVal = findKey(row, "Interviewer Feedback");
             var submittedBy = findKey(row, "Interviewer Submitted By");
             var submittedAt = findKey(row, "Interviewer Submitted At");
+            var log = parseInterviewLog(row);
 
             var hasAnyEval = [ratingVal, recVal, engVal, compVal, techVal, commVal, recCtcVal, feedbackVal].some(hasValue);
+
+            var footerDate = log.hasEnd ? log.endDateStr : (hasValue(submittedAt) ? formatIndianDate(submittedAt) : "");
+            var footerTime = log.hasEnd ? log.endTimeStr : (hasValue(submittedAt) ? formatIndianTimeAMPM(submittedAt) : "");
 
             var reqItems = [
                 ["Job Title", findKey(reqRow, "Job Title")],
@@ -974,36 +1175,34 @@
                 ["Current CTC", findKey(row, "Current CTC")],
                 ["Expected CTC", findKey(row, "Expected CTC")],
                 ["Notice Period", findKey(row, "Notice Period (Days)")],
-                ["Schedule", formatIndianDate(findKey(row, "Interview Date")) + " " + formatIndianTimeAMPM(findKey(row, "Interview Time"))]
+                [log.hasEnd ? "Interview End" : "Schedule", log.hasEnd ? (log.endDateStr + " " + log.endTimeStr) : (formatIndianDate(findKey(row, "Interview Date")) + " " + formatIndianTimeAMPM(findKey(row, "Interview Time")))]
             ];
 
             function renderRatingBox() {
-                if (!hasValue(ratingVal)) {
-                    return '<div class="font-mono font-bold text-slate-800">&#9744; 1 &nbsp; &#9744; 2 &nbsp; &#9744; 3 &nbsp; &#9744; 4 &nbsp; &#9744; 5</div>';
-                }
-                var num = String(ratingVal).trim();
+                var num = String(ratingVal || "").trim();
                 var choices = ["1", "2", "3", "4", "5"];
-                if (choices.indexOf(num) !== -1) {
-                    return '<div class="font-mono font-bold text-slate-900">' +
-                        choices.map(function (n) { return (n === num ? "&#9746; " : "&#9744; ") + n; }).join(" &nbsp; ") +
-                        '</div>';
+                if (hasValue(ratingVal) && choices.indexOf(num) === -1) {
+                    return '<div class="font-bold text-slate-900">' + escHtml(ratingVal) + '</div>';
                 }
-                return '<div class="font-bold text-slate-900">' + escHtml(ratingVal) + '</div>';
+                return '<div class="flex items-center gap-3 flex-wrap pt-1 font-mono text-xs font-black text-slate-900">' +
+                    choices.map(function (n) {
+                        return '<span class="inline-flex items-center gap-1.5">' + renderPdfCheckBox(n === num) + '<span>' + n + '</span></span>';
+                    }).join("") +
+                    '</div>';
             }
 
             function renderRecBox() {
-                if (!hasValue(recVal)) {
-                    return '<div class="font-mono font-bold text-slate-800">&#9744; Strong Hire &nbsp; &#9744; Hire &nbsp; &#9744; Hold &nbsp; &#9744; Reject</div>';
-                }
-                var norm = String(recVal).trim().toLowerCase();
+                var norm = String(recVal || "").trim().toLowerCase();
                 var choices = ["Strong Hire", "Hire", "Hold", "Reject"];
                 var matched = choices.some(function (c) { return c.toLowerCase() === norm; });
-                if (matched) {
-                    return '<div class="font-mono font-bold text-slate-900">' +
-                        choices.map(function (c) { return (c.toLowerCase() === norm ? "&#9746; " : "&#9744; ") + c; }).join(" &nbsp; ") +
-                        '</div>';
+                if (hasValue(recVal) && !matched) {
+                    return '<div class="font-bold text-slate-900">' + escHtml(recVal) + '</div>';
                 }
-                return '<div class="font-bold text-slate-900">' + escHtml(recVal) + '</div>';
+                return '<div class="flex items-center gap-3 flex-wrap pt-1 font-mono text-xs font-black text-slate-900">' +
+                    choices.map(function (c) {
+                        return '<span class="inline-flex items-center gap-1.5">' + renderPdfCheckBox(c.toLowerCase() === norm) + '<span>' + escHtml(c) + '</span></span>';
+                    }).join("") +
+                    '</div>';
             }
 
             function renderScoreLine(val, blankLine) {
@@ -1013,48 +1212,57 @@
                 return '<div class="border-b border-dashed border-slate-500 h-6">' + (blankLine || "") + '</div>';
             }
 
+            var timingSummary = (log.startRaw || log.endRaw)
+                ? '<div class="flex flex-wrap gap-4 bg-emerald-50/70 border border-emerald-200 rounded-lg px-3 py-2 text-[11px] font-mono text-emerald-950">' +
+                  (log.startRaw ? '<span><strong>Start:</strong> ' + escHtml(log.startRaw) + '</span>' : '') +
+                  (log.endRaw ? '<span><strong>End:</strong> ' + escHtml(log.endRaw) + '</span>' : '') +
+                  (log.durationText ? '<span><strong>Duration:</strong> ' + escHtml(log.durationText) + '</span>' : '') +
+                  '</div>'
+                : '';
+
             var sheet = document.getElementById("sch-int-pdf-sheet");
             sheet.innerHTML =
                 '<div class="flex items-start justify-between border-b-2 border-slate-900 pb-3">' +
-                    '<div><h2 class="text-base font-black uppercase tracking-tight">Interview Evaluation Sheet (Hardcopy)</h2><p class="text-[11px] text-slate-600 font-bold">Candidate ID: <span class="font-mono">' + escHtml(targetCid) + '</span> · Req ID: <span class="font-mono">' + escHtml(reqId || "--") + '</span></p></div>' +
-                    '<div class="text-right font-mono text-[11px]"><div><strong>Interviewer:</strong> ' + escHtml(intName) + '</div><div><strong>ID:</strong> ' + escHtml(intId) + '</div></div>' +
+                '<div><h2 class="text-base font-black uppercase tracking-tight">Interview Evaluation Sheet (Hardcopy)</h2><p class="text-[11px] text-slate-600 font-bold">Candidate ID: <span class="font-mono">' + escHtml(targetCid) + '</span> · Req ID: <span class="font-mono">' + escHtml(reqId || "--") + '</span></p></div>' +
+                '<div class="text-right font-mono text-[11px]"><div><strong>Interviewer:</strong> ' + escHtml(intName) + '</div><div><strong>ID:</strong> ' + escHtml(intId) + '</div></div>' +
                 '</div>' +
                 '<div class="space-y-1.5">' +
-                    '<div class="text-[10px] font-black uppercase tracking-wider text-indigo-900">Requirement Details</div>' +
-                    '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-indigo-50/50 p-3 rounded-lg border border-indigo-200">' +
-                        reqItems.map(function (it) { return '<div><span class="text-[9px] uppercase text-indigo-600 font-black block">' + escHtml(it[0]) + '</span><span class="font-bold text-slate-900">' + escHtml(it[1] || "--") + '</span></div>'; }).join("") +
-                    '</div>' +
+                '<div class="text-[10px] font-black uppercase tracking-wider text-indigo-900">Requirement Details</div>' +
+                '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-indigo-50/50 p-3 rounded-lg border border-indigo-200">' +
+                reqItems.map(function (it) { return '<div><span class="text-[9px] uppercase text-indigo-600 font-black block">' + escHtml(it[0]) + '</span><span class="font-bold text-slate-900">' + escHtml(it[1] || "--") + '</span></div>'; }).join("") +
+                '</div>' +
                 '</div>' +
                 '<div class="space-y-1.5">' +
-                    '<div class="text-[10px] font-black uppercase tracking-wider text-slate-800">Candidate Snapshot</div>' +
-                    '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-slate-50 p-3 rounded-lg border border-slate-300">' +
-                        cndItems.map(function (it) { return '<div><span class="text-[9px] uppercase text-slate-500 font-black block">' + escHtml(it[0]) + '</span><span class="font-bold text-slate-900">' + escHtml(it[1] || "--") + '</span></div>'; }).join("") +
-                    '</div>' +
+                '<div class="text-[10px] font-black uppercase tracking-wider text-slate-800">Candidate Snapshot</div>' +
+                '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-slate-50 p-3 rounded-lg border border-slate-300">' +
+                cndItems.map(function (it) { return '<div><span class="text-[9px] uppercase text-slate-500 font-black block">' + escHtml(it[0]) + '</span><span class="font-bold text-slate-900">' + escHtml(it[1] || "--") + '</span></div>'; }).join("") +
+                '</div>' +
                 '</div>' +
                 '<div class="space-y-2">' +
-                    '<div class="flex items-center justify-between border-b border-emerald-200 pb-1">' +
-                        '<span class="text-[10px] font-black uppercase tracking-wider text-emerald-900">Interviewer Evaluation ' + (hasAnyEval ? '(Recorded)' : '(Fill Manually)') + '</span>' +
-                        (hasValue(submittedAt) ? '<span class="text-[10px] font-mono text-slate-500">Submitted: ' + escHtml(submittedAt) + '</span>' : '') +
-                    '</div>' +
-                    '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 border border-slate-400 rounded-lg p-3.5">' +
-                        '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Rating (1-5)</label>' + renderRatingBox() + '</div>' +
-                        '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Recommendation</label>' + renderRecBox() + '</div>' +
-                        '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">English Language Score</label>' + renderScoreLine(engVal) + '</div>' +
-                        '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Computer Skill Score</label>' + renderScoreLine(compVal) + '</div>' +
-                        '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Technical Score</label>' + renderScoreLine(techVal) + '</div>' +
-                        '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Communication Score</label>' + renderScoreLine(commVal) + '</div>' +
-                        '<div class="sm:col-span-2"><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Recommended CTC</label>' + renderScoreLine(recCtcVal) + '</div>' +
-                        '<div class="sm:col-span-2"><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Interviewer Feedback</label>' +
-                            (hasValue(feedbackVal)
-                                ? '<div class="border border-slate-300 rounded min-h-24 p-2.5 font-bold text-slate-900 whitespace-pre-wrap">' + escHtml(feedbackVal) + '</div>'
-                                : '<div class="border border-dashed border-slate-400 rounded h-24 p-2"></div>') +
-                        '</div>' +
-                    '</div>' +
+                '<div class="flex items-center justify-between border-b border-emerald-200 pb-1">' +
+                '<span class="text-[10px] font-black uppercase tracking-wider text-emerald-900">Interviewer Evaluation ' + (hasAnyEval ? '(Recorded)' : '(Fill Manually)') + '</span>' +
+                (hasValue(footerDate) ? '<span class="text-[10px] font-mono text-slate-500">Interviewed: ' + escHtml(footerDate + (footerTime ? " " + footerTime : "")) + '</span>' : '') +
+                '</div>' +
+                timingSummary +
+                '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 border border-slate-400 rounded-lg p-3.5">' +
+                '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Rating (1-5)</label>' + renderRatingBox() + '</div>' +
+                '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Recommendation</label>' + renderRecBox() + '</div>' +
+                '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">English Language Score</label>' + renderScoreLine(engVal) + '</div>' +
+                '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Computer Skill Score</label>' + renderScoreLine(compVal) + '</div>' +
+                '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Technical Score</label>' + renderScoreLine(techVal) + '</div>' +
+                '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Communication Score</label>' + renderScoreLine(commVal) + '</div>' +
+                '<div class="sm:col-span-2"><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Recommended CTC</label>' + renderScoreLine(recCtcVal) + '</div>' +
+                '<div class="sm:col-span-2"><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Interviewer Feedback</label>' +
+                (hasValue(feedbackVal)
+                    ? '<div class="border border-slate-300 rounded min-h-24 p-2.5 font-bold text-slate-900 whitespace-pre-wrap">' + escHtml(feedbackVal) + '</div>'
+                    : '<div class="border border-dashed border-slate-400 rounded h-24 p-2"></div>') +
+                '</div>' +
+                '</div>' +
                 '</div>' +
                 '<div class="grid grid-cols-3 gap-4 pt-6 text-[11px]">' +
-                    '<div><strong>Interviewer Sign:</strong> ' + (hasValue(submittedBy) ? escHtml(submittedBy) : '_________________') + '</div>' +
-                    '<div><strong>Date:</strong> ' + (hasValue(submittedAt) ? escHtml(formatIndianDate(submittedAt)) : '____/____/20__') + '</div>' +
-                    '<div class="text-right"><strong>Time:</strong> ' + (hasValue(submittedAt) ? escHtml(formatIndianTimeAMPM(submittedAt)) : '____:____ AM/PM') + '</div>' +
+                '<div><strong>Interviewer Sign:</strong> ' + (hasValue(submittedBy) ? escHtml(submittedBy) : '_________________') + '</div>' +
+                '<div><strong>Date:</strong> ' + (footerDate ? escHtml(footerDate) : '____/____/20__') + '</div>' +
+                '<div class="text-right"><strong>Time:</strong> ' + (footerTime ? escHtml(footerTime) : '____:____ AM/PM') + '</div>' +
                 '</div>';
 
             document.getElementById("sch-int-pdf-modal").classList.remove("hidden");
