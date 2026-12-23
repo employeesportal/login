@@ -190,6 +190,104 @@
                                 class="int-eval-input w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold"
                                 placeholder="e.g., 4.8 LPA">
                         </div>
+
+                        <!-- Accommandation & TA (Saved into single Google Sheet column: "Accommandation & TA") -->
+                        <div class="sm:col-span-2 bg-white border border-slate-300 rounded-xl p-3 space-y-3">
+                            <div class="flex items-center justify-between border-b border-slate-100 pb-1.5">
+                                <span class="text-[10px] uppercase font-black text-slate-800">Accommandation &amp; TA (Offer Section Format)</span>
+                                <span class="text-[9px] font-mono text-slate-500">Single Column</span>
+                            </div>
+
+                            <!-- Top Discussion Owner (Single selection) -->
+                            <div class="flex items-center gap-3 flex-wrap">
+                                <label class="inline-flex items-center gap-1.5 font-bold text-slate-900 cursor-pointer">
+                                    <input type="checkbox" name="int-acct-mode" value="Will Discussed By HR" onchange="window.handleSingleSelectAccommTa('mode', this)" class="int-eval-input accent-emerald-600 rounded">
+                                    <span>Will Discussed By HR</span>
+                                </label>
+                                <label class="inline-flex items-center gap-1.5 font-bold text-slate-900 cursor-pointer">
+                                    <input type="checkbox" name="int-acct-mode" value="Discussed by Interviewer" onchange="window.handleSingleSelectAccommTa('mode', this)" class="int-eval-input accent-emerald-600 rounded">
+                                    <span>Discussed by Interviewer</span>
+                                </label>
+                                <label class="inline-flex items-center gap-1.5 font-bold text-slate-900 cursor-pointer">
+                                    <input type="checkbox" name="int-acct-mode" value="Not Applicable" onchange="window.handleSingleSelectAccommTa('mode', this)" class="int-eval-input accent-emerald-600 rounded">
+                                    <span>Not Applicable</span>
+                                </label>
+                            </div>
+
+                            <!-- Shown only when "Discussed by Interviewer" is selected -->
+                            <div id="int-acct-details-wrap" class="hidden space-y-3 pt-2 border-t border-slate-100">
+                                <!-- Accommodation Row (Single selection) -->
+                                <div class="space-y-2">
+                                    <div class="flex items-center gap-2.5 flex-wrap">
+                                        <span class="text-[10px] uppercase font-black text-slate-700">Accommodation:</span>
+                                        <label class="inline-flex items-center gap-1 font-bold text-slate-800 cursor-pointer">
+                                            <input type="checkbox" name="int-acc-opt" value="Company Guest House" onchange="window.handleSingleSelectAccommTa('acc', this)" class="int-eval-input accent-emerald-600 rounded">
+                                            <span>Company Guest House</span>
+                                        </label>
+                                        <label class="inline-flex items-center gap-1 font-bold text-slate-800 cursor-pointer">
+                                            <input type="checkbox" name="int-acc-opt" value="Company Pay" onchange="window.handleSingleSelectAccommTa('acc', this)" class="int-eval-input accent-emerald-600 rounded">
+                                            <span>Company Pay</span>
+                                        </label>
+                                        <label class="inline-flex items-center gap-1 font-bold text-slate-800 cursor-pointer">
+                                            <input type="checkbox" name="int-acc-opt" value="Personal" onchange="window.handleSingleSelectAccommTa('acc', this)" class="int-eval-input accent-emerald-600 rounded">
+                                            <span>Personal</span>
+                                        </label>
+                                        <label class="inline-flex items-center gap-1 font-bold text-slate-800 cursor-pointer">
+                                            <input type="checkbox" name="int-acc-opt" value="Not Applicable" onchange="window.handleSingleSelectAccommTa('acc', this)" class="int-eval-input accent-emerald-600 rounded">
+                                            <span>Not Applicable</span>
+                                        </label>
+                                    </div>
+
+                                    <!-- Conditional sub-options for Company Pay only (Single selection) -->
+                                    <div id="int-acc-company-pay-box"
+                                        class="hidden bg-emerald-50/70 border border-emerald-200 rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                                        <div class="flex items-center gap-3 flex-wrap">
+                                            <span class="text-[10px] uppercase font-black text-emerald-900">Company Pay:</span>
+                                            <label class="inline-flex items-center gap-1 font-bold text-slate-800 cursor-pointer">
+                                                <input type="checkbox" name="int-acc-pay-opt" value="As Actual" onchange="window.handleSingleSelectAccommTa('accPay', this)" class="int-eval-input accent-emerald-600 rounded">
+                                                <span>As Actual</span>
+                                            </label>
+                                            <label class="inline-flex items-center gap-1 font-bold text-slate-800 cursor-pointer">
+                                                <input type="checkbox" name="int-acc-pay-opt" value="Upto" onchange="window.handleSingleSelectAccommTa('accPay', this)" class="int-eval-input accent-emerald-600 rounded">
+                                                <span>Upto</span>
+                                            </label>
+                                        </div>
+                                        <div id="int-acc-upto-box" class="hidden flex items-center gap-1.5">
+                                            <span class="text-[10px] font-bold text-slate-700">₹/mo:</span>
+                                            <input type="text" id="int-acc-amount" inputmode="decimal"
+                                                class="int-eval-input w-24 px-2 py-1 border border-slate-300 rounded-lg bg-white font-mono text-xs font-bold"
+                                                placeholder="Amount">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- TA Row (Single selection) -->
+                                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                                    <div class="flex items-center gap-2.5 flex-wrap">
+                                        <span class="text-[10px] uppercase font-black text-slate-700">TA:</span>
+                                        <label class="inline-flex items-center gap-1 font-bold text-slate-800 cursor-pointer">
+                                            <input type="checkbox" name="int-ta-opt" value="Fixed" onchange="window.handleSingleSelectAccommTa('ta', this)" class="int-eval-input accent-emerald-600 rounded">
+                                            <span>Fixed</span>
+                                        </label>
+                                        <label class="inline-flex items-center gap-1 font-bold text-slate-800 cursor-pointer">
+                                            <input type="checkbox" name="int-ta-opt" value="As Actual" onchange="window.handleSingleSelectAccommTa('ta', this)" class="int-eval-input accent-emerald-600 rounded">
+                                            <span>As Actual</span>
+                                        </label>
+                                        <label class="inline-flex items-center gap-1 font-bold text-slate-800 cursor-pointer">
+                                            <input type="checkbox" name="int-ta-opt" value="Not Applicable" onchange="window.handleSingleSelectAccommTa('ta', this)" class="int-eval-input accent-emerald-600 rounded">
+                                            <span>Not Applicable</span>
+                                        </label>
+                                    </div>
+                                    <div id="int-ta-amount-box" class="hidden flex items-center gap-1.5">
+                                        <span class="text-[10px] font-bold text-slate-600">₹/mo:</span>
+                                        <input type="text" id="int-ta-amount" inputmode="decimal"
+                                            class="int-eval-input w-24 px-2 py-1 border border-slate-300 rounded-lg bg-slate-50 font-mono text-xs font-bold"
+                                            placeholder="Amount">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="sm:col-span-2">
                             <label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Interviewer
                                 Feedback</label>
@@ -404,6 +502,166 @@
             const status = String(findKey(row, "Status") || "").trim().toLowerCase();
             const rec = String(findKey(row, "Recommendation") || "").trim();
             return !!(submittedAt || status === "interviewed" || (rec && status === "completed"));
+        }
+
+        window.handleSingleSelectAccommTa = function (group, changedEl) {
+            const nameMap = {
+                mode: 'input[name="int-acct-mode"]',
+                acc: 'input[name="int-acc-opt"]',
+                accPay: 'input[name="int-acc-pay-opt"]',
+                ta: 'input[name="int-ta-opt"]'
+            };
+            const selector = nameMap[group];
+            if (selector && changedEl && changedEl.checked) {
+                document.querySelectorAll(selector).forEach(el => {
+                    if (el !== changedEl) el.checked = false;
+                });
+            }
+            window.syncAccommTaInputs();
+        };
+
+        window.syncAccommTaInputs = function () {
+            const isLocked = !!(activeRow && isInterviewSubmitted(activeRow));
+            const modeChecks = Array.from(document.querySelectorAll('input[name="int-acct-mode"]'));
+            const accChecks = Array.from(document.querySelectorAll('input[name="int-acc-opt"]'));
+            const accPayChecks = Array.from(document.querySelectorAll('input[name="int-acc-pay-opt"]'));
+            const taChecks = Array.from(document.querySelectorAll('input[name="int-ta-opt"]'));
+
+            const detailsWrap = document.getElementById("int-acct-details-wrap");
+            const companyPayBox = document.getElementById("int-acc-company-pay-box");
+            const accUptoBox = document.getElementById("int-acc-upto-box");
+            const accAmt = document.getElementById("int-acc-amount");
+            const taAmtBox = document.getElementById("int-ta-amount-box");
+            const taAmt = document.getElementById("int-ta-amount");
+
+            const selectedMode = modeChecks.find(c => c.checked)?.value || "";
+            const isInterviewerDiscussed = selectedMode === "Discussed by Interviewer";
+            if (!isInterviewerDiscussed) {
+                accChecks.forEach(c => { c.checked = false; });
+                accPayChecks.forEach(c => { c.checked = false; });
+                taChecks.forEach(c => { c.checked = false; });
+                if (accAmt) accAmt.value = "";
+                if (taAmt) taAmt.value = "";
+            }
+            if (detailsWrap) detailsWrap.classList.toggle("hidden", !isInterviewerDiscussed);
+
+            const selectedAcc = isInterviewerDiscussed ? (accChecks.find(c => c.checked)?.value || "") : "";
+            const hasCompanyPay = selectedAcc === "Company Pay";
+            if (!hasCompanyPay) {
+                accPayChecks.forEach(c => { c.checked = false; });
+                if (accAmt) accAmt.value = "";
+            }
+            if (companyPayBox) companyPayBox.classList.toggle("hidden", !hasCompanyPay);
+
+            const selectedAccPay = hasCompanyPay ? (accPayChecks.find(c => c.checked)?.value || "") : "";
+            const hasUpto = selectedAccPay === "Upto";
+            if (!hasUpto && accAmt) accAmt.value = "";
+            if (accUptoBox) accUptoBox.classList.toggle("hidden", !hasUpto);
+            if (accAmt) accAmt.disabled = isLocked || !hasUpto;
+
+            const selectedTa = isInterviewerDiscussed ? (taChecks.find(c => c.checked)?.value || "") : "";
+            const hasTaFixed = selectedTa === "Fixed";
+            if (!hasTaFixed && taAmt) taAmt.value = "";
+            if (taAmtBox) taAmtBox.classList.toggle("hidden", !hasTaFixed);
+            if (taAmt) taAmt.disabled = isLocked || !hasTaFixed;
+        };
+
+        function buildAccommTaString() {
+            const selectedMode = document.querySelector('input[name="int-acct-mode"]:checked')?.value || "";
+            if (!selectedMode) return "";
+            if (selectedMode !== "Discussed by Interviewer") {
+                return selectedMode;
+            }
+
+            const selectedAcc = document.querySelector('input[name="int-acc-opt"]:checked')?.value || "";
+            const selectedAccPay = document.querySelector('input[name="int-acc-pay-opt"]:checked')?.value || "";
+            const accAmt = (document.getElementById("int-acc-amount")?.value || "").trim();
+
+            const selectedTa = document.querySelector('input[name="int-ta-opt"]:checked')?.value || "";
+            const taAmt = (document.getElementById("int-ta-amount")?.value || "").trim();
+
+            const parts = [selectedMode];
+            if (selectedAcc) {
+                if (selectedAcc === "Company Pay") {
+                    const sub = selectedAccPay === "Upto"
+                        ? (accAmt ? `Upto ₹${accAmt}/month` : "Upto")
+                        : selectedAccPay;
+                    parts.push(sub ? `Accommodation: Company Pay (${sub})` : "Accommodation: Company Pay");
+                } else {
+                    parts.push(`Accommodation: ${selectedAcc}`);
+                }
+            }
+            if (selectedTa) {
+                const taText = (selectedTa === "Fixed" && taAmt) ? `Fixed (₹${taAmt}/month)` : selectedTa;
+                parts.push(`TA: ${taText}`);
+            }
+            return parts.join(" | ");
+        }
+
+        function hydrateAccommTaInputs(rawVal) {
+            const raw = String(rawVal || "").trim();
+            const modeChecks = Array.from(document.querySelectorAll('input[name="int-acct-mode"]'));
+            const accChecks = Array.from(document.querySelectorAll('input[name="int-acc-opt"]'));
+            const accPayChecks = Array.from(document.querySelectorAll('input[name="int-acc-pay-opt"]'));
+            const taChecks = Array.from(document.querySelectorAll('input[name="int-ta-opt"]'));
+            const accAmt = document.getElementById("int-acc-amount");
+            const taAmt = document.getElementById("int-ta-amount");
+
+            modeChecks.forEach(c => { c.checked = false; });
+            accChecks.forEach(c => { c.checked = false; });
+            accPayChecks.forEach(c => { c.checked = false; });
+            taChecks.forEach(c => { c.checked = false; });
+            if (accAmt) accAmt.value = "";
+            if (taAmt) taAmt.value = "";
+
+            if (raw) {
+                const sections = raw.split("|").map(s => s.trim());
+                const firstMode = modeChecks.find(c => c.value.toLowerCase() === sections[0].toLowerCase());
+                if (firstMode) {
+                    firstMode.checked = true;
+                } else if (sections.some(s => /^Accommodation\s*:/i.test(s) || /^TA\s*:/i.test(s))) {
+                    const intMode = modeChecks.find(c => c.value === "Discussed by Interviewer");
+                    if (intMode) intMode.checked = true;
+                }
+
+                sections.forEach(sec => {
+                    if (/^Accommodation\s*:/i.test(sec)) {
+                        const body = sec.replace(/^Accommodation\s*:/i, "").trim();
+                        const payMatch = body.match(/Company Pay\s*\(([^)]+)\)/i);
+                        if (payMatch) {
+                            const cPay = accChecks.find(c => c.value === "Company Pay");
+                            if (cPay) cPay.checked = true;
+                            const inner = payMatch[1];
+                            if (/As Actual/i.test(inner)) {
+                                const cAct = accPayChecks.find(c => c.value === "As Actual");
+                                if (cAct) cAct.checked = true;
+                            } else if (/Upto/i.test(inner)) {
+                                const cUpto = accPayChecks.find(c => c.value === "Upto");
+                                if (cUpto) cUpto.checked = true;
+                                const amtMatch = inner.match(/Upto\s*₹?([^\s,)]+)/i);
+                                if (amtMatch && amtMatch[1] && accAmt) {
+                                    accAmt.value = amtMatch[1].replace(/\/month$/i, "").trim();
+                                }
+                            }
+                        } else {
+                            const match = accChecks.find(c => c.value.toLowerCase() === body.toLowerCase());
+                            if (match) match.checked = true;
+                        }
+                    } else if (/^TA\s*:/i.test(sec)) {
+                        const body = sec.replace(/^TA\s*:/i, "").trim();
+                        const fixedMatch = body.match(/^Fixed\s*\(₹?([^)]+?)\s*\/\s*month\)/i);
+                        if (fixedMatch) {
+                            const cFixed = taChecks.find(c => c.value === "Fixed");
+                            if (cFixed) cFixed.checked = true;
+                            if (taAmt) taAmt.value = fixedMatch[1].trim();
+                        } else {
+                            const match = taChecks.find(c => c.value.toLowerCase() === body.toLowerCase());
+                            if (match) match.checked = true;
+                        }
+                    }
+                });
+            }
+            window.syncAccommTaInputs();
         }
 
         window.toggleIntAccordion = function (id) {
@@ -739,7 +997,7 @@
                 ["Priority", findKey(reqRow, "Priority")],
                 ["Hired Count", findKey(reqRow, "Hired Count")]
             ];
-            
+
             grid.innerHTML = fields.map(([lbl, val]) => `
                 <div class="bg-white p-2 rounded-xl border border-indigo-100">
                     <span class="text-[9px] uppercase font-black text-indigo-400 block">${escHtml(lbl)}</span>
@@ -829,6 +1087,8 @@
             document.getElementById("int-field-rec-ctc").value = findKey(row, "Recommended CTC") || "";
             document.getElementById("int-field-feedback").value = isLocked ? rawFeedback : stripExistingAuditFooter(rawFeedback);
 
+            hydrateAccommTaInputs(findKey(row, "Accommandation & TA"));
+
             const openedStamp = formatShortAuditStamp(new Date());
             if (!isLocked) {
                 activeRow._interviewStartStamp = openedStamp;
@@ -849,6 +1109,7 @@
                 el.classList.toggle("bg-slate-100", isLocked);
                 el.classList.toggle("text-slate-500", isLocked);
             });
+            window.syncAccommTaInputs();
             submitBtn.classList.toggle("hidden", isLocked);
 
             const cvUrl = getCvForCandidate(row);
@@ -898,6 +1159,7 @@
             const endStamp = formatShortAuditStamp(new Date());
             const commentText = stripExistingAuditFooter(document.getElementById("int-field-feedback").value.trim());
             const feedbackWithLog = `${commentText}\nInteview Start  : ${startStamp}\nInterview End :  ${endStamp}`.trim();
+            const accommTaVal = buildAccommTaString();
 
             const data = {
                 "Candidate ID": cid,
@@ -907,6 +1169,7 @@
                 [findHeader(intHeaders, "Technical Score")]: document.getElementById("int-field-technical").value.trim(),
                 [findHeader(intHeaders, "Communication Score")]: document.getElementById("int-field-comm").value.trim(),
                 [findHeader(intHeaders, "Recommended CTC")]: document.getElementById("int-field-rec-ctc").value.trim(),
+                [findHeader(intHeaders, "Accommandation & TA")]: accommTaVal,
                 [findHeader(intHeaders, "Recommendation")]: document.getElementById("int-field-rec").value.trim(),
                 [findHeader(intHeaders, "Interviewer Feedback")]: feedbackWithLog,
                 [findHeader(intHeaders, "Status")]: "Interviewed",
