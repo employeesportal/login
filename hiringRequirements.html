@@ -12,11 +12,15 @@
                 </p>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
-                <button onclick="window.openReqFormModal(null)"
+                <button type="button" onclick="window.exportRequirementsCsv()"
+                    class="px-3.5 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-black text-xs rounded-xl transition flex items-center gap-1.5 cursor-pointer">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i> CSV
+                </button>
+                <button type="button" onclick="window.openReqFormModal(null)"
                     class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
                     <i data-lucide="plus" class="w-4 h-4"></i> New Requirement
                 </button>
-                <button onclick="window.refreshHiringRequirements(true)"
+                <button type="button" onclick="window.refreshHiringRequirements(true)"
                     class="px-3.5 py-2.5 bg-slate-950 hover:bg-slate-900 text-white font-black text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
                     <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh
                 </button>
@@ -47,7 +51,7 @@
                 <option value="">All Qualifications</option>
             </select>
 
-            <button onclick="window.clearReqFilters()"
+            <button type="button" onclick="window.clearReqFilters()"
                 class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 shrink-0">
                 <i data-lucide="x-circle" class="w-4 h-4 text-indigo-600"></i> Clear
             </button>
@@ -115,7 +119,6 @@
                 </div>
             </div>
 
-            <!-- Requirement Context -->
             <div class="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-3.5 space-y-2">
                 <div class="flex items-center justify-between">
                     <span class="text-[10px] font-black uppercase tracking-wider text-indigo-900">Requirement Details</span>
@@ -124,10 +127,8 @@
                 <div id="req-cnd-insp-req-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
             </div>
 
-            <!-- Read-Only Scheduled-Style Snapshot -->
             <div id="req-cnd-insp-view-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 bg-slate-50 border border-slate-200 rounded-2xl p-3.5"></div>
 
-            <!-- Editable Form (hidden until Edit Record is clicked) -->
             <form id="req-cnd-insp-form" onsubmit="window.saveInspectedCandidateRecord(event)"
                 class="hidden bg-emerald-50/40 border border-emerald-200 rounded-2xl p-4 space-y-4">
                 <div class="flex items-center justify-between border-b border-emerald-200 pb-2">
@@ -155,8 +156,11 @@
         <div
             class="bg-white w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl shadow-2xl p-6 relative border border-slate-200">
             <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
-                <h4 id="req-modal-title" class="text-base font-black text-slate-900">Add Hiring Requirement</h4>
-                <button onclick="window.closeReqFormModal()"
+                <div>
+                    <h4 id="req-modal-title" class="text-base font-black text-slate-900">Add Hiring Requirement</h4>
+                    <p id="req-generated-code-preview" class="text-[10px] font-mono font-bold text-indigo-700 mt-0.5"></p>
+                </div>
+                <button type="button" onclick="window.closeReqFormModal()"
                     class="p-1.5 bg-slate-100 hover:bg-slate-200 rounded-full cursor-pointer">
                     <i data-lucide="x" class="w-4 h-4 text-slate-600"></i>
                 </button>
@@ -193,13 +197,20 @@
 
         const FALLBACK_HEADERS = [
             "Req ID", "Job Title", "Department / Project", "Location", "Openings",
-            "Experience Required", "Qualification", "Priority", "Hired Count",
-            "Created By", "Created At"
+            "Experience Required (Description + Years)", "Qualification", "Priority",
+            "Posted On (Portals)", "Posted -Date", "Hired Count", "Created By", "Created At"
         ];
 
         const READONLY_HEADERS = new Set(["created by", "created at", "updated by", "updated at"]);
 
-        // Reusable DataBase lookup helper for Requirements, Candidates, and Interviews portals
+        const KEY_ALIASES = {
+            "experience required": ["experience required (description + years)", "experience required"],
+            "posted date": ["posted -date", "posted date"],
+            "source or reference": ["source or reference", "source"],
+            "admin verdit": ["admin verdit", "admin verdict"],
+            "negotitated ctc": ["negotitated ctc", "negotiated ctc"]
+        };
+
         window.getHiringLookups = async function (forceRefresh = false) {
             if (!forceRefresh && window._hiringLookupsCache && window._hiringLookupsCache.status) {
                 return window._hiringLookupsCache;
@@ -207,9 +218,7 @@
             try {
                 const res = await fetch(`${endpoint}?action=getHiringLookups`, { redirect: "follow" });
                 const data = await res.json();
-                if (data && data.status) {
-                    window._hiringLookupsCache = data;
-                }
+                if (data && data.status) window._hiringLookupsCache = data;
                 return data;
             } catch (e) {
                 return { status: false, lists: {}, byKey: {} };
@@ -220,12 +229,7 @@
             if (!lookups || !lookups.status) return fallback;
             const exact = lookups.lists && lookups.lists[headerName];
             if (Array.isArray(exact) && exact.length) return exact;
-
-            const normKey = String(headerName || "")
-                .trim()
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, "_")
-                .replace(/^_|_$/g, "");
+            const normKey = String(headerName || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
             const byKey = lookups.byKey && lookups.byKey[normKey];
             return Array.isArray(byKey) && byKey.length ? byKey : fallback;
         };
@@ -234,9 +238,15 @@
             if (!lookups || !lookups.status) return [];
             const exact = lookups.lists && (lookups.lists["Qualifications"] || lookups.lists["Qualification"]);
             if (Array.isArray(exact)) return exact.filter(Boolean);
-
             const byKey = lookups.byKey && (lookups.byKey["qualifications"] || lookups.byKey["qualification"]);
             return Array.isArray(byKey) ? byKey.filter(Boolean) : [];
+        }
+
+        function canMutateHiring() {
+            const u = window.currentUser;
+            if (!u || !u.role) return true; // preserve existing standalone behavior if shell hasn't set role yet
+            const roles = String(u.role).split(",").map(r => r.trim().toUpperCase().replace(/[^A-Z0-9]/g, ""));
+            return roles.some(r => r === "ADMIN" || r.startsWith("ADMINL") || r === "HR");
         }
 
         async function postHiringJson(payload) {
@@ -247,49 +257,141 @@
                 body: JSON.stringify(payload)
             });
             const raw = await res.text();
-            try {
-                return JSON.parse(raw);
-            } catch (_) {
-                throw new Error(`Non-JSON response (${res.status}): ${raw.slice(0, 180)}`);
-            }
+            try { return JSON.parse(raw); }
+            catch (_) { throw new Error(`Non-JSON response (${res.status}): ${raw.slice(0, 180)}`); }
         }
 
-        let reqHeaders = [];
-        let reqPrimaryKey = "Req ID";
-        let reqCache = [];
-        let cndRowsCache = [];
-        let intRowsCache = [];
-        let reqMap = new Map();
-        let lookupsCache = null;
-        let editingRecord = null;
-        let selectedQualifications = new Set();
+        function toIsoDateInputReq(val) {
+            const raw = String(val ?? "").trim().split(/[T ]/)[0];
+            if (!raw) return "";
+            if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+            const m = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
+            if (m) return `${m[3].length === 2 ? "20" + m[3] : m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+            return "";
+        }
+
+        function formatIndianDateReq(val) {
+            const raw = String(val ?? "").trim().split(/[T ]/)[0];
+            if (!raw) return "";
+            if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+                const [y, m, d] = raw.split("-");
+                return `${d}/${m}/${y}`;
+            }
+            if (/^\d{2}[-/]\d{2}[-/]\d{2,4}$/.test(raw)) {
+                const [d, m, y] = raw.split(/[-/]/);
+                return `${d.padStart(2, "0")}/${m.padStart(2, "0")}/${y.length === 2 ? "20" + y : y}`;
+            }
+            return raw;
+        }
+
+        function abbreviateWordsForCode(raw) {
+            const words = String(raw || "").replace(/[^a-zA-Z0-9\s]+/g, " ").trim().split(/\s+/).filter(Boolean);
+            if (!words.length) return "GEN";
+            if (words.length === 1) return words[0].slice(0, 4).toUpperCase();
+            return words.map(w => w[0]).join("").toUpperCase();
+        }
+
+        function cleanCodeSegment(raw, fallback = "GEN") {
+            return String(raw || "").toUpperCase().replace(/[^A-Z0-9]+/g, "") || fallback;
+        }
+
+        function formatDateDDMMYYForCode(rawDate) {
+            const raw = String(rawDate || "").trim().split(/[T ]/)[0];
+            let d = "", m = "", y = "";
+            if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) [y, m, d] = raw.split("-");
+            else {
+                const match = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
+                if (match) [, d, m, y] = match;
+            }
+            if (d && m && y) return `${d.padStart(2, "0")}${m.padStart(2, "0")}${y.length === 4 ? y.slice(-2) : y.padStart(2, "0")}`;
+            const now = new Date();
+            return `${String(now.getDate()).padStart(2, "0")}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getFullYear()).slice(-2)}`;
+        }
+
+        function buildGeneratedJobCode(data, formEl) {
+            const jobTitle = findKey(data, "Job Title") || "";
+            const project = findKey(data, "Department / Project") || findKey(data, "Project") || "";
+            const dateHeader = reqHeaders.find(h => /\bdate\b/i.test(h)) || "";
+            let rawDate = dateHeader ? findKey(data, dateHeader) : "";
+            if (!rawDate && formEl) {
+                const firstDateInp = formEl.querySelector('input[data-kind="date"]');
+                if (firstDateInp && firstDateInp.value) rawDate = firstDateInp.value;
+            }
+            const base = `JOB_${abbreviateWordsForCode(jobTitle)}_${cleanCodeSegment(project, "GEN")}_${formatDateDDMMYYForCode(rawDate)}`;
+            const existing = new Set((reqCache || []).map(r => String(findKey(r, reqPrimaryKey) || "").trim().toUpperCase()));
+            if (!existing.has(base.toUpperCase())) return base;
+            let seq = 2;
+            while (existing.has(`${base}_${seq}`.toUpperCase())) seq++;
+            return `${base}_${seq}`;
+        }
+
+        function collectFormDataMap(form) {
+            const data = {};
+            new FormData(form).forEach((v, k) => { data[k] = String(v).trim(); });
+            form.querySelectorAll('input[data-kind="date"]').forEach(inp => {
+                if (inp.name && Object.prototype.hasOwnProperty.call(data, inp.name) && data[inp.name]) {
+                    data[inp.name] = formatIndianDateReq(data[inp.name]);
+                }
+            });
+            return data;
+        }
+
+        function updateJobCodePreview() {
+            const previewEl = document.getElementById("req-generated-code-preview");
+            const form = document.getElementById("req-dynamic-form");
+            if (!previewEl || !form) return;
+            if (editingRecord) { previewEl.textContent = ""; return; }
+            previewEl.textContent = `Generated Job Code: ${buildGeneratedJobCode(collectFormDataMap(form), form)}`;
+        }
+
+        function bindSaveButtonOnlyForms() {
+            ["req-dynamic-form", "req-cnd-insp-form"].forEach(formId => {
+                const form = document.getElementById(formId);
+                if (!form || form.dataset.saveButtonOnlyBound === "true") return;
+                form.dataset.saveButtonOnlyBound = "true";
+                form.addEventListener("keydown", event => {
+                    if (event.key !== "Enter") return;
+                    const tag = event.target?.tagName?.toUpperCase() || "";
+                    if (tag === "TEXTAREA" || (tag === "BUTTON" && event.target.type === "submit")) return;
+                    event.preventDefault();
+                });
+                if (formId === "req-dynamic-form") {
+                    form.addEventListener("input", updateJobCodePreview);
+                    form.addEventListener("change", updateJobCodePreview);
+                }
+            });
+        }
+
+        let reqHeaders = [], reqPrimaryKey = "Req ID", reqCache = [], filteredReqCache = [];
+        let cndRowsCache = [], intRowsCache = [], reqMap = new Map(), lookupsCache = null;
+        let editingRecord = null, selectedQualifications = new Set();
         let activeDetailContext = { portal: "CANDIDATES", filter: "ALL", file: "hiringCandidates.html" };
         let inspectedContext = { portal: "CANDIDATES", sheetKey: "CANDIDATES", candidateId: "", isEditing: false };
 
-        window.toggleReqAccordion = function (id) {
-            const el = document.getElementById(id);
-            if (el) el.classList.toggle("hidden");
-        };
+        window.toggleReqAccordion = id => document.getElementById(id)?.classList.toggle("hidden");
 
         function escHtml(v) {
-            return String(v ?? "")
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;");
+            return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
         }
 
         function findKey(row, target) {
-            const lower = target.toLowerCase();
-            const found = Object.keys(row || {}).find(k => k.toLowerCase() === lower);
-            return found ? row[found] : "";
+            if (!row || typeof row !== "object") return "";
+            const lower = String(target || "").toLowerCase();
+            const keys = Object.keys(row);
+            const exact = keys.find(k => k.toLowerCase() === lower);
+            if (exact !== undefined) return row[exact];
+            const aliases = KEY_ALIASES[lower] || [];
+            for (const a of aliases) {
+                const m = keys.find(k => k.toLowerCase() === a);
+                if (m !== undefined) return row[m];
+            }
+            const compact = lower.replace(/[^a-z0-9]/g, "");
+            const match = keys.find(k => k.toLowerCase().replace(/[^a-z0-9]/g, "") === compact);
+            return match !== undefined ? row[match] : "";
         }
 
         function splitCsvList(val) {
-            return String(val || "")
-                .split(",")
-                .map(s => s.trim())
-                .filter(Boolean);
+            return String(val || "").split(",").map(s => s.trim()).filter(Boolean);
         }
 
         function priorityBadge(val) {
@@ -315,7 +417,7 @@
                     const st = String(findKey(r, "Shortlisting Status") || findKey(r, "Overall Status")).toLowerCase();
                     if (filterKey === "SHORTLISTED") return st.includes("shortlist");
                     if (filterKey === "SCHEDULED") return st.includes("schedul");
-                    if (filterKey === "WITH_CV") return !!((r && r._cv && r._cv.viewUrl) || findKey(r, "Resume URL") || findKey(r, "CV URL") || findKey(r, "Upload Resume"));
+                    if (filterKey === "WITH_CV") return !!((r?._cv?.viewUrl) || findKey(r, "Resume URL") || findKey(r, "CV URL") || findKey(r, "Upload Resume"));
                     return true;
                 });
             }
@@ -353,362 +455,167 @@
         window.openCandidateInspectorModal = function (candidateId, preferredPortal = "") {
             const cleanId = String(candidateId || "").trim();
             if (!cleanId) return;
-
             const portal = preferredPortal || activeDetailContext.portal || "CANDIDATES";
             const cndRow = cndRowsCache.find(r => String(findKey(r, "Candidate ID")).trim().toLowerCase() === cleanId.toLowerCase());
             const intRow = intRowsCache.find(r => String(findKey(r, "Candidate ID")).trim().toLowerCase() === cleanId.toLowerCase());
-
             const useInterview = (portal === "INTERVIEWS" || portal === "SCHEDULED") ? (intRow || cndRow) : (cndRow || intRow);
             if (!useInterview) return;
 
             const isIntRecord = (useInterview === intRow);
-            inspectedContext = {
-                portal: portal,
-                sheetKey: isIntRecord ? "INTERVIEWS" : "CANDIDATES",
-                candidateId: cleanId,
-                isEditing: false
-            };
+            inspectedContext = { portal, sheetKey: isIntRecord ? "INTERVIEWS" : "CANDIDATES", candidateId: cleanId, isEditing: false };
 
-            const name = findKey(useInterview, "Candidate Name") || (cndRow && findKey(cndRow, "Candidate Name")) || cleanId;
-            const reqId = findKey(useInterview, "Req ID") || (cndRow && findKey(cndRow, "Req ID")) || "";
-
+            const name = findKey(useInterview, "Candidate Name") || findKey(cndRow, "Candidate Name") || cleanId;
+            const reqId = findKey(useInterview, "Req ID") || findKey(cndRow, "Req ID") || "";
             document.getElementById("req-cnd-insp-title").textContent = `${name} (${cleanId})`;
-            document.getElementById("req-cnd-insp-subtitle").textContent =
-                `Source: ${isIntRecord ? "Hiring_Interviews" : "Hiring_Candidates"} · Req ID: ${reqId || "--"}`;
+            document.getElementById("req-cnd-insp-subtitle").textContent = `Source: ${isIntRecord ? "Hiring_Interviews" : "Hiring_Candidates"} · Req ID: ${reqId || "--"}`;
 
-            const cvUrl = (cndRow && ((cndRow._cv && cndRow._cv.viewUrl) || findKey(cndRow, "Resume URL") || findKey(cndRow, "CV URL") || findKey(cndRow, "Upload Resume")))
-                || (intRow && ((intRow._cv && intRow._cv.viewUrl) || findKey(intRow, "CV URL") || findKey(intRow, "Resume URL") || ""))
-                || "";
+            const cvUrl = cndRow?._cv?.viewUrl || findKey(cndRow, "Resume URL") || findKey(cndRow, "CV URL") || findKey(cndRow, "Upload Resume")
+                || intRow?._cv?.viewUrl || findKey(intRow, "CV URL") || findKey(intRow, "Resume URL") || "";
             const cvLink = document.getElementById("req-cnd-insp-cv-link");
-            if (cvUrl) {
-                cvLink.href = cvUrl;
-                cvLink.classList.remove("hidden");
-            } else {
-                cvLink.classList.add("hidden");
-            }
+            if (cvUrl) { cvLink.href = cvUrl; cvLink.classList.remove("hidden"); } else { cvLink.classList.add("hidden"); }
 
-            // Requirement snapshot
-            const chip = document.getElementById("req-cnd-insp-req-chip");
-            const reqGrid = document.getElementById("req-cnd-insp-req-grid");
-            chip.textContent = reqId || "Not Linked";
+            document.getElementById("req-cnd-insp-req-chip").textContent = reqId || "Not Linked";
             const reqRow = reqMap.get(String(reqId).toLowerCase());
-            if (reqRow) {
-                const rFields = [
-                    ["Job Title", findKey(reqRow, "Job Title")],
-                    ["Department", findKey(reqRow, "Department / Project")],
-                    ["Location", findKey(reqRow, "Location")],
-                    ["Priority", findKey(reqRow, "Priority")]
-                ];
-                reqGrid.innerHTML = rFields.map(([l, v]) => `
-                    <div class="bg-white p-2 rounded-xl border border-indigo-100">
-                        <span class="text-[9px] uppercase font-black text-indigo-400 block">${escHtml(l)}</span>
-                        <span class="font-bold text-slate-800 break-words">${escHtml(v || "--")}</span>
-                    </div>
-                `).join("");
-            } else {
-                reqGrid.innerHTML = `<div class="col-span-full text-slate-500 italic">No matching requirement row found.</div>`;
-            }
+            const reqGrid = document.getElementById("req-cnd-insp-req-grid");
+            reqGrid.innerHTML = reqRow
+                ? [["Job Title", findKey(reqRow, "Job Title")], ["Department", findKey(reqRow, "Department / Project")], ["Location", findKey(reqRow, "Location")], ["Priority", findKey(reqRow, "Priority")]]
+                    .map(([l, v]) => `<div class="bg-white p-2 rounded-xl border border-indigo-100"><span class="text-[9px] uppercase font-black text-indigo-400 block">${escHtml(l)}</span><span class="font-bold text-slate-800 break-words">${escHtml(v || "--")}</span></div>`).join("")
+                : `<div class="col-span-full text-slate-500 italic">No matching requirement row found.</div>`;
 
-            // Scheduled-style read-only view
-            const viewGrid = document.getElementById("req-cnd-insp-view-grid");
             const entries = Object.entries(useInterview).filter(([k]) => !k.startsWith("_"));
-            viewGrid.innerHTML = entries.map(([k, v]) => `
-                <div class="bg-white p-2.5 rounded-xl border border-slate-200">
-                    <span class="text-[9px] uppercase font-black text-slate-400 block">${escHtml(k)}</span>
-                    <span class="font-bold text-slate-900 whitespace-pre-wrap break-words">${escHtml(v || "--")}</span>
-                </div>
-            `).join("");
+            document.getElementById("req-cnd-insp-view-grid").innerHTML = entries.map(([k, v]) =>
+                `<div class="bg-white p-2.5 rounded-xl border border-slate-200"><span class="text-[9px] uppercase font-black text-slate-400 block">${escHtml(k)}</span><span class="font-bold text-slate-900 whitespace-pre-wrap break-words">${escHtml(v || "--")}</span></div>`
+            ).join("");
 
-            // Prepare editable form
-            document.getElementById("req-cnd-insp-form-label").textContent =
-                `Edit ${isIntRecord ? "Interview / Verdict Record" : "Candidate Record"}`;
-            document.getElementById("req-cnd-insp-target-sheet").textContent =
-                `Tab: ${isIntRecord ? "Hiring_Interviews" : "Hiring_Candidates"}`;
+            document.getElementById("req-cnd-insp-form-label").textContent = `Edit ${isIntRecord ? "Interview / Verdict Record" : "Candidate Record"}`;
+            document.getElementById("req-cnd-insp-target-sheet").textContent = `Tab: ${isIntRecord ? "Hiring_Interviews" : "Hiring_Candidates"}`;
 
-            const fieldsBox = document.getElementById("req-cnd-insp-fields");
-            fieldsBox.innerHTML = entries
+            document.getElementById("req-cnd-insp-fields").innerHTML = entries
                 .filter(([k]) => !READONLY_HEADERS.has(k.toLowerCase()) && !["admin updated by", "admin updated at"].includes(k.toLowerCase()))
                 .map(([k, v]) => {
-                    const isPk = k.toLowerCase() === "candidate id";
-                    const isFeedback = k.toLowerCase().includes("feedback");
-                    if (isFeedback) {
-                        return `
-                            <div class="sm:col-span-2 md:col-span-3">
-                                <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(k)}</label>
-                                <textarea name="${escHtml(k)}" rows="3" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-medium">${escHtml(v || "")}</textarea>
-                            </div>
-                        `;
+                    if (k.toLowerCase() === "candidate id") {
+                        return `<div><label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(k)}</label><input type="text" name="${escHtml(k)}" value="${escHtml(v || "")}" readonly class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold bg-slate-100 text-slate-500 font-mono"></div>`;
                     }
-                    return `
-                        <div>
-                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(k)}</label>
-                            <input type="text" name="${escHtml(k)}" value="${escHtml(v || "")}" ${isPk ? "readonly" : ""}
-                                class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold ${isPk ? "bg-slate-100 text-slate-500 font-mono" : "bg-white text-slate-900"}">
-                        </div>
-                    `;
+                    const isFeedback = k.toLowerCase().includes("feedback");
+                    return `<div class="${isFeedback ? "sm:col-span-2 md:col-span-3" : ""}"><label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(k)}</label><textarea name="${escHtml(k)}" rows="${isFeedback ? 3 : 2}" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white text-slate-900 font-bold resize-y">${escHtml(v || "")}</textarea></div>`;
                 }).join("");
 
+            bindSaveButtonOnlyForms();
             window.toggleCandidateInspectorEdit(false);
             document.getElementById("req-candidate-inspector-modal").classList.remove("hidden");
             if (window.lucide) lucide.createIcons();
         };
 
         window.toggleCandidateInspectorEdit = function (forceState) {
+            if (!canMutateHiring()) { alert("Admin or HR role required to edit records."); return; }
             const next = typeof forceState === "boolean" ? forceState : !inspectedContext.isEditing;
             inspectedContext.isEditing = next;
-            const form = document.getElementById("req-cnd-insp-form");
+            document.getElementById("req-cnd-insp-form")?.classList.toggle("hidden", !next);
             const btn = document.getElementById("req-cnd-insp-edit-toggle");
-            if (form) form.classList.toggle("hidden", !next);
             if (btn) btn.textContent = next ? "Viewing Edit Form" : "Edit Record";
         };
 
         window.closeCandidateInspectorModal = function () {
-            const modal = document.getElementById("req-candidate-inspector-modal");
-            if (modal) modal.classList.add("hidden");
+            document.getElementById("req-candidate-inspector-modal")?.classList.add("hidden");
             inspectedContext.isEditing = false;
         };
 
         window.saveInspectedCandidateRecord = async function (event) {
             event.preventDefault();
+            if (!canMutateHiring()) { alert("Admin or HR role required."); return; }
             const form = document.getElementById("req-cnd-insp-form");
             const btn = document.getElementById("req-cnd-insp-save-btn");
             if (!form) return;
-
             const data = {};
-            for (const [k, v] of new FormData(form).entries()) {
-                data[k] = String(v).trim();
-            }
+            new FormData(form).forEach((v, k) => { data[k] = String(v).trim(); });
             data["Candidate ID"] = inspectedContext.candidateId;
-
             if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
             try {
                 const res = await postHiringJson({
-                    action: "saveHiringRecord",
-                    sheetKey: inspectedContext.sheetKey,
-                    data: data,
-                    actorName: (window.currentUser && currentUser.employeeName) || "HR/Admin",
-                    actorRole: (window.currentUser && currentUser.role) || "ADMIN"
+                    action: "saveHiringRecord", sheetKey: inspectedContext.sheetKey, data,
+                    actorName: window.currentUser?.employeeName || "HR/Admin", actorRole: window.currentUser?.role || "ADMIN"
                 });
                 if (!res.status) throw new Error(res.message || "Save failed.");
-
                 alert(res.message || "Record updated.");
                 await window.refreshHiringRequirements(false);
                 window.renderPortalDetailRows();
                 window.openCandidateInspectorModal(inspectedContext.candidateId, inspectedContext.portal);
-            } catch (err) {
-                alert("Save error: " + err.message);
-            } finally {
-                if (btn) { btn.disabled = false; btn.textContent = "Save Changes"; }
-            }
+            } catch (err) { alert("Save error: " + err.message); }
+            finally { if (btn) { btn.disabled = false; btn.textContent = "Save Changes"; } }
         };
 
         window.openPortalDetailModal = function (portal, filterKey = "ALL") {
-            const fileMap = {
-                CANDIDATES: "hiringCandidates.html",
-                INTERVIEWS: "hiringInterviews.html",
-                SCHEDULED: "scheduledInterviews.html"
-            };
-            const titleMap = {
-                CANDIDATES: "Candidates Pipeline Details",
-                INTERVIEWS: "Interviews Console Details",
-                SCHEDULED: "Scheduled Interviews & Verdict Details"
-            };
-            activeDetailContext = {
-                portal,
-                filter: filterKey,
-                file: fileMap[portal] || "hiringCandidates.html"
-            };
-
-            const modal = document.getElementById("req-portal-detail-modal");
-            const title = document.getElementById("req-detail-title");
-            const sub = document.getElementById("req-detail-subtitle");
+            const fileMap = { CANDIDATES: "hiringCandidates.html", INTERVIEWS: "hiringInterviews.html", SCHEDULED: "scheduledInterviews.html" };
+            const titleMap = { CANDIDATES: "Candidates Pipeline Details", INTERVIEWS: "Interviews Console Details", SCHEDULED: "Scheduled Interviews & Verdict Details" };
+            activeDetailContext = { portal, filter: filterKey, file: fileMap[portal] || "hiringCandidates.html" };
+            document.getElementById("req-detail-title").textContent = titleMap[portal] || "Portal Details";
+            document.getElementById("req-detail-subtitle").textContent = `Source: ${activeDetailContext.file} · Filter: ${filterKey} · Click Candidate ID to inspect/edit`;
             const search = document.getElementById("req-detail-search");
-            const jumpBtn = document.getElementById("req-detail-jump-btn");
-
-            if (title) title.textContent = titleMap[portal] || "Portal Details";
-            if (sub) sub.textContent = `Source: ${activeDetailContext.file} · Filter: ${filterKey} · Click Candidate ID to inspect/edit`;
             if (search) search.value = "";
-            if (jumpBtn) jumpBtn.textContent = `Open ${activeDetailContext.file.replace(".html", "")}`;
-
+            document.getElementById("req-detail-jump-btn").textContent = `Open ${activeDetailContext.file.replace(".html", "")}`;
             window.renderPortalDetailRows();
-            if (modal) modal.classList.remove("hidden");
+            document.getElementById("req-portal-detail-modal")?.classList.remove("hidden");
             if (window.lucide) lucide.createIcons();
         };
 
-        window.closePortalDetailModal = function () {
-            const modal = document.getElementById("req-portal-detail-modal");
-            if (modal) modal.classList.add("hidden");
-        };
+        window.closePortalDetailModal = () => document.getElementById("req-portal-detail-modal")?.classList.add("hidden");
 
         window.jumpToLinkedPortalTab = function () {
             const file = activeDetailContext.file;
             window.closePortalDetailModal();
-            if (typeof window.loadTabModule === "function") {
-                const navBtn = document.querySelector(`.nav-btn[onclick*="${file}"]`);
-                window.loadTabModule(file, navBtn || null);
-            } else if (typeof loadTabModule === "function") {
-                const navBtn = document.querySelector(`.nav-btn[onclick*="${file}"]`);
-                loadTabModule(file, navBtn || null);
-            }
+            const navBtn = document.querySelector(`.nav-btn[onclick*="${file}"]`);
+            if (typeof window.loadTabModule === "function") window.loadTabModule(file, navBtn || null);
+            else if (typeof loadTabModule === "function") loadTabModule(file, navBtn || null);
         };
 
         window.renderPortalDetailRows = function () {
             const body = document.getElementById("req-detail-body");
             if (!body) return;
-
             const q = (document.getElementById("req-detail-search")?.value || "").trim().toLowerCase();
-            const rows = getFilteredPortalRows(activeDetailContext.portal, activeDetailContext.filter).filter(r => {
-                if (!q) return true;
-                return Object.values(r).some(v => typeof v !== "object" && String(v || "").toLowerCase().includes(q));
-            });
-
+            const rows = getFilteredPortalRows(activeDetailContext.portal, activeDetailContext.filter).filter(r =>
+                !q || Object.values(r).some(v => typeof v !== "object" && String(v || "").toLowerCase().includes(q))
+            );
             if (!rows.length) {
                 body.innerHTML = `<div class="p-8 text-center text-slate-500 font-bold bg-slate-50 rounded-2xl border border-slate-200">No matching records in this view.</div>`;
                 return;
             }
-
             if (activeDetailContext.portal === "CANDIDATES") {
-                body.innerHTML = `
-                    <div class="overflow-x-auto border border-slate-200 rounded-2xl">
-                        <table class="w-full text-left border-collapse text-xs">
-                            <thead><tr class="bg-slate-900 text-white text-[10px] uppercase font-black">
-                                <th class="px-3 py-2.5">Candidate ID</th><th class="px-3 py-2.5">Name</th><th class="px-3 py-2.5">Req ID</th>
-                                <th class="px-3 py-2.5">Phone</th><th class="px-3 py-2.5">Qualification</th><th class="px-3 py-2.5">Status</th>
-                            </tr></thead>
-                            <tbody class="divide-y divide-slate-200 font-bold">
-                                ${rows.map(r => `
-                                    <tr class="hover:bg-slate-50">
-                                        <td class="px-3 py-2.5">${renderCandidateIdButton(findKey(r, "Candidate ID"), "text-sky-700")}</td>
-                                        <td class="px-3 py-2.5 text-slate-900">${escHtml(findKey(r, "Candidate Name") || "--")}</td>
-                                        <td class="px-3 py-2.5 font-mono text-indigo-700">${escHtml(findKey(r, "Req ID") || "--")}</td>
-                                        <td class="px-3 py-2.5 font-mono">${escHtml(findKey(r, "Phone") || "--")}</td>
-                                        <td class="px-3 py-2.5">${escHtml(findKey(r, "Qualification") || "--")}</td>
-                                        <td class="px-3 py-2.5">${escHtml(findKey(r, "Shortlisting Status") || findKey(r, "Overall Status") || "New")}</td>
-                                    </tr>
-                                `).join("")}
-                            </tbody>
-                        </table>
-                    </div>
-                `;
+                body.innerHTML = `<div class="overflow-x-auto border border-slate-200 rounded-2xl"><table class="w-full text-left border-collapse text-xs"><thead><tr class="bg-slate-900 text-white text-[10px] uppercase font-black"><th class="px-3 py-2.5">Candidate ID</th><th class="px-3 py-2.5">Name</th><th class="px-3 py-2.5">Req ID</th><th class="px-3 py-2.5">Phone</th><th class="px-3 py-2.5">Qualification</th><th class="px-3 py-2.5">Status</th></tr></thead><tbody class="divide-y divide-slate-200 font-bold">${rows.map(r => `<tr class="hover:bg-slate-50"><td class="px-3 py-2.5">${renderCandidateIdButton(findKey(r, "Candidate ID"), "text-sky-700")}</td><td class="px-3 py-2.5 text-slate-900">${escHtml(findKey(r, "Candidate Name") || "--")}</td><td class="px-3 py-2.5 font-mono text-indigo-700">${escHtml(findKey(r, "Req ID") || "--")}</td><td class="px-3 py-2.5 font-mono">${escHtml(findKey(r, "Phone") || "--")}</td><td class="px-3 py-2.5">${escHtml(findKey(r, "Qualification") || "--")}</td><td class="px-3 py-2.5">${escHtml(findKey(r, "Shortlisting Status") || findKey(r, "Overall Status") || "New")}</td></tr>`).join("")}</tbody></table></div>`;
                 return;
             }
-
             if (activeDetailContext.portal === "INTERVIEWS") {
-                body.innerHTML = `
-                    <div class="overflow-x-auto border border-slate-200 rounded-2xl">
-                        <table class="w-full text-left border-collapse text-xs">
-                            <thead><tr class="bg-slate-900 text-white text-[10px] uppercase font-black">
-                                <th class="px-3 py-2.5">Candidate ID</th><th class="px-3 py-2.5">Name</th><th class="px-3 py-2.5">Req ID</th>
-                                <th class="px-3 py-2.5">Interviewer</th><th class="px-3 py-2.5">Rating</th><th class="px-3 py-2.5">Recommendation</th><th class="px-3 py-2.5">Status</th>
-                            </tr></thead>
-                            <tbody class="divide-y divide-slate-200 font-bold">
-                                ${rows.map(r => `
-                                    <tr class="hover:bg-slate-50">
-                                        <td class="px-3 py-2.5">${renderCandidateIdButton(findKey(r, "Candidate ID"), "text-emerald-700")}</td>
-                                        <td class="px-3 py-2.5 text-slate-900">${escHtml(findKey(r, "Candidate Name") || "--")}</td>
-                                        <td class="px-3 py-2.5 font-mono text-indigo-700">${escHtml(findKey(r, "Req ID") || "--")}</td>
-                                        <td class="px-3 py-2.5">${escHtml(findKey(r, "Interviewer Name") || findKey(r, "Interviewer ID") || "--")}</td>
-                                        <td class="px-3 py-2.5 font-mono">${escHtml(findKey(r, "Rating (1-5)") || "--")}</td>
-                                        <td class="px-3 py-2.5">${escHtml(findKey(r, "Recommendation") || "Pending")}</td>
-                                        <td class="px-3 py-2.5">${escHtml(findKey(r, "Status") || "Scheduled")}</td>
-                                    </tr>
-                                `).join("")}
-                            </tbody>
-                        </table>
-                    </div>
-                `;
+                body.innerHTML = `<div class="overflow-x-auto border border-slate-200 rounded-2xl"><table class="w-full text-left border-collapse text-xs"><thead><tr class="bg-slate-900 text-white text-[10px] uppercase font-black"><th class="px-3 py-2.5">Candidate ID</th><th class="px-3 py-2.5">Name</th><th class="px-3 py-2.5">Req ID</th><th class="px-3 py-2.5">Interviewer</th><th class="px-3 py-2.5">Rating</th><th class="px-3 py-2.5">Recommendation</th><th class="px-3 py-2.5">Status</th></tr></thead><tbody class="divide-y divide-slate-200 font-bold">${rows.map(r => `<tr class="hover:bg-slate-50"><td class="px-3 py-2.5">${renderCandidateIdButton(findKey(r, "Candidate ID"), "text-emerald-700")}</td><td class="px-3 py-2.5 text-slate-900">${escHtml(findKey(r, "Candidate Name") || "--")}</td><td class="px-3 py-2.5 font-mono text-indigo-700">${escHtml(findKey(r, "Req ID") || "--")}</td><td class="px-3 py-2.5">${escHtml(findKey(r, "Interviewer Name") || findKey(r, "Interviewer ID") || "--")}</td><td class="px-3 py-2.5 font-mono">${escHtml(findKey(r, "Rating (1-5)") || "--")}</td><td class="px-3 py-2.5">${escHtml(findKey(r, "Recommendation") || "Pending")}</td><td class="px-3 py-2.5">${escHtml(findKey(r, "Status") || "Scheduled")}</td></tr>`).join("")}</tbody></table></div>`;
                 return;
             }
-
-            body.innerHTML = `
-                <div class="overflow-x-auto border border-slate-200 rounded-2xl">
-                    <table class="w-full text-left border-collapse text-xs">
-                        <thead><tr class="bg-slate-900 text-white text-[10px] uppercase font-black">
-                            <th class="px-3 py-2.5">Candidate ID</th><th class="px-3 py-2.5">Name</th><th class="px-3 py-2.5">Interviewer</th>
-                            <th class="px-3 py-2.5">Admin Verdit</th><th class="px-3 py-2.5">Offer Status</th><th class="px-3 py-2.5">Joining</th>
-                        </tr></thead>
-                        <tbody class="divide-y divide-slate-200 font-bold">
-                            ${rows.map(r => `
-                                <tr class="hover:bg-slate-50">
-                                    <td class="px-3 py-2.5">${renderCandidateIdButton(findKey(r, "Candidate ID"), "text-rose-700")}</td>
-                                    <td class="px-3 py-2.5 text-slate-900">${escHtml(findKey(r, "Candidate Name") || "--")}</td>
-                                    <td class="px-3 py-2.5">${escHtml(findKey(r, "Interviewer Name") || findKey(r, "Interviewer ID") || "Unassigned")}</td>
-                                    <td class="px-3 py-2.5 text-rose-700">${escHtml(findKey(r, "Admin Verdit") || "--")}</td>
-                                    <td class="px-3 py-2.5">${escHtml(findKey(r, "Offer Letter Issue Status") || "--")}</td>
-                                    <td class="px-3 py-2.5">${escHtml(findKey(r, "Joining Status") || "--")}</td>
-                                </tr>
-                            `).join("")}
-                        </tbody>
-                    </table>
-                </div>
-            `;
+            body.innerHTML = `<div class="overflow-x-auto border border-slate-200 rounded-2xl"><table class="w-full text-left border-collapse text-xs"><thead><tr class="bg-slate-900 text-white text-[10px] uppercase font-black"><th class="px-3 py-2.5">Candidate ID</th><th class="px-3 py-2.5">Name</th><th class="px-3 py-2.5">Interviewer</th><th class="px-3 py-2.5">Admin Verdit</th><th class="px-3 py-2.5">Offer Status</th><th class="px-3 py-2.5">Joining</th></tr></thead><tbody class="divide-y divide-slate-200 font-bold">${rows.map(r => `<tr class="hover:bg-slate-50"><td class="px-3 py-2.5">${renderCandidateIdButton(findKey(r, "Candidate ID"), "text-rose-700")}</td><td class="px-3 py-2.5 text-slate-900">${escHtml(findKey(r, "Candidate Name") || "--")}</td><td class="px-3 py-2.5">${escHtml(findKey(r, "Interviewer Name") || findKey(r, "Interviewer ID") || "Unassigned")}</td><td class="px-3 py-2.5 text-rose-700">${escHtml(findKey(r, "Admin Verdit") || "--")}</td><td class="px-3 py-2.5">${escHtml(findKey(r, "Offer Letter Issue Status") || "--")}</td><td class="px-3 py-2.5">${escHtml(findKey(r, "Joining Status") || "--")}</td></tr>`).join("")}</tbody></table></div>`;
         };
 
         function renderCrossPortalSummary(cndRows, intRows) {
             const wrap = document.getElementById("req-cross-portal-summary");
             if (!wrap) return;
-
-            const cndTotal = cndRows.length;
-            const cndShortlisted = getFilteredPortalRows("CANDIDATES", "SHORTLISTED").length;
-            const cndScheduled = getFilteredPortalRows("CANDIDATES", "SCHEDULED").length;
-            const cndWithCv = getFilteredPortalRows("CANDIDATES", "WITH_CV").length;
-
-            const intTotal = intRows.length;
-            const intPending = getFilteredPortalRows("INTERVIEWS", "PENDING").length;
-            const intEvaluated = getFilteredPortalRows("INTERVIEWS", "EVALUATED").length;
-            const intHire = getFilteredPortalRows("INTERVIEWS", "HIRE").length;
-
-            const unassignedInt = getFilteredPortalRows("SCHEDULED", "UNASSIGNED").length;
-            const verdictLogged = getFilteredPortalRows("SCHEDULED", "VERDICT_DONE").length;
-            const offered = getFilteredPortalRows("SCHEDULED", "OFFERED").length;
-            const joined = getFilteredPortalRows("SCHEDULED", "JOINED").length;
-
             wrap.innerHTML = `
                 <div class="bg-sky-50/70 border border-sky-200 rounded-2xl p-3.5 flex flex-col justify-between gap-2">
-                    <div class="flex items-center justify-between">
-                        <button type="button" onclick="window.openPortalDetailModal('CANDIDATES', 'ALL')"
-                            class="text-[10px] font-black uppercase tracking-wider text-sky-800 hover:underline flex items-center gap-1.5 cursor-pointer">
-                            <i data-lucide="users" class="w-3.5 h-3.5"></i> Candidates Pipeline
-                        </button>
-                        <button type="button" onclick="window.openPortalDetailModal('CANDIDATES', 'ALL')"
-                            class="text-[10px] font-mono font-black bg-white text-sky-700 border border-sky-200 px-2 py-0.5 rounded hover:bg-sky-100 cursor-pointer">${cndTotal} Total</button>
-                    </div>
+                    <div class="flex items-center justify-between"><button type="button" onclick="window.openPortalDetailModal('CANDIDATES', 'ALL')" class="text-[10px] font-black uppercase tracking-wider text-sky-800 hover:underline flex items-center gap-1.5 cursor-pointer"><i data-lucide="users" class="w-3.5 h-3.5"></i> Candidates Pipeline</button><button type="button" onclick="window.openPortalDetailModal('CANDIDATES', 'ALL')" class="text-[10px] font-mono font-black bg-white text-sky-700 border border-sky-200 px-2 py-0.5 rounded hover:bg-sky-100 cursor-pointer">${cndRows.length} Total</button></div>
                     <div class="grid grid-cols-3 gap-2 text-center">
-                        <button type="button" onclick="window.openPortalDetailModal('CANDIDATES', 'SHORTLISTED')" class="bg-white rounded-xl p-2 border border-sky-100 hover:border-emerald-300 cursor-pointer"><strong class="block text-sm font-mono font-black text-emerald-700">${cndShortlisted}</strong><span class="text-[9px] uppercase font-bold text-slate-500">Shortlisted</span></button>
-                        <button type="button" onclick="window.openPortalDetailModal('CANDIDATES', 'SCHEDULED')" class="bg-white rounded-xl p-2 border border-sky-100 hover:border-amber-300 cursor-pointer"><strong class="block text-sm font-mono font-black text-amber-700">${cndScheduled}</strong><span class="text-[9px] uppercase font-bold text-slate-500">Scheduled</span></button>
-                        <button type="button" onclick="window.openPortalDetailModal('CANDIDATES', 'WITH_CV')" class="bg-white rounded-xl p-2 border border-sky-100 hover:border-sky-300 cursor-pointer"><strong class="block text-sm font-mono font-black text-sky-700">${cndWithCv}</strong><span class="text-[9px] uppercase font-bold text-slate-500">With CV</span></button>
+                        <button type="button" onclick="window.openPortalDetailModal('CANDIDATES', 'SHORTLISTED')" class="bg-white rounded-xl p-2 border border-sky-100 hover:border-emerald-300 cursor-pointer"><strong class="block text-sm font-mono font-black text-emerald-700">${getFilteredPortalRows("CANDIDATES", "SHORTLISTED").length}</strong><span class="text-[9px] uppercase font-bold text-slate-500">Shortlisted</span></button>
+                        <button type="button" onclick="window.openPortalDetailModal('CANDIDATES', 'SCHEDULED')" class="bg-white rounded-xl p-2 border border-sky-100 hover:border-amber-300 cursor-pointer"><strong class="block text-sm font-mono font-black text-amber-700">${getFilteredPortalRows("CANDIDATES", "SCHEDULED").length}</strong><span class="text-[9px] uppercase font-bold text-slate-500">Scheduled</span></button>
+                        <button type="button" onclick="window.openPortalDetailModal('CANDIDATES', 'WITH_CV')" class="bg-white rounded-xl p-2 border border-sky-100 hover:border-sky-300 cursor-pointer"><strong class="block text-sm font-mono font-black text-sky-700">${getFilteredPortalRows("CANDIDATES", "WITH_CV").length}</strong><span class="text-[9px] uppercase font-bold text-slate-500">With CV</span></button>
                     </div>
                 </div>
-
                 <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3.5 flex flex-col justify-between gap-2">
-                    <div class="flex items-center justify-between">
-                        <button type="button" onclick="window.openPortalDetailModal('INTERVIEWS', 'ALL')"
-                            class="text-[10px] font-black uppercase tracking-wider text-emerald-800 hover:underline flex items-center gap-1.5 cursor-pointer">
-                            <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i> Interviews Console
-                        </button>
-                        <button type="button" onclick="window.openPortalDetailModal('INTERVIEWS', 'ALL')"
-                            class="text-[10px] font-mono font-black bg-white text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded hover:bg-emerald-100 cursor-pointer">${intTotal} Total</button>
-                    </div>
+                    <div class="flex items-center justify-between"><button type="button" onclick="window.openPortalDetailModal('INTERVIEWS', 'ALL')" class="text-[10px] font-black uppercase tracking-wider text-emerald-800 hover:underline flex items-center gap-1.5 cursor-pointer"><i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i> Interviews Console</button><button type="button" onclick="window.openPortalDetailModal('INTERVIEWS', 'ALL')" class="text-[10px] font-mono font-black bg-white text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded hover:bg-emerald-100 cursor-pointer">${intRows.length} Total</button></div>
                     <div class="grid grid-cols-3 gap-2 text-center">
-                        <button type="button" onclick="window.openPortalDetailModal('INTERVIEWS', 'PENDING')" class="bg-white rounded-xl p-2 border border-emerald-100 hover:border-amber-300 cursor-pointer"><strong class="block text-sm font-mono font-black text-amber-700">${intPending}</strong><span class="text-[9px] uppercase font-bold text-slate-500">Pending</span></button>
-                        <button type="button" onclick="window.openPortalDetailModal('INTERVIEWS', 'EVALUATED')" class="bg-white rounded-xl p-2 border border-emerald-100 hover:border-emerald-300 cursor-pointer"><strong class="block text-sm font-mono font-black text-emerald-700">${intEvaluated}</strong><span class="text-[9px] uppercase font-bold text-slate-500">Evaluated</span></button>
-                        <button type="button" onclick="window.openPortalDetailModal('INTERVIEWS', 'HIRE')" class="bg-white rounded-xl p-2 border border-emerald-100 hover:border-indigo-300 cursor-pointer"><strong class="block text-sm font-mono font-black text-indigo-700">${intHire}</strong><span class="text-[9px] uppercase font-bold text-slate-500">Hire/Strong</span></button>
+                        <button type="button" onclick="window.openPortalDetailModal('INTERVIEWS', 'PENDING')" class="bg-white rounded-xl p-2 border border-emerald-100 hover:border-amber-300 cursor-pointer"><strong class="block text-sm font-mono font-black text-amber-700">${getFilteredPortalRows("INTERVIEWS", "PENDING").length}</strong><span class="text-[9px] uppercase font-bold text-slate-500">Pending</span></button>
+                        <button type="button" onclick="window.openPortalDetailModal('INTERVIEWS', 'EVALUATED')" class="bg-white rounded-xl p-2 border border-emerald-100 hover:border-emerald-300 cursor-pointer"><strong class="block text-sm font-mono font-black text-emerald-700">${getFilteredPortalRows("INTERVIEWS", "EVALUATED").length}</strong><span class="text-[9px] uppercase font-bold text-slate-500">Evaluated</span></button>
+                        <button type="button" onclick="window.openPortalDetailModal('INTERVIEWS', 'HIRE')" class="bg-white rounded-xl p-2 border border-emerald-100 hover:border-indigo-300 cursor-pointer"><strong class="block text-sm font-mono font-black text-indigo-700">${getFilteredPortalRows("INTERVIEWS", "HIRE").length}</strong><span class="text-[9px] uppercase font-bold text-slate-500">Hire/Strong</span></button>
                     </div>
                 </div>
-
                 <div class="bg-rose-50/70 border border-rose-200 rounded-2xl p-3.5 flex flex-col justify-between gap-2">
-                    <div class="flex items-center justify-between">
-                        <button type="button" onclick="window.openPortalDetailModal('SCHEDULED', 'ALL')"
-                            class="text-[10px] font-black uppercase tracking-wider text-rose-800 hover:underline flex items-center gap-1.5 cursor-pointer">
-                            <i data-lucide="calendar-check-2" class="w-3.5 h-3.5"></i> Scheduled &amp; Verdict
-                        </button>
-                        <button type="button" onclick="window.openPortalDetailModal('SCHEDULED', 'UNASSIGNED')"
-                            class="text-[10px] font-mono font-black bg-white text-rose-700 border border-rose-200 px-2 py-0.5 rounded hover:bg-rose-100 cursor-pointer">${unassignedInt} Unassigned</button>
-                    </div>
+                    <div class="flex items-center justify-between"><button type="button" onclick="window.openPortalDetailModal('SCHEDULED', 'ALL')" class="text-[10px] font-black uppercase tracking-wider text-rose-800 hover:underline flex items-center gap-1.5 cursor-pointer"><i data-lucide="calendar-check-2" class="w-3.5 h-3.5"></i> Scheduled &amp; Verdict</button><button type="button" onclick="window.openPortalDetailModal('SCHEDULED', 'UNASSIGNED')" class="text-[10px] font-mono font-black bg-white text-rose-700 border border-rose-200 px-2 py-0.5 rounded hover:bg-rose-100 cursor-pointer">${getFilteredPortalRows("SCHEDULED", "UNASSIGNED").length} Unassigned</button></div>
                     <div class="grid grid-cols-3 gap-2 text-center">
-                        <button type="button" onclick="window.openPortalDetailModal('SCHEDULED', 'VERDICT_DONE')" class="bg-white rounded-xl p-2 border border-rose-100 hover:border-rose-300 cursor-pointer"><strong class="block text-sm font-mono font-black text-rose-700">${verdictLogged}</strong><span class="text-[9px] uppercase font-bold text-slate-500">Verdict Done</span></button>
-                        <button type="button" onclick="window.openPortalDetailModal('SCHEDULED', 'OFFERED')" class="bg-white rounded-xl p-2 border border-rose-100 hover:border-indigo-300 cursor-pointer"><strong class="block text-sm font-mono font-black text-indigo-700">${offered}</strong><span class="text-[9px] uppercase font-bold text-slate-500">Offered</span></button>
-                        <button type="button" onclick="window.openPortalDetailModal('SCHEDULED', 'JOINED')" class="bg-white rounded-xl p-2 border border-rose-100 hover:border-emerald-300 cursor-pointer"><strong class="block text-sm font-mono font-black text-emerald-700">${joined}</strong><span class="text-[9px] uppercase font-bold text-slate-500">Joined</span></button>
+                        <button type="button" onclick="window.openPortalDetailModal('SCHEDULED', 'VERDICT_DONE')" class="bg-white rounded-xl p-2 border border-rose-100 hover:border-rose-300 cursor-pointer"><strong class="block text-sm font-mono font-black text-rose-700">${getFilteredPortalRows("SCHEDULED", "VERDICT_DONE").length}</strong><span class="text-[9px] uppercase font-bold text-slate-500">Verdict Done</span></button>
+                        <button type="button" onclick="window.openPortalDetailModal('SCHEDULED', 'OFFERED')" class="bg-white rounded-xl p-2 border border-rose-100 hover:border-indigo-300 cursor-pointer"><strong class="block text-sm font-mono font-black text-indigo-700">${getFilteredPortalRows("SCHEDULED", "OFFERED").length}</strong><span class="text-[9px] uppercase font-bold text-slate-500">Offered</span></button>
+                        <button type="button" onclick="window.openPortalDetailModal('SCHEDULED', 'JOINED')" class="bg-white rounded-xl p-2 border border-rose-100 hover:border-emerald-300 cursor-pointer"><strong class="block text-sm font-mono font-black text-emerald-700">${getFilteredPortalRows("SCHEDULED", "JOINED").length}</strong><span class="text-[9px] uppercase font-bold text-slate-500">Joined</span></button>
                     </div>
                 </div>
             `;
@@ -717,10 +624,7 @@
 
         window.refreshHiringRequirements = async function (forceLookups = false) {
             const container = document.getElementById("req-data-container");
-            if (container) {
-                container.innerHTML = `<div class="p-10 text-center text-indigo-700 font-bold animate-pulse">Synchronizing Hiring_Requirement & DataBase lookups...</div>`;
-            }
-
+            if (container) container.innerHTML = `<div class="p-10 text-center text-indigo-700 font-bold animate-pulse">Synchronizing Hiring_Requirement & DataBase lookups...</div>`;
             try {
                 const [sheetRes, lookupData, cndRes, intRes] = await Promise.all([
                     fetch(`${endpoint}?action=getHiringSheet&sheetKey=REQUIREMENTS`, { redirect: "follow" }).then(r => r.json()),
@@ -728,74 +632,41 @@
                     fetch(`${endpoint}?action=getHiringSheet&sheetKey=CANDIDATES`, { redirect: "follow" }).then(r => r.json()).catch(() => ({ status: false, data: [] })),
                     fetch(`${endpoint}?action=getHiringSheet&sheetKey=INTERVIEWS`, { redirect: "follow" }).then(r => r.json()).catch(() => ({ status: false, data: [] }))
                 ]);
-
-                if (!sheetRes.status) {
-                    throw new Error(sheetRes.message || "Failed to read Hiring_Requirement.");
-                }
-
+                if (!sheetRes.status) throw new Error(sheetRes.message || "Failed to read Hiring_Requirement.");
                 lookupsCache = lookupData;
-                const qualOptions = getDatabaseQualifications(lookupsCache);
-                populateQualificationFilterDropdown(qualOptions);
-
+                populateQualificationFilterDropdown(getDatabaseQualifications(lookupsCache));
                 reqHeaders = Array.isArray(sheetRes.headers) && sheetRes.headers.length ? sheetRes.headers : FALLBACK_HEADERS.slice();
                 reqPrimaryKey = sheetRes.primaryKey || "Req ID";
-                reqCache = Array.isArray(sheetRes.data) ? sheetRes.data : [];
-
+                reqCache = (Array.isArray(sheetRes.data) ? sheetRes.data : []).filter(r => Object.values(r || {}).some(v => String(v ?? "").trim() !== ""));
                 reqMap = new Map();
-                reqCache.forEach(r => {
-                    const rid = String(findKey(r, "Req ID") || "").trim().toLowerCase();
-                    if (rid) reqMap.set(rid, r);
-                });
-
-                cndRowsCache = (cndRes && cndRes.status && Array.isArray(cndRes.data)) ? cndRes.data : [];
-                intRowsCache = (intRes && intRes.status && Array.isArray(intRes.data)) ? intRes.data : [];
+                reqCache.forEach(r => { const rid = String(findKey(r, "Req ID") || "").trim().toLowerCase(); if (rid) reqMap.set(rid, r); });
+                cndRowsCache = cndRes?.status && Array.isArray(cndRes.data) ? cndRes.data : [];
+                intRowsCache = intRes?.status && Array.isArray(intRes.data) ? intRes.data : [];
                 renderCrossPortalSummary(cndRowsCache, intRowsCache);
-
                 renderSummaryCards(reqCache);
                 window.filterHiringRequirements();
             } catch (err) {
-                if (container) {
-                    container.innerHTML = `<div class="p-8 text-center text-rose-700 font-black bg-rose-50 border border-rose-200 rounded-xl">Error: ${escHtml(err.message)}</div>`;
-                }
+                if (container) container.innerHTML = `<div class="p-8 text-center text-rose-700 font-black bg-rose-50 border border-rose-200 rounded-xl">Error: ${escHtml(err.message)}</div>`;
             }
         };
 
         function renderSummaryCards(rows) {
             const box = document.getElementById("req-summary-cards");
             if (!box) return;
-
-            const totalReqs = rows.length;
-            const totalOpenings = rows.reduce((sum, r) => sum + (parseFloat(findKey(r, "Openings")) || 0), 0);
-            const totalHired = rows.reduce((sum, r) => sum + (parseFloat(findKey(r, "Hired Count")) || 0), 0);
+            const totalOpenings = rows.reduce((s, r) => s + (parseFloat(findKey(r, "Openings")) || 0), 0);
+            const totalHired = rows.reduce((s, r) => s + (parseFloat(findKey(r, "Hired Count")) || 0), 0);
+            const fillPct = totalOpenings > 0 ? Math.round((totalHired / totalOpenings) * 100) : 0;
             const highPriority = rows.filter(r => String(findKey(r, "Priority")).toLowerCase() === "high").length;
-
             box.innerHTML = `
-                <div class="bg-slate-900 text-white p-3.5 rounded-2xl">
-                    <span class="text-[9px] font-black uppercase text-slate-400 block">Total Requisitions</span>
-                    <strong class="text-xl font-mono font-black">${totalReqs}</strong>
-                </div>
-                <div class="bg-indigo-50 border border-indigo-200 p-3.5 rounded-2xl">
-                    <span class="text-[9px] font-black uppercase text-indigo-600 block">Total Openings</span>
-                    <strong class="text-xl font-mono font-black text-indigo-900">${totalOpenings}</strong>
-                </div>
-                <div class="bg-emerald-50 border border-emerald-200 p-3.5 rounded-2xl">
-                    <span class="text-[9px] font-black uppercase text-emerald-600 block">Hired Count</span>
-                    <strong class="text-xl font-mono font-black text-emerald-900">${totalHired}</strong>
-                </div>
-                <div class="bg-rose-50 border border-rose-200 p-3.5 rounded-2xl">
-                    <span class="text-[9px] font-black uppercase text-rose-600 block">High Priority</span>
-                    <strong class="text-xl font-mono font-black text-rose-900">${highPriority}</strong>
-                </div>
+                <div class="bg-slate-900 text-white p-3.5 rounded-2xl"><span class="text-[9px] font-black uppercase text-slate-400 block">Total Requisitions</span><strong class="text-xl font-mono font-black">${rows.length}</strong></div>
+                <div class="bg-indigo-50 border border-indigo-200 p-3.5 rounded-2xl"><span class="text-[9px] font-black uppercase text-indigo-600 block">Total Openings</span><strong class="text-xl font-mono font-black text-indigo-900">${totalOpenings}</strong></div>
+                <div class="bg-emerald-50 border border-emerald-200 p-3.5 rounded-2xl"><span class="text-[9px] font-black uppercase text-emerald-600 block">Hired Count (${fillPct}%)</span><strong class="text-xl font-mono font-black text-emerald-900">${totalHired}</strong></div>
+                <div class="bg-rose-50 border border-rose-200 p-3.5 rounded-2xl"><span class="text-[9px] font-black uppercase text-rose-600 block">High Priority</span><strong class="text-xl font-mono font-black text-rose-900">${highPriority}</strong></div>
             `;
         }
 
         window.clearReqFilters = function () {
-            const q = document.getElementById("req-search-input");
-            const p = document.getElementById("req-priority-filter");
-            const qual = document.getElementById("req-qual-filter");
-            if (q) q.value = "";
-            if (p) p.value = "";
-            if (qual) qual.value = "";
+            ["req-search-input", "req-priority-filter", "req-qual-filter"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
             window.filterHiringRequirements();
         };
 
@@ -803,353 +674,151 @@
             const q = (document.getElementById("req-search-input")?.value || "").trim().toLowerCase();
             const p = (document.getElementById("req-priority-filter")?.value || "").trim().toLowerCase();
             const qual = (document.getElementById("req-qual-filter")?.value || "").trim().toLowerCase();
-
-            const filtered = reqCache.filter(row => {
-                const matchesPriority = !p || String(findKey(row, "Priority")).trim().toLowerCase() === p;
-                const rowQuals = splitCsvList(findKey(row, "Qualification")).map(x => x.toLowerCase());
-                const matchesQual = !qual || rowQuals.includes(qual) || String(findKey(row, "Qualification")).toLowerCase().includes(qual);
-                const matchesQuery = !q || Object.values(row).some(val => String(val || "").toLowerCase().includes(q));
-                return matchesPriority && matchesQual && matchesQuery;
+            filteredReqCache = reqCache.filter(row => {
+                if (p && String(findKey(row, "Priority")).trim().toLowerCase() !== p) return false;
+                if (qual && !splitCsvList(findKey(row, "Qualification")).map(x => x.toLowerCase()).includes(qual) && !String(findKey(row, "Qualification")).toLowerCase().includes(qual)) return false;
+                if (q && !Object.values(row).some(val => String(val || "").toLowerCase().includes(q))) return false;
+                return true;
             });
+            renderRequirementsTable(filteredReqCache);
+        };
 
-            renderRequirementsTable(filtered);
+        window.exportRequirementsCsv = function () {
+            const rows = filteredReqCache.length ? filteredReqCache : reqCache;
+            if (!rows.length) { alert("No requirements to export."); return; }
+            const cols = reqHeaders.filter(h => !READONLY_HEADERS.has(h.toLowerCase()));
+            const csv = [cols.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")]
+                .concat(rows.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g, '""')}"`).join(","))).join("\n");
+            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url; a.download = "Hiring_Requirements.csv"; a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
         };
 
         function renderQualificationChips(val) {
             const items = splitCsvList(val);
             if (!items.length) return `<span class="text-slate-400 italic">--</span>`;
-            return items.map(item =>
-                `<span class="inline-block bg-indigo-50 border border-indigo-200 text-indigo-800 rounded px-1.5 py-0.5 text-[10px] font-black mr-1 mb-1">${escHtml(item)}</span>`
-            ).join("");
+            return items.map(item => `<span class="inline-block bg-indigo-50 border border-indigo-200 text-indigo-800 rounded px-1.5 py-0.5 text-[10px] font-black mr-1 mb-1">${escHtml(item)}</span>`).join("");
         }
 
         function renderRequirementsTable(rows) {
             const container = document.getElementById("req-data-container");
             if (!container) return;
-
             if (!rows.length) {
                 container.innerHTML = `<div class="p-10 text-center text-slate-500 font-bold bg-slate-50 rounded-xl">No requisitions match the current filter.</div>`;
                 return;
             }
-
             const visibleHeaders = reqHeaders.filter(h => !READONLY_HEADERS.has(h.toLowerCase()));
+            const thHtml = visibleHeaders.map(h => `<th class="px-3.5 py-3 whitespace-nowrap">${escHtml(h)}</th>`).join("") + `<th class="px-3.5 py-3 text-center whitespace-nowrap sticky right-0 bg-slate-950">Actions</th>`;
 
-            const thHtml = visibleHeaders
-                .map(h => `<th class="px-3.5 py-3 whitespace-nowrap">${escHtml(h)}</th>`)
-                .join("") + `<th class="px-3.5 py-3 text-center whitespace-nowrap sticky right-0 bg-slate-950">Actions</th>`;
-
-            let desktopRows = "";
-            let mobileCards = "";
-
+            let desktopRows = "", mobileCards = "";
             rows.forEach((row, idx) => {
                 const pkVal = String(findKey(row, reqPrimaryKey) || "");
                 const cardId = `req_mob_${idx}`;
-
                 const tds = visibleHeaders.map(h => {
-                    const lower = h.toLowerCase();
-                    const val = row[h] ?? "";
-                    if (lower === "priority") {
-                        return `<td class="px-3.5 py-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded text-[10px] font-black uppercase ${priorityBadge(val)}">${escHtml(val || "N/A")}</span></td>`;
-                    }
-                    if (lower === "qualification") {
-                        return `<td class="px-3.5 py-3 max-w-xs">${renderQualificationChips(val)}</td>`;
-                    }
-                    if (lower === reqPrimaryKey.toLowerCase()) {
-                        return `<td class="px-3.5 py-3 font-mono font-black text-indigo-700 whitespace-nowrap">${escHtml(val)}</td>`;
-                    }
-                    return `<td class="px-3.5 py-3 text-slate-800 max-w-xs break-words">${escHtml(val || "--")}</td>`;
+                    const lower = h.toLowerCase(), val = row[h] ?? "";
+                    if (lower === "priority") return `<td class="px-3.5 py-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded text-[10px] font-black uppercase ${priorityBadge(val)}">${escHtml(val || "N/A")}</span></td>`;
+                    if (lower === "qualification") return `<td class="px-3.5 py-3 max-w-xs">${renderQualificationChips(val)}</td>`;
+                    if (lower === reqPrimaryKey.toLowerCase()) return `<td class="px-3.5 py-3 font-mono font-black text-indigo-700 whitespace-nowrap">${escHtml(val)}</td>`;
+                    return `<td class="px-3.5 py-3 text-slate-800 max-w-xs whitespace-pre-wrap break-words">${escHtml(val || "--")}</td>`;
                 }).join("");
 
-                desktopRows += `
-                    <tr class="hover:bg-slate-50 align-top">
-                        ${tds}
-                        <td class="px-3.5 py-3 text-center whitespace-nowrap sticky right-0 bg-white border-l border-slate-100">
-                            <button onclick="window.openReqFormModalById('${escHtml(pkVal)}')"
-                                class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-black rounded-lg text-[11px] mr-1 cursor-pointer">Edit</button>
-                            <button onclick="window.deleteHiringRequirement('${escHtml(pkVal)}')"
-                                class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-black rounded-lg text-[11px] cursor-pointer">Delete</button>
-                        </td>
-                    </tr>
-                `;
-
-                const detailItems = visibleHeaders
-                    .filter(h => h.toLowerCase() !== reqPrimaryKey.toLowerCase() && h.toLowerCase() !== "job title")
-                    .map(h => `
-                        <div class="flex justify-between gap-3 border-b border-slate-50 pb-1.5">
-                            <span class="text-[9px] uppercase font-black text-slate-400 shrink-0">${escHtml(h)}</span>
-                            <div class="text-[11px] font-bold text-slate-800 text-right break-words">${h.toLowerCase() === "qualification" ? renderQualificationChips(row[h]) : escHtml(row[h] || "--")}</div>
-                        </div>
-                    `).join("");
-
-                mobileCards += `
-                    <div class="bg-white border border-slate-200 rounded-xl shadow-sm mb-3 overflow-hidden">
-                        <div class="px-4 py-3 bg-slate-50 flex justify-between items-center cursor-pointer" onclick="window.toggleReqAccordion('${cardId}')">
-                            <div class="pr-2">
-                                <strong class="text-xs font-black text-slate-900 block">${escHtml(findKey(row, "Job Title") || pkVal)}</strong>
-                                <span class="text-[10px] font-mono text-indigo-700 font-bold">${escHtml(pkVal)}</span>
-                            </div>
-                            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
-                        </div>
-                        <div id="${cardId}" class="hidden p-4 space-y-2.5 border-t border-slate-100">
-                            ${detailItems}
-                            <div class="flex gap-2 pt-2">
-                                <button onclick="window.openReqFormModalById('${escHtml(pkVal)}')"
-                                    class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-black rounded-xl text-xs cursor-pointer">Edit</button>
-                                <button onclick="window.deleteHiringRequirement('${escHtml(pkVal)}')"
-                                    class="flex-1 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 font-black rounded-xl text-xs cursor-pointer">Delete</button>
-                            </div>
-                        </div>
-                    </div>
-                `;
+                desktopRows += `<tr class="hover:bg-slate-50 align-top">${tds}<td class="px-3.5 py-3 text-center whitespace-nowrap sticky right-0 bg-white border-l border-slate-100"><button type="button" onclick="window.openReqFormModalById('${escHtml(pkVal)}')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-black rounded-lg text-[11px] mr-1 cursor-pointer">Edit</button><button type="button" onclick="window.deleteHiringRequirement('${escHtml(pkVal)}')" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-black rounded-lg text-[11px] cursor-pointer">Delete</button></td></tr>`;
+                const detailItems = visibleHeaders.filter(h => h.toLowerCase() !== reqPrimaryKey.toLowerCase() && h.toLowerCase() !== "job title")
+                    .map(h => `<div class="flex justify-between gap-3 border-b border-slate-50 pb-1.5"><span class="text-[9px] uppercase font-black text-slate-400 shrink-0">${escHtml(h)}</span><div class="text-[11px] font-bold text-slate-800 text-right whitespace-pre-wrap break-words">${h.toLowerCase() === "qualification" ? renderQualificationChips(row[h]) : escHtml(row[h] || "--")}</div></div>`).join("");
+                mobileCards += `<div class="bg-white border border-slate-200 rounded-xl shadow-sm mb-3 overflow-hidden"><div class="px-4 py-3 bg-slate-50 flex justify-between items-center cursor-pointer" onclick="window.toggleReqAccordion('${cardId}')"><div class="pr-2"><strong class="text-xs font-black text-slate-900 block">${escHtml(findKey(row, "Job Title") || pkVal)}</strong><span class="text-[10px] font-mono text-indigo-700 font-bold">${escHtml(pkVal)}</span></div><i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i></div><div id="${cardId}" class="hidden p-4 space-y-2.5 border-t border-slate-100">${detailItems}<div class="flex gap-2 pt-2"><button type="button" onclick="window.openReqFormModalById('${escHtml(pkVal)}')" class="flex-1 py-2 bg-slate-100 text-slate-800 font-black rounded-xl text-xs cursor-pointer">Edit</button><button type="button" onclick="window.deleteHiringRequirement('${escHtml(pkVal)}')" class="flex-1 py-2 bg-rose-50 text-rose-700 font-black rounded-xl text-xs cursor-pointer">Delete</button></div></div></div>`;
             });
 
-            container.innerHTML = `
-                <div class="hidden md:block overflow-x-auto max-h-[560px] border border-slate-200 rounded-xl">
-                    <table class="w-full text-left border-collapse text-xs min-w-[1100px]">
-                        <thead>
-                            <tr class="bg-slate-950 text-white font-black uppercase text-[10px] tracking-wider sticky top-0 z-10">
-                                ${thHtml}
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-200 font-bold bg-white">
-                            ${desktopRows}
-                        </tbody>
-                    </table>
-                </div>
-                <div class="md:hidden flex flex-col">${mobileCards}</div>
-            `;
-
+            container.innerHTML = `<div class="hidden md:block overflow-x-auto max-h-[560px] border border-slate-200 rounded-xl"><table class="w-full text-left border-collapse text-xs min-w-[1100px]"><thead><tr class="bg-slate-950 text-white font-black uppercase text-[10px] tracking-wider sticky top-0 z-10">${thHtml}</tr></thead><tbody class="divide-y divide-slate-200 font-bold bg-white">${desktopRows}</tbody></table></div><div class="md:hidden flex flex-col">${mobileCards}</div>`;
             if (window.lucide) lucide.createIcons();
         }
 
-        window.filterQualificationChecklist = function () {
+        window.filterQualificationChecklist = () => {
             const term = (document.getElementById("req-qual-search")?.value || "").trim().toLowerCase();
-            document.querySelectorAll("[data-qual-item]").forEach(el => {
-                const label = el.getAttribute("data-qual-item") || "";
-                el.classList.toggle("hidden", !!term && !label.includes(term));
-            });
+            document.querySelectorAll("[data-qual-item]").forEach(el => el.classList.toggle("hidden", !!term && !(el.getAttribute("data-qual-item") || "").includes(term)));
         };
-
-        window.toggleQualificationSelection = function (val, checked) {
-            const clean = String(val || "").trim();
-            if (!clean) return;
-            if (checked) selectedQualifications.add(clean);
-            else selectedQualifications.delete(clean);
-            syncQualificationHiddenValue();
-        };
-
-        window.addCustomQualification = function () {
-            const input = document.getElementById("req-qual-custom-input");
-            if (!input) return;
-            const parts = splitCsvList(input.value);
-            if (!parts.length) return;
-            parts.forEach(p => selectedQualifications.add(p));
-            input.value = "";
-            renderQualificationPickerBody();
-            syncQualificationHiddenValue();
-        };
-
+        window.toggleQualificationSelection = (val, checked) => { const c = String(val || "").trim(); if (!c) return; checked ? selectedQualifications.add(c) : selectedQualifications.delete(c); syncQualificationHiddenValue(); };
+        window.addCustomQualification = () => { const inp = document.getElementById("req-qual-custom-input"); if (!inp) return; splitCsvList(inp.value).forEach(p => selectedQualifications.add(p)); inp.value = ""; renderQualificationPickerBody(); syncQualificationHiddenValue(); };
         function syncQualificationHiddenValue() {
-            const hidden = document.getElementById("req-qual-hidden-input");
-            const chips = document.getElementById("req-qual-selected-chips");
-            const values = Array.from(selectedQualifications);
+            const hidden = document.getElementById("req-qual-hidden-input"), chips = document.getElementById("req-qual-selected-chips"), values = Array.from(selectedQualifications);
             if (hidden) hidden.value = values.join(", ");
-            if (chips) {
-                chips.innerHTML = values.length
-                    ? values.map(v => `
-                        <span class="inline-flex items-center gap-1 bg-indigo-600 text-white text-[10px] font-black px-2 py-0.5 rounded-lg">
-                            ${escHtml(v)}
-                            <button type="button" onclick="window.removeQualificationChip('${escHtml(v)}')" class="hover:text-rose-200 cursor-pointer">×</button>
-                        </span>
-                    `).join("")
-                    : `<span class="text-[10px] text-slate-400 italic">Select one or more qualifications from DataBase</span>`;
-            }
+            if (chips) chips.innerHTML = values.length ? values.map(v => `<span class="inline-flex items-center gap-1 bg-indigo-600 text-white text-[10px] font-black px-2 py-0.5 rounded-lg">${escHtml(v)}<button type="button" onclick="window.removeQualificationChip('${escHtml(v)}')" class="hover:text-rose-200 cursor-pointer">×</button></span>`).join("") : `<span class="text-[10px] text-slate-400 italic">Select one or more qualifications from DataBase</span>`;
         }
-
-        window.removeQualificationChip = function (val) {
-            selectedQualifications.delete(val);
-            const cb = document.querySelector(`input[name="req-qual-checkbox"][value="${CSS.escape(val)}"]`);
-            if (cb) cb.checked = false;
-            syncQualificationHiddenValue();
-        };
-
+        window.removeQualificationChip = val => { selectedQualifications.delete(val); const cb = document.querySelector(`input[name="req-qual-checkbox"][value="${CSS.escape(val)}"]`); if (cb) cb.checked = false; syncQualificationHiddenValue(); };
         function renderQualificationPickerBody() {
-            const grid = document.getElementById("req-qual-checkbox-grid");
-            if (!grid) return;
-            const options = getDatabaseQualifications(lookupsCache);
-            const allOptions = Array.from(new Set([...options, ...Array.from(selectedQualifications)]));
-
-            grid.innerHTML = allOptions.length
-                ? allOptions.map(opt => {
-                    const isChecked = selectedQualifications.has(opt) ? "checked" : "";
-                    return `
-                        <label data-qual-item="${escHtml(opt.toLowerCase())}"
-                            class="flex items-center gap-2.5 p-2 bg-white border border-slate-200 rounded-lg hover:bg-indigo-50 cursor-pointer select-none">
-                            <input type="checkbox" name="req-qual-checkbox" value="${escHtml(opt)}" ${isChecked}
-                                onchange="window.toggleQualificationSelection(this.value, this.checked)"
-                                class="w-4 h-4 accent-indigo-600 rounded shrink-0">
-                            <span class="text-[11px] font-bold text-slate-800 leading-tight">${escHtml(opt)}</span>
-                        </label>
-                    `;
-                }).join("")
-                : `<div class="col-span-full text-[11px] text-slate-400 italic p-2">No qualifications found in DataBase sheet. Add rows under "Qualifications" and click Refresh.</div>`;
+            const grid = document.getElementById("req-qual-checkbox-grid"); if (!grid) return;
+            const allOptions = Array.from(new Set([...getDatabaseQualifications(lookupsCache), ...Array.from(selectedQualifications)]));
+            grid.innerHTML = allOptions.length ? allOptions.map(opt => `<label data-qual-item="${escHtml(opt.toLowerCase())}" class="flex items-center gap-2.5 p-2 bg-white border border-slate-200 rounded-lg hover:bg-indigo-50 cursor-pointer select-none"><input type="checkbox" name="req-qual-checkbox" value="${escHtml(opt)}" ${selectedQualifications.has(opt) ? "checked" : ""} onchange="window.toggleQualificationSelection(this.value, this.checked)" class="w-4 h-4 accent-indigo-600 rounded shrink-0"><span class="text-[11px] font-bold text-slate-800 leading-tight">${escHtml(opt)}</span></label>`).join("") : `<div class="col-span-full text-[11px] text-slate-400 italic p-2">No qualifications found in DataBase sheet.</div>`;
         }
 
-        window.openReqFormModalById = function (pkVal) {
-            const record = reqCache.find(r => String(findKey(r, reqPrimaryKey)).trim() === String(pkVal).trim());
-            window.openReqFormModal(record || null);
-        };
+        window.openReqFormModalById = pkVal => window.openReqFormModal(reqCache.find(r => String(findKey(r, reqPrimaryKey)).trim() === String(pkVal).trim()) || null);
 
         window.openReqFormModal = function (record) {
+            if (!canMutateHiring()) { alert("Admin or HR role required."); return; }
             editingRecord = record;
-            const modal = document.getElementById("req-form-modal");
-            const title = document.getElementById("req-modal-title");
-            const fieldsWrap = document.getElementById("req-dynamic-fields");
+            const modal = document.getElementById("req-form-modal"), title = document.getElementById("req-modal-title"), fieldsWrap = document.getElementById("req-dynamic-fields");
             if (!modal || !title || !fieldsWrap) return;
-
             title.innerText = record ? `Edit Requirement (${findKey(record, reqPrimaryKey)})` : "Add Hiring Requirement";
             selectedQualifications = new Set(record ? splitCsvList(findKey(record, "Qualification")) : []);
-
             const editableHeaders = reqHeaders.filter(h => !READONLY_HEADERS.has(h.toLowerCase()));
             fieldsWrap.innerHTML = editableHeaders.map(header => {
-                const lower = header.toLowerCase();
-                const currentVal = record ? (record[header] ?? "") : "";
-                const isPk = lower === reqPrimaryKey.toLowerCase();
-
-                if (lower === "qualification") {
-                    return `
-                        <div class="sm:col-span-2 bg-slate-50 border border-slate-300 rounded-2xl p-3.5 space-y-2.5">
-                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                                <label class="text-[10px] uppercase font-black text-slate-700">${escHtml(header)} (Multi-Select from DataBase)</label>
-                                <input type="text" id="req-qual-search" oninput="window.filterQualificationChecklist()"
-                                    placeholder="Filter qualifications..."
-                                    class="px-2.5 py-1 border border-slate-300 rounded-lg text-[11px] bg-white font-bold outline-none focus:ring-2 focus:ring-indigo-500">
-                            </div>
-                            <div id="req-qual-selected-chips" class="flex flex-wrap gap-1.5 min-h-[24px]"></div>
-                            <div id="req-qual-checkbox-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-44 overflow-y-auto pr-1"></div>
-                            <div class="flex gap-2 pt-1">
-                                <input type="text" id="req-qual-custom-input" placeholder="Add custom/other qualification..."
-                                    class="flex-1 px-3 py-1.5 border border-slate-300 rounded-xl text-xs bg-white font-bold">
-                                <button type="button" onclick="window.addCustomQualification()"
-                                    class="px-3 py-1.5 bg-slate-900 text-white font-black text-[11px] rounded-xl cursor-pointer">Add</button>
-                            </div>
-                            <input type="hidden" id="req-qual-hidden-input" name="${escHtml(header)}" value="${escHtml(Array.from(selectedQualifications).join(", "))}">
-                        </div>
-                    `;
-                }
-
-                const lookupList = lookupsCache && (
-                    (lookupsCache.lists && lookupsCache.lists[header]) ||
-                    (lookupsCache.byKey && lookupsCache.byKey[lower.replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")])
-                );
-
-                if (lower === "priority" || Array.isArray(lookupList) && lookupList.length) {
-                    const opts = lower === "priority"
-                        ? (Array.isArray(lookupList) && lookupList.length ? lookupList : ["High", "Medium", "Low"])
-                        : lookupList;
+                const lower = header.toLowerCase(), currentVal = record ? (record[header] ?? "") : "", isPk = lower === reqPrimaryKey.toLowerCase();
+                if (lower === "qualification") return `<div class="sm:col-span-2 bg-slate-50 border border-slate-300 rounded-2xl p-3.5 space-y-2.5"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2"><label class="text-[10px] uppercase font-black text-slate-700">${escHtml(header)} (Multi-Select from DataBase)</label><input type="text" id="req-qual-search" oninput="window.filterQualificationChecklist()" placeholder="Filter qualifications..." class="px-2.5 py-1 border border-slate-300 rounded-lg text-[11px] bg-white font-bold outline-none focus:ring-2 focus:ring-indigo-500"></div><div id="req-qual-selected-chips" class="flex flex-wrap gap-1.5 min-h-[24px]"></div><div id="req-qual-checkbox-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-44 overflow-y-auto pr-1"></div><div class="flex gap-2 pt-1"><input type="text" id="req-qual-custom-input" placeholder="Add custom/other qualification..." class="flex-1 px-3 py-1.5 border border-slate-300 rounded-xl text-xs bg-white font-bold"><button type="button" onclick="window.addCustomQualification()" class="px-3 py-1.5 bg-slate-900 text-white font-black text-[11px] rounded-xl cursor-pointer">Add</button></div><input type="hidden" id="req-qual-hidden-input" name="${escHtml(header)}" value="${escHtml(Array.from(selectedQualifications).join(", "))}"></div>`;
+                const lookupList = lookupsCache && (lookupsCache.lists?.[header] || lookupsCache.byKey?.[lower.replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")]);
+                if (lower === "priority" || (Array.isArray(lookupList) && lookupList.length)) {
+                    const opts = lower === "priority" ? (lookupList?.length ? lookupList : ["High", "Medium", "Low"]) : lookupList;
                     const hasCurrent = !currentVal || opts.includes(currentVal);
-                    return `
-                        <div>
-                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(header)}</label>
-                            <select name="${escHtml(header)}" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold">
-                                <option value="">-- Select ${escHtml(header)} --</option>
-                                ${!hasCurrent ? `<option value="${escHtml(currentVal)}" selected>${escHtml(currentVal)}</option>` : ""}
-                                ${opts.map(o => `<option value="${escHtml(o)}" ${String(currentVal).toLowerCase() === String(o).toLowerCase() ? "selected" : ""}>${escHtml(o)}</option>`).join("")}
-                            </select>
-                        </div>
-                    `;
+                    return `<div><label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(header)}</label><select name="${escHtml(header)}" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold"><option value="">-- Select ${escHtml(header)} --</option>${!hasCurrent ? `<option value="${escHtml(currentVal)}" selected>${escHtml(currentVal)}</option>` : ""}${opts.map(o => `<option value="${escHtml(o)}" ${String(currentVal).toLowerCase() === String(o).toLowerCase() ? "selected" : ""}>${escHtml(o)}</option>`).join("")}</select></div>`;
                 }
-
-                const isNumeric = lower === "openings" || lower === "hired count";
-                return `
-                    <div>
-                        <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(header)}${isPk && !record ? " (Auto if blank)" : ""}</label>
-                        <input type="${isNumeric ? "number" : "text"}"
-                               name="${escHtml(header)}"
-                               value="${escHtml(currentVal)}"
-                               ${isPk && record ? "readonly" : ""}
-                               placeholder="${isPk && !record ? "Auto-generated (e.g. REQ-1002)" : ""}"
-                               class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold ${isPk && record ? "bg-slate-100 text-slate-500" : "bg-white text-slate-900"}">
-                    </div>
-                `;
+                if (/\bdate\b/i.test(lower) || lower.includes("date")) return `<div><label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(header)}</label><input type="date" name="${escHtml(header)}" data-kind="date" value="${escHtml(toIsoDateInputReq(currentVal))}" class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono font-bold bg-white text-slate-900"></div>`;
+                if (lower === "openings" || lower === "hired count") return `<div><label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(header)}</label><input type="number" name="${escHtml(header)}" value="${escHtml(currentVal)}" class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold bg-white text-slate-900"></div>`;
+                const isWide = /description|responsibilit|requirement|remark|note|skill|experience/.test(lower);
+                return `<div class="${isWide ? "sm:col-span-2" : ""}"><label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(header)}${isPk && !record ? " (Auto Job Code if blank)" : ""}</label><textarea name="${escHtml(header)}" rows="${isWide ? 3 : 2}" ${isPk && record ? "readonly" : ""} placeholder="${isPk && !record ? "Auto: JOB_<ROLE>_<PROJECT>_<DDMMYY>" : ""}" class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold resize-y ${isPk && record ? "bg-slate-100 text-slate-500" : "bg-white text-slate-900"}">${escHtml(currentVal)}</textarea></div>`;
             }).join("");
-
-            renderQualificationPickerBody();
-            syncQualificationHiddenValue();
-            modal.classList.remove("hidden");
-            if (window.lucide) lucide.createIcons();
+            bindSaveButtonOnlyForms(); renderQualificationPickerBody(); syncQualificationHiddenValue(); updateJobCodePreview();
+            modal.classList.remove("hidden"); if (window.lucide) lucide.createIcons();
         };
 
         window.closeReqFormModal = function () {
-            const modal = document.getElementById("req-form-modal");
-            if (modal) modal.classList.add("hidden");
-            editingRecord = null;
-            selectedQualifications.clear();
+            document.getElementById("req-form-modal")?.classList.add("hidden");
+            const p = document.getElementById("req-generated-code-preview"); if (p) p.textContent = "";
+            editingRecord = null; selectedQualifications.clear();
         };
 
         window.saveHiringRequirement = async function (event) {
             event.preventDefault();
-            const form = document.getElementById("req-dynamic-form");
-            const btn = document.getElementById("req-save-btn");
+            if (!canMutateHiring()) { alert("Admin or HR role required."); return; }
+            const form = document.getElementById("req-dynamic-form"), btn = document.getElementById("req-save-btn");
             if (!form) return;
-
-            const data = {};
-            const formData = new FormData(form);
-            for (const [k, v] of formData.entries()) {
-                data[k] = String(v).trim();
-            }
-
+            const data = collectFormDataMap(form);
             const qualHeader = reqHeaders.find(h => h.toLowerCase() === "qualification") || "Qualification";
             data[qualHeader] = Array.from(selectedQualifications).join(", ");
-
-            if (btn) {
-                btn.disabled = true;
-                btn.innerText = "Saving...";
+            const pkHeader = reqHeaders.find(h => h.toLowerCase() === reqPrimaryKey.toLowerCase()) || reqPrimaryKey;
+            if (!editingRecord && (!String(data[pkHeader] || "").trim() || /^auto/i.test(String(data[pkHeader] || "").trim()))) {
+                data[pkHeader] = buildGeneratedJobCode(data, form);
             }
-
+            if (btn) { btn.disabled = true; btn.innerText = "Saving..."; }
             try {
-                const payload = {
-                    action: "saveHiringRecord",
-                    sheetKey: "REQUIREMENTS",
-                    data: data,
-                    actorName: (window.currentUser && currentUser.employeeName) || "HR/Admin",
-                    actorRole: (window.currentUser && currentUser.role) || ""
-                };
-
-                const result = await postHiringJson(payload);
+                const result = await postHiringJson({ action: "saveHiringRecord", sheetKey: "REQUIREMENTS", data, actorName: window.currentUser?.employeeName || "HR/Admin", actorRole: window.currentUser?.role || "" });
                 if (!result.status) throw new Error(result.message || "Save failed.");
-
                 alert(result.message || "Requirement saved.");
-                window.closeReqFormModal();
-                window.refreshHiringRequirements(false);
-            } catch (err) {
-                alert("Save error: " + err.message);
-            } finally {
-                if (btn) {
-                    btn.disabled = false;
-                    btn.innerText = "Save Requirement";
-                }
-            }
+                window.closeReqFormModal(); window.refreshHiringRequirements(false);
+            } catch (err) { alert("Save error: " + err.message); }
+            finally { if (btn) { btn.disabled = false; btn.innerText = "Save Requirement"; } }
         };
 
         window.deleteHiringRequirement = async function (pkVal) {
-            if (!pkVal) return;
-            if (!confirm(`Delete requirement ${pkVal}?`)) return;
-
+            if (!canMutateHiring()) { alert("Admin or HR role required."); return; }
+            if (!pkVal || !confirm(`Delete requirement ${pkVal}?`)) return;
             try {
-                const result = await postHiringJson({
-                    action: "deleteHiringRecord",
-                    sheetKey: "REQUIREMENTS",
-                    id: pkVal
-                });
+                const result = await postHiringJson({ action: "deleteHiringRecord", sheetKey: "REQUIREMENTS", id: pkVal });
                 if (!result.status) throw new Error(result.message || "Delete failed.");
-
                 window.refreshHiringRequirements(false);
-            } catch (err) {
-                alert("Delete error: " + err.message);
-            }
+            } catch (err) { alert("Delete error: " + err.message); }
         };
 
+        bindSaveButtonOnlyForms();
         window.refreshHiringRequirements(false);
     })();
 </script>
