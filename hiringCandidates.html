@@ -12,11 +12,11 @@
                 </p>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
-                <button onclick="window.openCandidateModal(null)"
+                <button type="button" onclick="window.openCandidateModal(null)"
                     class="px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-black text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
                     <i data-lucide="user-plus" class="w-4 h-4"></i> Add Candidate
                 </button>
-                <button onclick="window.refreshHiringCandidates(true)"
+                <button type="button" onclick="window.refreshHiringCandidates(true)"
                     class="px-3.5 py-2.5 bg-slate-950 hover:bg-slate-900 text-white font-black text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
                     <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh
                 </button>
@@ -58,7 +58,7 @@
                     class="px-2.5 py-2 border border-slate-300 rounded-xl text-xs bg-slate-50 font-mono font-bold focus:ring-2 focus:ring-sky-500 outline-none text-slate-900">
             </div>
 
-            <button onclick="window.clearCandidateFilters()"
+            <button type="button" onclick="window.clearCandidateFilters()"
                 class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 shrink-0">
                 <i data-lucide="x-circle" class="w-4 h-4 text-sky-600"></i> Clear
             </button>
@@ -75,7 +75,7 @@
             class="bg-white w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl shadow-2xl p-6 relative border border-slate-200">
             <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
                 <h4 id="cnd-modal-title" class="text-base font-black text-slate-900">Add Candidate</h4>
-                <button onclick="window.closeCandidateModal()"
+                <button type="button" onclick="window.closeCandidateModal()"
                     class="p-1.5 bg-slate-100 hover:bg-slate-200 rounded-full cursor-pointer">
                     <i data-lucide="x" class="w-4 h-4 text-slate-600"></i>
                 </button>
@@ -119,7 +119,7 @@
                     <h4 class="text-base font-black text-slate-900">Candidate Form QR Code</h4>
                     <p id="cnd-qr-subtitle" class="text-[11px] font-mono text-sky-700 font-bold"></p>
                 </div>
-                <button onclick="window.closeCandidateQrModal()"
+                <button type="button" onclick="window.closeCandidateQrModal()"
                     class="p-1.5 bg-slate-100 hover:bg-slate-200 rounded-full cursor-pointer">
                     <i data-lucide="x" class="w-4 h-4 text-slate-600"></i>
                 </button>
@@ -177,7 +177,7 @@
         const FALLBACK_HEADERS = [
             "Candidate ID", "Req ID", "Candidate Name", "Phone", "Email",
             "Qualification", "Total Experience", "Upload Resume", "Resume URL",
-            "Source", "Shortlisting Status", "Interview Date", "Interview Time",
+            "Source or Reference", "Shortlisting Status", "Interview Date", "Interview Time",
             "Mode of Inteview", "Updated By", "Updated At"
         ];
 
@@ -193,7 +193,15 @@
         ];
 
         const READONLY_HEADERS = new Set(["updated by", "updated at", "admin updated by", "admin updated at"]);
-        const CV_URL_HEADERS = new Set(["resume url", "upload resume", "cv url", "cv file name", "upload cv"]);
+        const CV_URL_HEADERS = new Set(["resume url", "cv url", "cv file name", "upload cv"]);
+
+        const KEY_ALIASES = {
+            "source or reference": ["source or reference", "source", "reference"],
+            "source": ["source or reference", "source", "reference"],
+            "mode of inteview": ["mode of inteview", "mode of interview", "mode"],
+            "shortlisting status": ["shortlisting status", "overall status", "status"]
+        };
+
         const CANDIDATE_FORM_BASE_URL = "https://docs.google.com/forms/d/e/1FAIpQLSePA1cavxAGA95JPCaA7_TWaObkjlMFRaqnzkd6wgp_MW0CmA/viewform";
         const CANDIDATE_FORM_PREFILL_ENTRIES = {
             candidateId: "entry.2085797832",
@@ -214,6 +222,13 @@
         let activeQrMeta = { candidateId: "", candidateName: "", formUrl: "", qrUrl: "", payload: "" };
         let qrLibLoadingPromise = null;
         let sortState = { key: "", dir: "asc" };
+
+        function canMutateCandidates() {
+            const u = window.currentUser;
+            if (!u || !u.role) return true;
+            const roles = String(u.role).split(",").map(r => r.trim().toUpperCase().replace(/[^A-Z0-9]/g, ""));
+            return roles.some(r => r === "ADMIN" || r.startsWith("ADMINL") || r === "HR");
+        }
 
         function buildPrefilledCandidateFormUrl(candidateId, candidateName) {
             const url = new URL(CANDIDATE_FORM_BASE_URL);
@@ -261,9 +276,19 @@
         }
 
         function findKey(row, target) {
-            const lower = target.toLowerCase();
-            const found = Object.keys(row || {}).find(k => k.toLowerCase() === lower);
-            return found ? row[found] : "";
+            if (!row || typeof row !== "object") return "";
+            const lower = String(target || "").toLowerCase();
+            const keys = Object.keys(row);
+            const exact = keys.find(k => k.toLowerCase() === lower);
+            if (exact !== undefined) return row[exact];
+            const aliases = KEY_ALIASES[lower] || [];
+            for (const alias of aliases) {
+                const match = keys.find(k => k.toLowerCase() === alias);
+                if (match !== undefined) return row[match];
+            }
+            const compact = lower.replace(/[^a-z0-9]/g, "");
+            const compactMatch = keys.find(k => k.toLowerCase().replace(/[^a-z0-9]/g, "") === compact);
+            return compactMatch !== undefined ? row[compactMatch] : "";
         }
 
         function splitCsvList(val) {
@@ -553,9 +578,7 @@
         }
 
         function ensureQrCodeLib() {
-            if (typeof window.QRCode === "function") {
-                return Promise.resolve(true);
-            }
+            if (typeof window.QRCode === "function") return Promise.resolve(true);
             if (qrLibLoadingPromise) return qrLibLoadingPromise;
 
             qrLibLoadingPromise = new Promise(resolve => {
@@ -599,10 +622,7 @@
         function triggerJpgBlobDownload(canvas, filename) {
             if (canvas.toBlob) {
                 canvas.toBlob(blob => {
-                    if (!blob) {
-                        alert("Unable to create JPG file.");
-                        return;
-                    }
+                    if (!blob) { alert("Unable to create JPG file."); return; }
                     const blobUrl = URL.createObjectURL(blob);
                     const a = document.createElement("a");
                     a.href = blobUrl;
@@ -628,13 +648,7 @@
             const qrPayload = buildPrefilledCandidateFormUrl(cleanId, cleanName);
             const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=10&data=${encodeURIComponent(qrPayload)}`;
 
-            activeQrMeta = {
-                candidateId: cleanId,
-                candidateName: cleanName,
-                formUrl: qrPayload,
-                qrUrl: qrUrl,
-                payload: qrPayload
-            };
+            activeQrMeta = { candidateId: cleanId, candidateName: cleanName, formUrl: qrPayload, qrUrl: qrUrl, payload: qrPayload };
 
             const sub = document.getElementById("cnd-qr-subtitle");
             const host = document.getElementById("cnd-qr-canvas-host");
@@ -657,8 +671,7 @@
         };
 
         window.closeCandidateQrModal = function () {
-            const modal = document.getElementById("cnd-qr-modal");
-            if (modal) modal.classList.add("hidden");
+            document.getElementById("cnd-qr-modal")?.classList.add("hidden");
         };
 
         window.copyCandidateQrLink = async function () {
@@ -680,16 +693,13 @@
 
             const drawCard = sourceEl => {
                 const canvas = document.createElement("canvas");
-                const pad = 28;
-                const qrSize = 280;
-                const footerH = 76;
+                const pad = 28, qrSize = 280, footerH = 76;
                 canvas.width = qrSize + pad * 2;
                 canvas.height = qrSize + pad * 2 + footerH;
 
                 const ctx = canvas.getContext("2d");
                 ctx.fillStyle = "#ffffff";
                 ctx.fillRect(0, 0, canvas.width, canvas.height);
-
                 ctx.drawImage(sourceEl, pad, pad, qrSize, qrSize);
 
                 ctx.fillStyle = "#0f172a";
@@ -714,17 +724,11 @@
                     correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.M : undefined
                 });
                 const qrCanvas = tempHost.querySelector("canvas");
-                if (qrCanvas) {
-                    drawCard(qrCanvas);
-                    return;
-                }
+                if (qrCanvas) { drawCard(qrCanvas); return; }
                 const qrImg = tempHost.querySelector("img");
                 if (qrImg) {
-                    if (qrImg.complete && qrImg.naturalWidth) {
-                        drawCard(qrImg);
-                    } else {
-                        qrImg.onload = () => drawCard(qrImg);
-                    }
+                    if (qrImg.complete && qrImg.naturalWidth) drawCard(qrImg);
+                    else qrImg.onload = () => drawCard(qrImg);
                     return;
                 }
             }
@@ -754,7 +758,9 @@
                 lookupsCache = lookupData;
                 cndHeaders = Array.isArray(cndRes.headers) && cndRes.headers.length ? cndRes.headers : FALLBACK_HEADERS.slice();
                 cndPrimaryKey = cndRes.primaryKey || "Candidate ID";
-                cndCache = Array.isArray(cndRes.data) ? cndRes.data : [];
+                cndCache = (Array.isArray(cndRes.data) ? cndRes.data : []).filter(r =>
+                    Object.values(r || {}).some(v => String(v ?? "").trim() !== "")
+                );
 
                 reqIdsCache = (reqRes.status && Array.isArray(reqRes.data))
                     ? reqRes.data.map(r => String(findKey(r, "Req ID")).trim()).filter(Boolean)
@@ -915,9 +921,7 @@
         }
 
         function sortIndicator(headerKey) {
-            if (sortState.key !== headerKey) {
-                return `<span class="ml-1 text-slate-500 opacity-70">⇅</span>`;
-            }
+            if (sortState.key !== headerKey) return `<span class="ml-1 text-slate-500 opacity-70">⇅</span>`;
             return `<span class="ml-1 text-sky-300">${sortState.dir === "asc" ? "↑" : "↓"}</span>`;
         }
 
@@ -961,6 +965,10 @@
                     if (lower.includes("status")) {
                         return `<td class="px-3.5 py-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded text-[10px] font-black uppercase ${statusBadge(val)}">${escHtml(val || "New")}</span></td>`;
                     }
+                    if (lower === "upload resume") {
+                        const label = cvUrl ? "Uploaded" : (val || "No CV");
+                        return `<td class="px-3.5 py-3 whitespace-nowrap text-slate-700">${escHtml(label)}</td>`;
+                    }
                     const formatted = formatHeaderValue(h, val);
                     const monoCls = (lower.includes("timestamp") || lower.endsWith(" at") || /\bdate\b/.test(lower) || /\btime\b/.test(lower)) ? "font-mono whitespace-nowrap" : "";
                     return `<td class="px-3.5 py-3 text-slate-800 max-w-xs break-words ${monoCls}">${escHtml(formatted)}</td>`;
@@ -975,11 +983,11 @@
                         ${tds}
                         <td class="px-3.5 py-3 whitespace-nowrap">${cvCell}</td>
                         <td class="px-3.5 py-3 text-center whitespace-nowrap sticky right-0 bg-white border-l border-slate-100">
-                            <button onclick="window.openCandidateQrModal('${escHtml(cndId)}', '${escHtml(cndName)}')"
+                            <button type="button" onclick="window.openCandidateQrModal('${escHtml(cndId)}', '${escHtml(cndName)}')"
                                 class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-black rounded-lg text-[11px] mr-1 cursor-pointer">QR</button>
-                            <button onclick="window.openCandidateModalById('${escHtml(cndId)}')"
+                            <button type="button" onclick="window.openCandidateModalById('${escHtml(cndId)}')"
                                 class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-black rounded-lg text-[11px] mr-1 cursor-pointer">Edit</button>
-                            <button onclick="window.deleteHiringCandidate('${escHtml(cndId)}')"
+                            <button type="button" onclick="window.deleteHiringCandidate('${escHtml(cndId)}')"
                                 class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-black rounded-lg text-[11px] cursor-pointer">Delete</button>
                         </td>
                     </tr>
@@ -1007,11 +1015,11 @@
                             ${detailItems}
                             <div class="flex items-center justify-between pt-1">${cvCell}</div>
                             <div class="flex gap-2 pt-2">
-                                <button onclick="window.openCandidateQrModal('${escHtml(cndId)}', '${escHtml(cndName)}')"
+                                <button type="button" onclick="window.openCandidateQrModal('${escHtml(cndId)}', '${escHtml(cndName)}')"
                                     class="flex-1 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-black rounded-xl text-xs cursor-pointer">QR</button>
-                                <button onclick="window.openCandidateModalById('${escHtml(cndId)}')"
+                                <button type="button" onclick="window.openCandidateModalById('${escHtml(cndId)}')"
                                     class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-black rounded-xl text-xs cursor-pointer">Edit</button>
-                                <button onclick="window.deleteHiringCandidate('${escHtml(cndId)}')"
+                                <button type="button" onclick="window.deleteHiringCandidate('${escHtml(cndId)}')"
                                     class="flex-1 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 font-black rounded-xl text-xs cursor-pointer">Delete</button>
                             </div>
                         </div>
@@ -1098,6 +1106,7 @@
         };
 
         window.openCandidateModal = function (record) {
+            if (!canMutateCandidates()) { alert("Admin or HR role required to add or edit candidates."); return; }
             editingRecord = record;
             const modal = document.getElementById("cnd-form-modal");
             const title = document.getElementById("cnd-modal-title");
@@ -1251,8 +1260,7 @@
         };
 
         window.closeCandidateModal = function () {
-            const modal = document.getElementById("cnd-form-modal");
-            if (modal) modal.classList.add("hidden");
+            document.getElementById("cnd-form-modal")?.classList.add("hidden");
             editingRecord = null;
             selectedQuals.clear();
         };
@@ -1266,8 +1274,22 @@
             });
         }
 
+        function findDuplicateCandidate(data, editingId) {
+            const phone = String(findKey(data, "Phone") || "").replace(/\D/g, "");
+            const email = String(findKey(data, "Email") || "").trim().toLowerCase();
+            return cndCache.find(r => {
+                const rid = String(findKey(r, cndPrimaryKey) || "").trim().toLowerCase();
+                if (editingId && rid === String(editingId).trim().toLowerCase()) return false;
+                const rPhone = String(findKey(r, "Phone") || "").replace(/\D/g, "");
+                const rEmail = String(findKey(r, "Email") || "").trim().toLowerCase();
+                return (phone && rPhone === phone) || (email && rEmail === email);
+            }) || null;
+        }
+
         window.saveHiringCandidate = async function (event) {
             event.preventDefault();
+            if (!canMutateCandidates()) { alert("Admin or HR role required to save candidates."); return; }
+
             const form = document.getElementById("cnd-dynamic-form");
             const btn = document.getElementById("cnd-save-btn");
             const fileInput = document.getElementById("cnd-cv-file-input");
@@ -1311,6 +1333,12 @@
                     return;
                 }
                 data[cndPrimaryKey] = candidateId;
+            }
+
+            const editingId = editingRecord ? String(findKey(editingRecord, cndPrimaryKey) || "").trim() : "";
+            const dup = findDuplicateCandidate(data, editingId);
+            if (dup && !confirm(`Possible duplicate candidate found: ${findKey(dup, "Candidate Name") || "--"} (${findKey(dup, cndPrimaryKey)}). Continue saving?`)) {
+                return;
             }
 
             const qualHeader = cndHeaders.find(h => h.toLowerCase() === "qualification") || "Qualification";
@@ -1358,6 +1386,7 @@
         };
 
         window.deleteHiringCandidate = async function (cndId) {
+            if (!canMutateCandidates()) { alert("Admin or HR role required to delete candidates."); return; }
             if (!cndId || !confirm(`Delete candidate ${cndId}?`)) return;
             try {
                 const res = await postHiringJson({
