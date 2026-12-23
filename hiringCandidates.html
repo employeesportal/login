@@ -45,16 +45,9 @@
             </select>
 
             <div class="flex items-center gap-1.5">
-                <label for="cnd-date-from"
-                    class="text-[10px] font-black uppercase text-slate-500 whitespace-nowrap">From</label>
-                <input type="date" id="cnd-date-from" onchange="window.filterHiringCandidates()"
-                    class="px-2.5 py-2 border border-slate-300 rounded-xl text-xs bg-slate-50 font-mono font-bold focus:ring-2 focus:ring-sky-500 outline-none text-slate-900">
-            </div>
-
-            <div class="flex items-center gap-1.5">
-                <label for="cnd-date-to"
-                    class="text-[10px] font-black uppercase text-slate-500 whitespace-nowrap">To</label>
-                <input type="date" id="cnd-date-to" onchange="window.filterHiringCandidates()"
+                <label for="cnd-interview-date"
+                    class="text-[10px] font-black uppercase text-slate-500 whitespace-nowrap">Interview Date</label>
+                <input type="date" id="cnd-interview-date" onchange="window.filterHiringCandidates()"
                     class="px-2.5 py-2 border border-slate-300 rounded-xl text-xs bg-slate-50 font-mono font-bold focus:ring-2 focus:ring-sky-500 outline-none text-slate-900">
             </div>
 
@@ -149,7 +142,11 @@
                 <p id="cnd-qr-note" class="text-[10px] text-slate-500 font-bold text-center"></p>
             </div>
 
-            <div class="flex items-center justify-end gap-2">
+            <div class="flex items-center justify-end gap-2 flex-wrap">
+                <button type="button" onclick="window.sendCandidateQrWhatsApp()"
+                    class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl cursor-pointer">
+                    WhatsApp Form Link
+                </button>
                 <button type="button" onclick="window.copyCandidateQrLink()"
                     class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs rounded-xl cursor-pointer">
                     Copy Link
@@ -219,7 +216,7 @@
         let editingRecord = null;
         let selectedQuals = new Set();
         let activeSummaryFilter = "ALL";
-        let activeQrMeta = { candidateId: "", candidateName: "", formUrl: "", qrUrl: "", payload: "" };
+        let activeQrMeta = { candidateId: "", candidateName: "", phone: "", formUrl: "", qrUrl: "", payload: "" };
         let qrLibLoadingPromise = null;
         let sortState = { key: "", dir: "asc" };
 
@@ -334,19 +331,6 @@
             if (!raw) return null;
             const parsed = new Date(raw);
             return isNaN(parsed.getTime()) ? null : parsed.getTime();
-        }
-
-        function getRowFilterDateTimestamp(row) {
-            const candidates = [
-                findKey(row, "Interview Date"),
-                findKey(row, "Updated At"),
-                findKey(row, "Timestamp")
-            ];
-            for (const c of candidates) {
-                const t = parseDateToTimestamp(c);
-                if (t !== null) return t;
-            }
-            return null;
         }
 
         function formatIndianTimeAMPM(val) {
@@ -642,13 +626,70 @@
             }
         }
 
+        function buildQrCardCanvas(sourceEl) {
+            const canvas = document.createElement("canvas");
+            const pad = 28, qrSize = 280, footerH = 76;
+            canvas.width = qrSize + pad * 2;
+            canvas.height = qrSize + pad * 2 + footerH;
+
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(sourceEl, pad, pad, qrSize, qrSize);
+
+            ctx.fillStyle = "#0f172a";
+            ctx.font = "bold 16px Arial, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(`Candidate Name: ${activeQrMeta.candidateName || "--"}`, canvas.width / 2, qrSize + pad + 26);
+
+            ctx.fillStyle = "#0369a1";
+            ctx.font = "bold 15px monospace";
+            ctx.fillText(`Candidate ID: ${activeQrMeta.candidateId || "--"}`, canvas.width / 2, qrSize + pad + 54);
+            return canvas;
+        }
+
+        async function renderQrCardCanvas() {
+            if (!activeQrMeta.payload) return null;
+            await ensureQrCodeLib();
+            if (typeof window.QRCode === "function") {
+                const tempHost = document.createElement("div");
+                new window.QRCode(tempHost, {
+                    text: activeQrMeta.payload,
+                    width: 280,
+                    height: 280,
+                    correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.M : undefined
+                });
+                const qrCanvas = tempHost.querySelector("canvas");
+                if (qrCanvas) return buildQrCardCanvas(qrCanvas);
+                const qrImg = tempHost.querySelector("img");
+                if (qrImg) {
+                    if (!qrImg.complete || !qrImg.naturalWidth) {
+                        await new Promise(resolve => {
+                            qrImg.onload = resolve;
+                            qrImg.onerror = resolve;
+                        });
+                    }
+                    if (qrImg.naturalWidth) return buildQrCardCanvas(qrImg);
+                }
+            }
+            return new Promise(resolve => {
+                const img = new Image();
+                img.crossOrigin = "anonymous";
+                img.onload = () => resolve(buildQrCardCanvas(img));
+                img.onerror = () => resolve(null);
+                img.src = activeQrMeta.qrUrl;
+            });
+        }
+
         window.openCandidateQrModal = async function (candidateId, candidateName = "") {
             const cleanId = String(candidateId || "").trim();
             const cleanName = String(candidateName || "").trim();
+            const row = cndCache.find(r => String(findKey(r, cndPrimaryKey) || "").trim() === cleanId);
+            const phone = String(findKey(row, "Phone") || findKey(row, "Mobile") || "").replace(/\D/g, "");
             const qrPayload = buildPrefilledCandidateFormUrl(cleanId, cleanName);
             const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=10&data=${encodeURIComponent(qrPayload)}`;
 
-            activeQrMeta = { candidateId: cleanId, candidateName: cleanName, formUrl: qrPayload, qrUrl: qrUrl, payload: qrPayload };
+            activeQrMeta = { candidateId: cleanId, candidateName: cleanName, phone: phone, formUrl: qrPayload, qrUrl: qrUrl, payload: qrPayload };
 
             const sub = document.getElementById("cnd-qr-subtitle");
             const host = document.getElementById("cnd-qr-canvas-host");
@@ -674,6 +715,22 @@
             document.getElementById("cnd-qr-modal")?.classList.add("hidden");
         };
 
+        window.sendCandidateQrWhatsApp = function () {
+            if (!activeQrMeta.payload) return;
+            let digits = String(activeQrMeta.phone || "").replace(/\D/g, "");
+            if (digits.length === 10) digits = "91" + digits;
+            if (!digits) {
+                alert("No valid phone number found for this candidate.");
+                return;
+            }
+            const msg = [
+                `Hello ${activeQrMeta.candidateName || "Candidate"},`,
+                `Please fill your candidate form (${activeQrMeta.candidateId || ""}):`,
+                activeQrMeta.formUrl
+            ].filter(Boolean).join("\n");
+            window.open(`https://wa.me/${digits}?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
+        };
+
         window.copyCandidateQrLink = async function () {
             const inp = document.getElementById("cnd-qr-link-input");
             if (!inp || !inp.value) return;
@@ -690,54 +747,12 @@
         window.downloadCandidateQrJpg = async function () {
             if (!activeQrMeta.payload) return;
             const filename = `${activeQrMeta.candidateId || "candidate"}-form-qr.jpg`;
-
-            const drawCard = sourceEl => {
-                const canvas = document.createElement("canvas");
-                const pad = 28, qrSize = 280, footerH = 76;
-                canvas.width = qrSize + pad * 2;
-                canvas.height = qrSize + pad * 2 + footerH;
-
-                const ctx = canvas.getContext("2d");
-                ctx.fillStyle = "#ffffff";
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
-                ctx.drawImage(sourceEl, pad, pad, qrSize, qrSize);
-
-                ctx.fillStyle = "#0f172a";
-                ctx.font = "bold 16px Arial, sans-serif";
-                ctx.textAlign = "center";
-                ctx.fillText(`Candidate Name: ${activeQrMeta.candidateName || "--"}`, canvas.width / 2, qrSize + pad + 26);
-
-                ctx.fillStyle = "#0369a1";
-                ctx.font = "bold 15px monospace";
-                ctx.fillText(`Candidate ID: ${activeQrMeta.candidateId || "--"}`, canvas.width / 2, qrSize + pad + 54);
-
-                triggerJpgBlobDownload(canvas, filename);
-            };
-
-            await ensureQrCodeLib();
-            if (typeof window.QRCode === "function") {
-                const tempHost = document.createElement("div");
-                new window.QRCode(tempHost, {
-                    text: activeQrMeta.payload,
-                    width: 280,
-                    height: 280,
-                    correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.M : undefined
-                });
-                const qrCanvas = tempHost.querySelector("canvas");
-                if (qrCanvas) { drawCard(qrCanvas); return; }
-                const qrImg = tempHost.querySelector("img");
-                if (qrImg) {
-                    if (qrImg.complete && qrImg.naturalWidth) drawCard(qrImg);
-                    else qrImg.onload = () => drawCard(qrImg);
-                    return;
-                }
+            const canvas = await renderQrCardCanvas();
+            if (!canvas) {
+                alert("Unable to export QR JPG in this browser.");
+                return;
             }
-
-            const img = new Image();
-            img.crossOrigin = "anonymous";
-            img.onload = () => drawCard(img);
-            img.onerror = () => alert("Unable to export QR JPG in this browser.");
-            img.src = activeQrMeta.qrUrl;
+            triggerJpgBlobDownload(canvas, filename);
         };
 
         window.refreshHiringCandidates = async function (forceLookups = false) {
@@ -865,7 +880,7 @@
         window.clearCandidateFilters = function () {
             activeSummaryFilter = "ALL";
             sortState = { key: "", dir: "asc" };
-            ["cnd-search-input", "cnd-status-filter", "cnd-qual-filter", "cnd-date-from", "cnd-date-to"].forEach(id => {
+            ["cnd-search-input", "cnd-status-filter", "cnd-qual-filter", "cnd-interview-date"].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.value = "";
             });
@@ -877,10 +892,7 @@
             const q = (document.getElementById("cnd-search-input")?.value || "").trim().toLowerCase();
             const status = (document.getElementById("cnd-status-filter")?.value || "").trim().toLowerCase();
             const qual = (document.getElementById("cnd-qual-filter")?.value || "").trim().toLowerCase();
-            const fromStr = (document.getElementById("cnd-date-from")?.value || "").trim();
-            const toStr = (document.getElementById("cnd-date-to")?.value || "").trim();
-            const fromTs = fromStr ? new Date(`${fromStr}T00:00:00`).getTime() : null;
-            const toTs = toStr ? new Date(`${toStr}T23:59:59`).getTime() : null;
+            const interviewDateStr = (document.getElementById("cnd-interview-date")?.value || "").trim();
 
             const filtered = cndCache.filter(row => {
                 const rowStatus = getRowStatus(row).toLowerCase();
@@ -894,17 +906,13 @@
                 const matchesQual = !qual || rowQuals.includes(qual) || String(findKey(row, "Qualification")).toLowerCase().includes(qual);
                 const matchesQuery = !q || Object.values(row).some(val => typeof val !== "object" && String(val || "").toLowerCase().includes(q));
 
-                let matchesDate = true;
-                if (fromTs !== null || toTs !== null) {
-                    const rowTs = getRowFilterDateTimestamp(row);
-                    if (rowTs === null) matchesDate = false;
-                    else {
-                        if (fromTs !== null && rowTs < fromTs) matchesDate = false;
-                        if (toTs !== null && rowTs > toTs) matchesDate = false;
-                    }
+                let matchesInterviewDate = true;
+                if (interviewDateStr) {
+                    const rowIso = normalizeDateForInput(findKey(row, "Interview Date"));
+                    matchesInterviewDate = rowIso === interviewDateStr;
                 }
 
-                return matchesStatus && matchesQual && matchesQuery && matchesDate;
+                return matchesStatus && matchesQual && matchesQuery && matchesInterviewDate;
             });
 
             if (sortState.key) {
