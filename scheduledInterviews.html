@@ -203,8 +203,8 @@
         <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4 gap-2 flex-wrap">
             <div>
                 <h4 class="text-base font-black text-slate-900">Interviewer Hardcopy Assessment Form (PDF)</h4>
-                <p class="text-[11px] text-slate-500 font-bold">Shows Requirement Details, Candidate Snapshot &amp;
-                    Interviewer Evaluation Fields</p>
+                <p class="text-[11px] text-slate-500 font-bold">Page 1: Interviewer Evaluation · Page 2: Admin Offer,
+                    Negotiation &amp; Final Approval</p>
             </div>
             <div class="flex items-center gap-2">
                 <button type="button" onclick="window.downloadInterviewerHardcopyPdf()"
@@ -355,6 +355,30 @@
                 return String(h).padStart(2, "0") + ":" + m24[2] + (m24[3] ? ":" + m24[3] : "") + " " + mer;
             }
             return raw;
+        }
+
+        function formatTimeHHMM(val) {
+            var raw = String(val || "").trim();
+            if (!raw) return "";
+            var m12 = raw.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)/i);
+            if (m12) {
+                var h = parseInt(m12[1], 10);
+                var mer = m12[3].toUpperCase();
+                if (mer === "PM" && h < 12) h += 12;
+                if (mer === "AM" && h === 12) h = 0;
+                return String(h).padStart(2, "0") + ":" + m12[2];
+            }
+            var m24 = raw.match(/(\d{1,2}):(\d{2})(?::\d{2})?/);
+            if (m24) {
+                return String(parseInt(m24[1], 10)).padStart(2, "0") + ":" + m24[2];
+            }
+            return "";
+        }
+
+        function stripFeedbackAuditFooter(raw) {
+            var s = String(raw == null ? "" : raw);
+            var idx = s.search(/\r?\n\s*Inte?r?view\s+Start\s*:/i);
+            return (idx !== -1 ? s.slice(0, idx) : s).trim();
         }
 
         function to24HourTimeInput(val) {
@@ -1142,15 +1166,18 @@
             var techVal = findKey(row, "Technical Score");
             var commVal = findKey(row, "Communication Score");
             var recCtcVal = findKey(row, "Recommended CTC");
-            var feedbackVal = findKey(row, "Interviewer Feedback");
+            var feedbackRaw = findKey(row, "Interviewer Feedback");
+            var feedbackComment = stripFeedbackAuditFooter(feedbackRaw);
             var submittedBy = findKey(row, "Interviewer Submitted By");
             var submittedAt = findKey(row, "Interviewer Submitted At");
             var log = parseInterviewLog(row);
 
-            var hasAnyEval = [ratingVal, recVal, engVal, compVal, techVal, commVal, recCtcVal, feedbackVal].some(hasValue);
+            var hasAnyEval = [ratingVal, recVal, engVal, compVal, techVal, commVal, recCtcVal, feedbackComment].some(hasValue);
+            var hasComment = hasValue(feedbackComment);
 
-            var footerDate = log.hasEnd ? log.endDateStr : (hasValue(submittedAt) ? formatIndianDate(submittedAt) : "");
-            var footerTime = log.hasEnd ? log.endTimeStr : (hasValue(submittedAt) ? formatIndianTimeAMPM(submittedAt) : "");
+            var footerDate = hasAnyEval ? (log.hasEnd ? log.endDateStr : (hasValue(submittedAt) ? formatIndianDate(submittedAt) : "")) : "";
+            var footerTime = hasAnyEval ? (log.hasEnd ? formatTimeHHMM(log.endTimeStr || log.endRaw) : (hasValue(submittedAt) ? formatTimeHHMM(submittedAt) : "")) : "";
+            var footerSignName = hasAnyEval ? (hasValue(submittedBy) ? submittedBy : (hasValue(intName) && intName.indexOf("____") !== 0 ? intName : "")) : "";
 
             var reqItems = [
                 ["Job Title", findKey(reqRow, "Job Title")],
@@ -1179,6 +1206,14 @@
             ];
 
             function renderRatingBox() {
+                if (!hasAnyEval) {
+                    var blankChoices = ["1", "2", "3", "4", "5"];
+                    return '<div class="flex items-center gap-3 flex-wrap pt-1 font-mono text-xs font-black text-slate-900">' +
+                        blankChoices.map(function (n) {
+                            return '<span class="inline-flex items-center gap-1.5">' + renderPdfCheckBox(false) + '<span>' + n + '</span></span>';
+                        }).join("") +
+                        '</div>';
+                }
                 var num = String(ratingVal || "").trim();
                 var choices = ["1", "2", "3", "4", "5"];
                 if (hasValue(ratingVal) && choices.indexOf(num) === -1) {
@@ -1192,8 +1227,15 @@
             }
 
             function renderRecBox() {
-                var norm = String(recVal || "").trim().toLowerCase();
                 var choices = ["Strong Hire", "Hire", "Hold", "Reject"];
+                if (!hasAnyEval) {
+                    return '<div class="flex items-center gap-3 flex-wrap pt-1 font-mono text-xs font-black text-slate-900">' +
+                        choices.map(function (c) {
+                            return '<span class="inline-flex items-center gap-1.5">' + renderPdfCheckBox(false) + '<span>' + escHtml(c) + '</span></span>';
+                        }).join("") +
+                        '</div>';
+                }
+                var norm = String(recVal || "").trim().toLowerCase();
                 var matched = choices.some(function (c) { return c.toLowerCase() === norm; });
                 if (hasValue(recVal) && !matched) {
                     return '<div class="font-bold text-slate-900">' + escHtml(recVal) + '</div>';
@@ -1206,7 +1248,7 @@
             }
 
             function renderScoreLine(val, blankLine) {
-                if (hasValue(val)) {
+                if (hasAnyEval && hasValue(val)) {
                     return '<div class="font-bold text-slate-900 py-0.5">' + escHtml(val) + '</div>';
                 }
                 return '<div class="border-b border-dashed border-slate-500 h-6">' + (blankLine || "") + '</div>';
@@ -1220,11 +1262,11 @@
                   '</div>'
                 : '';
 
-            var sheet = document.getElementById("sch-int-pdf-sheet");
-            sheet.innerHTML =
+            var page1Html =
+                '<div class="sch-pdf-page-1 space-y-4">' +
                 '<div class="flex items-start justify-between border-b-2 border-slate-900 pb-3">' +
                 '<div><h2 class="text-base font-black uppercase tracking-tight">Interview Evaluation Sheet (Hardcopy)</h2><p class="text-[11px] text-slate-600 font-bold">Candidate ID: <span class="font-mono">' + escHtml(targetCid) + '</span> · Req ID: <span class="font-mono">' + escHtml(reqId || "--") + '</span></p></div>' +
-                '<div class="text-right font-mono text-[11px]"><div><strong>Interviewer:</strong> ' + escHtml(intName) + '</div><div><strong>ID:</strong> ' + escHtml(intId) + '</div></div>' +
+                '<div class="text-right font-mono text-[11px]"><div><strong>Interviewer:</strong> ' + escHtml(intName) + '</div><div><strong>ID:</strong> ' + escHtml(intId) + '</div><div><strong>Page:</strong> 1 of 4</div></div>' +
                 '</div>' +
                 '<div class="space-y-1.5">' +
                 '<div class="text-[10px] font-black uppercase tracking-wider text-indigo-900">Requirement Details</div>' +
@@ -1247,38 +1289,165 @@
                 '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 border border-slate-400 rounded-lg p-3.5">' +
                 '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Rating (1-5)</label>' + renderRatingBox() + '</div>' +
                 '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Recommendation</label>' + renderRecBox() + '</div>' +
-                '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">English Language Score</label>' + renderScoreLine(engVal) + '</div>' +
-                '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Computer Skill Score</label>' + renderScoreLine(compVal) + '</div>' +
-                '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Technical Score</label>' + renderScoreLine(techVal) + '</div>' +
-                '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Communication Score</label>' + renderScoreLine(commVal) + '</div>' +
+                '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">English Language Score (out of 10)</label>' + renderScoreLine(engVal) + '</div>' +
+                '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Computer Skill Score (out of 10)</label>' + renderScoreLine(compVal) + '</div>' +
+                '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Technical Score (out of 10)</label>' + renderScoreLine(techVal) + '</div>' +
+                '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Communication Score (out of 10)</label>' + renderScoreLine(commVal) + '</div>' +
                 '<div class="sm:col-span-2"><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Recommended CTC</label>' + renderScoreLine(recCtcVal) + '</div>' +
                 '<div class="sm:col-span-2"><label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Interviewer Feedback</label>' +
-                (hasValue(feedbackVal)
-                    ? '<div class="border border-slate-300 rounded min-h-24 p-2.5 font-bold text-slate-900 whitespace-pre-wrap">' + escHtml(feedbackVal) + '</div>'
+                (hasComment
+                    ? '<div class="border border-slate-300 rounded min-h-24 p-2.5 font-bold text-slate-900 whitespace-pre-wrap">' + escHtml(feedbackComment) + '</div>'
                     : '<div class="border border-dashed border-slate-400 rounded h-24 p-2"></div>') +
                 '</div>' +
                 '</div>' +
                 '</div>' +
-                '<div class="grid grid-cols-3 gap-4 pt-6 text-[11px]">' +
-                '<div><strong>Interviewer Sign:</strong> ' + (hasValue(submittedBy) ? escHtml(submittedBy) : '_________________') + '</div>' +
+                '<div class="grid grid-cols-3 gap-4 pt-5 text-[11px] border-t border-slate-200">' +
+                '<div>' +
+                '<div><strong>Interviewer Sign:</strong> ' + (footerSignName ? escHtml(footerSignName) : '_________________') + '</div>' +
+                (hasComment ? '<div class="text-[10px] font-bold text-emerald-700 mt-1">Digitally filled and signed</div>' : '') +
+                '</div>' +
                 '<div><strong>Date:</strong> ' + (footerDate ? escHtml(footerDate) : '____/____/20__') + '</div>' +
-                '<div class="text-right"><strong>Time:</strong> ' + (footerTime ? escHtml(footerTime) : '____:____ AM/PM') + '</div>' +
+                '<div class="text-right"><strong>Time:</strong> ' + (footerTime ? escHtml(footerTime) : '____:____') + '</div>' +
+                '</div>' +
                 '</div>';
+
+            var page2Html =
+                '<div class="sch-pdf-page-2 space-y-5 pt-4 mt-4 border-t-2 border-dashed border-slate-400" style="page-break-before:always;break-before:page;">' +
+                '<div class="flex items-start justify-between border-b-2 border-slate-900 pb-3">' +
+                '<div><h2 class="text-base font-black uppercase tracking-tight">Offer Section (Admin Only)</h2><p class="text-[11px] text-rose-700 font-black uppercase">Only Filled by Admin / HR (Confidential)</p></div>' +
+                '<div class="text-right font-mono text-[11px]"><div><strong>Candidate ID:</strong> ' + escHtml(targetCid) + '</div><div><strong>Name:</strong> ' + escHtml(findKey(row, "Candidate Name") || "--") + '</div><div><strong>Page:</strong> 2 of 4</div></div>' +
+                '</div>' +
+
+                '<!-- Page 2: Admin-Only Offer Section -->' +
+                '<div class="border border-rose-300 rounded-xl p-4 bg-rose-50/30 space-y-4">' +
+                '<div class="flex items-center justify-between border-b border-rose-200 pb-2">' +
+                '<span class="text-[10px] font-black uppercase tracking-wider text-rose-900">Offer Section</span>' +
+                '<span class="text-[9px] font-mono uppercase bg-rose-100 text-rose-800 px-2 py-0.5 rounded font-black">Admin Only</span>' +
+                '</div>' +
+                '<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">' +
+                '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1.5">Send Offer</label>' +
+                '<div class="flex items-center gap-5 pt-1 font-mono text-xs font-black text-slate-900">' +
+                '<span class="inline-flex items-center gap-1.5">' + renderPdfCheckBox(false) + '<span>Yes</span></span>' +
+                '<span class="inline-flex items-center gap-1.5">' + renderPdfCheckBox(false) + '<span>No</span></span>' +
+                '</div></div>' +
+                '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1.5">Offered CTC (LPA)</label><div class="border-b border-dashed border-slate-500 h-7"></div></div>' +
+                '<div class="sm:col-span-2 border border-slate-300 rounded-lg p-3.5 bg-white space-y-3">' +
+                '<div class="flex flex-wrap items-center justify-between gap-3">' +
+                '<div class="flex items-center gap-3 flex-wrap"><span class="text-[10px] uppercase font-black text-slate-700">Accommodation:</span>' +
+                '<span class="inline-flex items-center gap-1.5 font-mono text-xs font-black">' + renderPdfCheckBox(false) + '<span>Company</span></span>' +
+                '<span class="inline-flex items-center gap-1.5 font-mono text-xs font-black">' + renderPdfCheckBox(false) + '<span>Personal</span></span>' +
+                '<span class="inline-flex items-center gap-1.5 font-mono text-xs font-black">' + renderPdfCheckBox(false) + '<span>Not Applicable</span></span></div>' +
+                '<div class="flex items-center gap-2 text-[11px] font-bold text-slate-800"><span>Amount Per Month:</span><span class="inline-block border-b border-dashed border-slate-500 w-32 h-5"></span></div>' +
+                '</div>' +
+                '<div class="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-slate-100">' +
+                '<div class="flex items-center gap-3 flex-wrap"><span class="text-[10px] uppercase font-black text-slate-700">TA:</span>' +
+                '<span class="inline-flex items-center gap-1.5 font-mono text-xs font-black">' + renderPdfCheckBox(false) + '<span>Fixed</span></span>' +
+                '<span class="inline-flex items-center gap-1.5 font-mono text-xs font-black">' + renderPdfCheckBox(false) + '<span>As Actual</span></span>' +
+                '<span class="inline-flex items-center gap-1.5 font-mono text-xs font-black">' + renderPdfCheckBox(false) + '<span>Not Applicable</span></span></div>' +
+                '<div class="flex items-center gap-2 text-[11px] font-bold text-slate-800"><span>Amount Per Month:</span><span class="inline-block border-b border-dashed border-slate-500 w-32 h-5"></span></div>' +
+                '</div>' +
+                '</div>' +
+                '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1.5">Offered Location</label><div class="border-b border-dashed border-slate-500 h-7"></div></div>' +
+                '<div><label class="block text-[10px] uppercase font-black text-slate-700 mb-1.5">Offered Project</label><div class="border-b border-dashed border-slate-500 h-7"></div></div>' +
+                '<div class="sm:col-span-2"><label class="block text-[10px] uppercase font-black text-slate-700 mb-1.5">Comment (Admin Only)</label><div class="border border-dashed border-slate-400 rounded-lg h-44 p-3"></div></div>' +
+                '</div>' +
+                '<div class="grid grid-cols-3 gap-4 pt-6 text-[11px] border-t border-rose-200">' +
+                '<div><strong>Name:</strong> _________________</div>' +
+                '<div><strong>Sign:</strong> _________________</div>' +
+                '<div class="text-right"><strong>Date:</strong> ____/____/20__</div>' +
+                '</div>' +
+                '</div>' +
+                '</div>';
+
+            var page3Html =
+                '<div class="sch-pdf-page-3 space-y-3 pt-3 mt-3 border-t-2 border-dashed border-slate-400 text-[11px]" style="page-break-before:always;break-before:page;">' +
+                '<div class="flex items-start justify-between border-b-2 border-slate-900 pb-2">' +
+                '<div><h2 class="text-base font-black uppercase tracking-tight">Negotiation Section</h2><p class="text-[10px] text-indigo-800 font-black uppercase">Internal HR Negotiation Record</p></div>' +
+                '<div class="text-right font-mono text-[10px]"><div><strong>Candidate ID:</strong> ' + escHtml(targetCid) + '</div><div><strong>Name:</strong> ' + escHtml(findKey(row, "Candidate Name") || "--") + '</div><div><strong>Page:</strong> 3 of 4</div></div>' +
+                '</div>' +
+
+                '<div class="border border-indigo-300 rounded-xl p-3.5 bg-indigo-50/30 space-y-3">' +
+                '<div class="flex items-center justify-between border-b border-indigo-200 pb-1.5">' +
+                '<span class="text-[10px] font-black uppercase tracking-wider text-indigo-900">Negotiation Details</span>' +
+                '<span class="text-[9px] font-mono uppercase bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded font-black">Internal</span>' +
+                '</div>' +
+                '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+                '<div><label class="block text-[9.5px] uppercase font-black text-slate-700 mb-1">Negotiation Round / Date</label><div class="border-b border-dashed border-slate-500 h-6"></div></div>' +
+                '<div><label class="block text-[9.5px] uppercase font-black text-slate-700 mb-1">Candidate Expected / Counter CTC (LPA)</label><div class="border-b border-dashed border-slate-500 h-6"></div></div>' +
+                '<div><label class="block text-[9.5px] uppercase font-black text-slate-700 mb-1">Revised Offer CTC (LPA)</label><div class="border-b border-dashed border-slate-500 h-6"></div></div>' +
+                '<div><label class="block text-[9.5px] uppercase font-black text-slate-700 mb-1">Candidate Response</label>' +
+                '<div class="flex items-center gap-3 flex-wrap pt-1 font-mono text-[11px] font-black text-slate-900">' +
+                '<span class="inline-flex items-center gap-1.5">' + renderPdfCheckBox(false) + '<span>Accepted</span></span>' +
+                '<span class="inline-flex items-center gap-1.5">' + renderPdfCheckBox(false) + '<span>Rejected</span></span>' +
+                '<span class="inline-flex items-center gap-1.5">' + renderPdfCheckBox(false) + '<span>On Hold</span></span>' +
+                '</div></div>' +
+                '<div class="sm:col-span-2"><label class="block text-[9.5px] uppercase font-black text-slate-700 mb-1">Revised Accommodation / TA Notes</label><div class="border border-dashed border-slate-400 rounded-lg h-16 p-2"></div></div>' +
+                '<div class="sm:col-span-2"><label class="block text-[9.5px] uppercase font-black text-slate-700 mb-1">Negotiation Summary / Comments</label><div class="border border-dashed border-slate-400 rounded-lg h-24 p-2"></div></div>' +
+                '</div>' +
+                '<div class="grid grid-cols-3 gap-4 pt-3 text-[11px] border-t border-indigo-200">' +
+                '<div><strong>HR Name:</strong> _________________</div>' +
+                '<div><strong>HR Sign:</strong> _________________</div>' +
+                '<div class="text-right"><strong>Date:</strong> ____/____/20__</div>' +
+                '</div>' +
+                '</div>' +
+                '</div>';
+
+            var page4Html =
+                '<div class="sch-pdf-page-4 space-y-3 pt-3 mt-3 border-t-2 border-dashed border-slate-400 text-[11px]" style="page-break-before:always;break-before:page;">' +
+                '<div class="flex items-start justify-between border-b-2 border-slate-900 pb-2">' +
+                '<div><h2 class="text-base font-black uppercase tracking-tight">Final Approval Section</h2><p class="text-[10px] text-slate-700 font-black uppercase">Post-Negotiation Final Admin Sign-Off</p></div>' +
+                '<div class="text-right font-mono text-[10px]"><div><strong>Candidate ID:</strong> ' + escHtml(targetCid) + '</div><div><strong>Name:</strong> ' + escHtml(findKey(row, "Candidate Name") || "--") + '</div><div><strong>Page:</strong> 4 of 4</div></div>' +
+                '</div>' +
+
+                '<div class="border border-slate-400 rounded-xl p-3.5 bg-slate-50/60 space-y-3">' +
+                '<div class="flex items-center justify-between border-b border-slate-300 pb-1.5">' +
+                '<span class="text-[10px] font-black uppercase tracking-wider text-slate-900">Final Approval Details (After Negotiation)</span>' +
+                '<span class="text-[9px] font-mono uppercase bg-slate-900 text-white px-2 py-0.5 rounded font-black">Admin Final Sign</span>' +
+                '</div>' +
+                '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+                '<div><label class="block text-[9.5px] uppercase font-black text-slate-700 mb-1">Final Approved CTC (LPA)</label><div class="border-b border-dashed border-slate-500 h-6"></div></div>' +
+                '<div><label class="block text-[9.5px] uppercase font-black text-slate-700 mb-1">Final Joining Date</label><div class="border-b border-dashed border-slate-500 h-6"></div></div>' +
+                '<div class="sm:col-span-2"><label class="block text-[9.5px] uppercase font-black text-slate-700 mb-1">Final Accommodation &amp; TA Terms</label><div class="border border-dashed border-slate-400 rounded-lg h-16 p-2"></div></div>' +
+                '<div class="sm:col-span-2"><label class="block text-[9.5px] uppercase font-black text-slate-700 mb-1">Final Approval Remarks / Comments</label><div class="border border-dashed border-slate-400 rounded-lg h-24 p-2"></div></div>' +
+                '<div class="sm:col-span-2"><label class="block text-[9.5px] uppercase font-black text-slate-700 mb-1">Final Approval Status</label>' +
+                '<div class="flex items-center gap-4 flex-wrap pt-1 font-mono text-[11px] font-black text-slate-900">' +
+                '<span class="inline-flex items-center gap-1.5">' + renderPdfCheckBox(false) + '<span>Approved</span></span>' +
+                '<span class="inline-flex items-center gap-1.5">' + renderPdfCheckBox(false) + '<span>Rejected</span></span>' +
+                '<span class="inline-flex items-center gap-1.5">' + renderPdfCheckBox(false) + '<span>Hold</span></span>' +
+                '</div></div>' +
+                '</div>' +
+                '<div class="grid grid-cols-3 gap-4 pt-3 text-[11px] border-t border-slate-300">' +
+                '<div><strong>Final Admin Name:</strong> __________</div>' +
+                '<div><strong>Final Admin Sign:</strong> __________</div>' +
+                '<div class="text-right"><strong>Date:</strong> ____/____/20__</div>' +
+                '</div>' +
+                '</div>' +
+                '</div>';
+
+            var sheet = document.getElementById("sch-int-pdf-sheet");
+            sheet.innerHTML = page1Html + page2Html + page3Html + page4Html;
 
             document.getElementById("sch-int-pdf-modal").classList.remove("hidden");
             if (window.lucide) lucide.createIcons();
         };
-
+    
         window.downloadInterviewerHardcopyPdf = function () {
             var el = document.getElementById("sch-int-pdf-sheet");
             if (!el) return;
+
+            var cid = window.schActiveCandidateId || "Candidate";
+            var modeLabel = typeof window.html2pdf === "function" ? "PDF" : "print view";
+            var msg = "Download/open the 4-page hardcopy " + modeLabel + " for Candidate ID: " + cid + "?";
+            if (!window.confirm(msg)) return;
+
             if (typeof window.html2pdf === "function") {
                 window.html2pdf().set({
-                    margin: 0.35,
-                    filename: "Interviewer_Form_" + (window.schActiveCandidateId || "Candidate") + ".pdf",
+                    margin: 0.32,
+                    filename: "Interviewer_Form_" + cid + ".pdf",
                     image: { type: "jpeg", quality: 0.98 },
-                    html2canvas: { scale: 2 },
-                    jsPDF: { unit: "in", format: "a4", orientation: "portrait" }
+                    html2canvas: { scale: 2, useCORS: true },
+                    jsPDF: { unit: "in", format: "a4", orientation: "portrait" },
+                    pagebreak: { mode: ["css", "legacy"], before: [".sch-pdf-page-2", ".sch-pdf-page-3", ".sch-pdf-page-4"] }
                 }).from(el).save();
             } else {
                 window.print();
