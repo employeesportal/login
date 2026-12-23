@@ -1,4 +1,5 @@
-<div class="w-full max-w-7xl mx-auto glass-panel p-4 sm:p-6 rounded-3xl border border-slate-200 shadow-xl bg-white fade-in-up">
+<div
+    class="w-full max-w-7xl mx-auto glass-panel p-4 sm:p-6 rounded-3xl border border-slate-200 shadow-xl bg-white fade-in-up">
     <!-- Header Section -->
     <div class="border-b border-slate-200 pb-4 mb-5 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -44,13 +45,15 @@
             </select>
 
             <div class="flex items-center gap-1.5">
-                <label for="cnd-date-from" class="text-[10px] font-black uppercase text-slate-500 whitespace-nowrap">From</label>
+                <label for="cnd-date-from"
+                    class="text-[10px] font-black uppercase text-slate-500 whitespace-nowrap">From</label>
                 <input type="date" id="cnd-date-from" onchange="window.filterHiringCandidates()"
                     class="px-2.5 py-2 border border-slate-300 rounded-xl text-xs bg-slate-50 font-mono font-bold focus:ring-2 focus:ring-sky-500 outline-none text-slate-900">
             </div>
 
             <div class="flex items-center gap-1.5">
-                <label for="cnd-date-to" class="text-[10px] font-black uppercase text-slate-500 whitespace-nowrap">To</label>
+                <label for="cnd-date-to"
+                    class="text-[10px] font-black uppercase text-slate-500 whitespace-nowrap">To</label>
                 <input type="date" id="cnd-date-to" onchange="window.filterHiringCandidates()"
                     class="px-2.5 py-2 border border-slate-300 rounded-xl text-xs bg-slate-50 font-mono font-bold focus:ring-2 focus:ring-sky-500 outline-none text-slate-900">
             </div>
@@ -66,11 +69,14 @@
     <div id="cnd-summary-cards" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5"></div>
 
     <!-- Add / Edit Candidate Modal -->
-    <div id="cnd-form-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-        <div class="bg-white w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl shadow-2xl p-6 relative border border-slate-200">
+    <div id="cnd-form-modal"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div
+            class="bg-white w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl shadow-2xl p-6 relative border border-slate-200">
             <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
                 <h4 id="cnd-modal-title" class="text-base font-black text-slate-900">Add Candidate</h4>
-                <button onclick="window.closeCandidateModal()" class="p-1.5 bg-slate-100 hover:bg-slate-200 rounded-full cursor-pointer">
+                <button onclick="window.closeCandidateModal()"
+                    class="p-1.5 bg-slate-100 hover:bg-slate-200 rounded-full cursor-pointer">
                     <i data-lucide="x" class="w-4 h-4 text-slate-600"></i>
                 </button>
             </div>
@@ -81,10 +87,12 @@
                 <!-- CV / Resume File Upload (named by Candidate ID) -->
                 <div class="bg-slate-50 border border-slate-300 rounded-2xl p-3.5 space-y-2 text-xs">
                     <div class="flex items-center justify-between">
-                        <label class="text-[10px] uppercase font-black text-slate-700">Upload / Replace Resume (PDF, DOC, DOCX)</label>
+                        <label class="text-[10px] uppercase font-black text-slate-700">Upload / Replace Resume (PDF,
+                            DOC, DOCX)</label>
                         <span id="cnd-existing-cv-badge" class="text-[10px] font-mono text-slate-500"></span>
                     </div>
-                    <input type="file" id="cnd-cv-file-input" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    <input type="file" id="cnd-cv-file-input"
+                        accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                         class="w-full text-xs font-bold text-slate-700 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-black file:bg-slate-950 file:text-white hover:file:bg-slate-800 cursor-pointer">
                 </div>
 
@@ -103,22 +111,28 @@
     </div>
 
     <!-- Candidate Google Form QR Modal -->
-    <div id="cnd-qr-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div id="cnd-qr-modal"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
         <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl p-6 relative border border-slate-200 space-y-4">
             <div class="flex items-center justify-between border-b border-slate-200 pb-3">
                 <div>
                     <h4 class="text-base font-black text-slate-900">Candidate Form QR Code</h4>
                     <p id="cnd-qr-subtitle" class="text-[11px] font-mono text-sky-700 font-bold"></p>
                 </div>
-                <button onclick="window.closeCandidateQrModal()" class="p-1.5 bg-slate-100 hover:bg-slate-200 rounded-full cursor-pointer">
+                <button onclick="window.closeCandidateQrModal()"
+                    class="p-1.5 bg-slate-100 hover:bg-slate-200 rounded-full cursor-pointer">
                     <i data-lucide="x" class="w-4 h-4 text-slate-600"></i>
                 </button>
             </div>
 
-            <div class="flex flex-col items-center justify-center bg-slate-50 border border-slate-200 rounded-2xl p-5 gap-3">
-                <div id="cnd-qr-canvas-host" class="w-56 h-56 rounded-xl bg-white p-2 border border-slate-200 shadow-sm flex items-center justify-center overflow-hidden"></div>
+            <div
+                class="flex flex-col items-center justify-center bg-slate-50 border border-slate-200 rounded-2xl p-5 gap-3">
+                <div id="cnd-qr-canvas-host"
+                    class="w-56 h-56 rounded-xl bg-white p-2 border border-slate-200 shadow-sm flex items-center justify-center overflow-hidden">
+                </div>
                 <div class="w-full space-y-1">
-                    <label class="block text-[10px] uppercase font-black text-slate-500">Google Form Link</label>
+                    <label class="block text-[10px] uppercase font-black text-slate-500">Pre-filled Google Form
+                        Link</label>
                     <input id="cnd-qr-link-input" type="text" readonly
                         class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white text-[11px] font-mono text-slate-800">
                 </div>
@@ -181,6 +195,10 @@
         const READONLY_HEADERS = new Set(["updated by", "updated at", "admin updated by", "admin updated at"]);
         const CV_URL_HEADERS = new Set(["resume url", "upload resume", "cv url", "cv file name", "upload cv"]);
         const CANDIDATE_FORM_BASE_URL = "https://docs.google.com/forms/d/e/1FAIpQLSePA1cavxAGA95JPCaA7_TWaObkjlMFRaqnzkd6wgp_MW0CmA/viewform";
+        const CANDIDATE_FORM_PREFILL_ENTRIES = {
+            candidateId: "entry.2085797832",
+            candidateName: "entry.1829342636"
+        };
         const QRCODE_LIB_URL = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
 
         const POST_HEADERS = { "Content-Type": "text/plain;charset=utf-8" };
@@ -196,6 +214,33 @@
         let activeQrMeta = { candidateId: "", candidateName: "", formUrl: "", qrUrl: "", payload: "" };
         let qrLibLoadingPromise = null;
         let sortState = { key: "", dir: "asc" };
+
+        function buildPrefilledCandidateFormUrl(candidateId, candidateName) {
+            const url = new URL(CANDIDATE_FORM_BASE_URL);
+            url.searchParams.set("usp", "pp_url");
+            if (candidateId && CANDIDATE_FORM_PREFILL_ENTRIES.candidateId) {
+                url.searchParams.set(CANDIDATE_FORM_PREFILL_ENTRIES.candidateId, candidateId);
+            }
+            if (candidateName && CANDIDATE_FORM_PREFILL_ENTRIES.candidateName) {
+                url.searchParams.set(CANDIDATE_FORM_PREFILL_ENTRIES.candidateName, candidateName);
+            }
+            return url.toString();
+        }
+
+        async function postHiringJson(payload) {
+            const res = await fetch(endpoint, {
+                method: "POST",
+                headers: POST_HEADERS,
+                redirect: "follow",
+                body: JSON.stringify(payload)
+            });
+            const raw = await res.text();
+            try {
+                return JSON.parse(raw);
+            } catch (_) {
+                throw new Error(`Non-JSON response (${res.status}): ${raw.slice(0, 180)}`);
+            }
+        }
 
         window.toggleCndAccordion = function (id) {
             const el = document.getElementById(id);
@@ -479,7 +524,7 @@
             if (typeof window.getHiringLookups === "function") {
                 return window.getHiringLookups(force);
             }
-            return fetch(`${endpoint}?action=getHiringLookups`).then(r => r.json()).catch(() => ({ status: false, lists: {}, byKey: {} }));
+            return fetch(`${endpoint}?action=getHiringLookups`, { redirect: "follow" }).then(r => r.json()).catch(() => ({ status: false, lists: {}, byKey: {} }));
         }
 
         function resolveOptionsFallback(lookups, headerName, fallback) {
@@ -580,13 +625,13 @@
         window.openCandidateQrModal = async function (candidateId, candidateName = "") {
             const cleanId = String(candidateId || "").trim();
             const cleanName = String(candidateName || "").trim();
-            const qrPayload = CANDIDATE_FORM_BASE_URL;
+            const qrPayload = buildPrefilledCandidateFormUrl(cleanId, cleanName);
             const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=10&data=${encodeURIComponent(qrPayload)}`;
 
             activeQrMeta = {
                 candidateId: cleanId,
                 candidateName: cleanName,
-                formUrl: CANDIDATE_FORM_BASE_URL,
+                formUrl: qrPayload,
                 qrUrl: qrUrl,
                 payload: qrPayload
             };
@@ -600,10 +645,10 @@
             const modal = document.getElementById("cnd-qr-modal");
 
             if (sub) sub.textContent = cleanName ? `${cleanId} · ${cleanName}` : cleanId;
-            if (inp) inp.value = CANDIDATE_FORM_BASE_URL;
+            if (inp) inp.value = qrPayload;
             if (nameLbl) nameLbl.textContent = cleanName || "--";
             if (idLbl) idLbl.textContent = cleanId || "--";
-            if (note) note.textContent = "QR contains only the Google Form link; Name and ID appear below in text.";
+            if (note) note.textContent = "Scanning this QR pre-fills Candidate ID and Name in the Google Form.";
             if (modal) modal.classList.remove("hidden");
 
             await ensureQrCodeLib();
@@ -621,11 +666,11 @@
             if (!inp || !inp.value) return;
             try {
                 await navigator.clipboard.writeText(inp.value);
-                alert("Form link copied.");
+                alert("Pre-filled form link copied.");
             } catch (e) {
                 inp.select();
                 document.execCommand("copy");
-                alert("Form link copied.");
+                alert("Pre-filled form link copied.");
             }
         };
 
@@ -699,8 +744,8 @@
 
             try {
                 const [cndRes, reqRes, lookupData] = await Promise.all([
-                    fetch(`${endpoint}?action=getHiringSheet&sheetKey=CANDIDATES`).then(r => r.json()),
-                    fetch(`${endpoint}?action=getHiringSheet&sheetKey=REQUIREMENTS`).then(r => r.json()).catch(() => ({ status: false, data: [] })),
+                    fetch(`${endpoint}?action=getHiringSheet&sheetKey=CANDIDATES`, { redirect: "follow" }).then(r => r.json()),
+                    fetch(`${endpoint}?action=getHiringSheet&sheetKey=REQUIREMENTS`, { redirect: "follow" }).then(r => r.json()).catch(() => ({ status: false, data: [] })),
                     getLookupsFallback(forceLookups)
                 ]);
 
@@ -1277,36 +1322,28 @@
                 const actorName = (window.currentUser && currentUser.employeeName) || "HR/Admin";
                 const actorRole = (window.currentUser && currentUser.role) || "";
 
-                const saveRes = await fetch(endpoint, {
-                    method: "POST",
-                    headers: POST_HEADERS,
-                    body: JSON.stringify({
-                        action: "saveHiringRecord",
-                        sheetKey: "CANDIDATES",
-                        data: data,
-                        actorName: actorName,
-                        actorRole: actorRole
-                    })
-                }).then(r => r.json());
+                const saveRes = await postHiringJson({
+                    action: "saveHiringRecord",
+                    sheetKey: "CANDIDATES",
+                    data: data,
+                    actorName: actorName,
+                    actorRole: actorRole
+                });
 
                 if (!saveRes.status) throw new Error(saveRes.message || "Failed to save candidate.");
 
                 const file = fileInput && fileInput.files && fileInput.files[0];
                 if (file) {
                     const base64Data = await readFileAsBase64(file);
-                    const upRes = await fetch(endpoint, {
-                        method: "POST",
-                        headers: POST_HEADERS,
-                        body: JSON.stringify({
-                            action: "uploadHiringCV",
-                            sheetKey: "CANDIDATES",
-                            candidateId: candidateId,
-                            base64Data: base64Data,
-                            mimeType: file.type || "application/pdf",
-                            originalFileName: file.name,
-                            actorName: actorName
-                        })
-                    }).then(r => r.json());
+                    const upRes = await postHiringJson({
+                        action: "uploadHiringCV",
+                        sheetKey: "CANDIDATES",
+                        candidateId: candidateId,
+                        base64Data: base64Data,
+                        mimeType: file.type || "application/pdf",
+                        originalFileName: file.name,
+                        actorName: actorName
+                    });
                     if (!upRes.status) throw new Error(upRes.message || "CV upload failed.");
                 }
 
@@ -1323,11 +1360,11 @@
         window.deleteHiringCandidate = async function (cndId) {
             if (!cndId || !confirm(`Delete candidate ${cndId}?`)) return;
             try {
-                const res = await fetch(endpoint, {
-                    method: "POST",
-                    headers: POST_HEADERS,
-                    body: JSON.stringify({ action: "deleteHiringRecord", sheetKey: "CANDIDATES", id: cndId })
-                }).then(r => r.json());
+                const res = await postHiringJson({
+                    action: "deleteHiringRecord",
+                    sheetKey: "CANDIDATES",
+                    id: cndId
+                });
                 if (!res.status) throw new Error(res.message || "Delete failed.");
                 window.refreshHiringCandidates(false);
             } catch (err) {
