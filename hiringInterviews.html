@@ -106,6 +106,16 @@
                     <div id="int-req-details-grid" class="grid grid-cols-2 gap-2"></div>
                 </div>
 
+                <!-- Candidate Reference Block (from Hiring_Candidates -> Source or Reference) -->
+                <div id="int-candidate-ref-block"
+                    class="bg-amber-50/70 border border-amber-200 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 flex-wrap text-xs">
+                    <span class="text-[10px] font-black uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
+                        <i data-lucide="tag" class="w-3.5 h-3.5"></i> Source or Reference
+                    </span>
+                    <span id="int-candidate-ref-value"
+                        class="font-bold text-amber-950 bg-white border border-amber-200 rounded-lg px-2.5 py-1 whitespace-pre-wrap break-words">--</span>
+                </div>
+
                 <!-- Candidate Snapshot -->
                 <div id="int-candidate-snapshot"
                     class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs">
@@ -237,6 +247,7 @@
         let intCache = [];
         let reqMap = new Map();
         let candidatesCvMap = new Map();
+        let candidatesRefMap = new Map();
         let lookupsCache = null;
         let activeRow = null;
         let activeSummaryFilter = "ALL";
@@ -459,11 +470,15 @@
                 }
 
                 candidatesCvMap = new Map();
+                candidatesRefMap = new Map();
                 if (cndRes && cndRes.status && Array.isArray(cndRes.data)) {
                     cndRes.data.forEach(c => {
                         const cid = String(findKey(c, "Candidate ID") || "").trim().toLowerCase();
+                        if (!cid) return;
                         const link = (c._cv && c._cv.viewUrl) || findKey(c, "Resume URL") || findKey(c, "CV URL") || findKey(c, "Upload Resume") || "";
-                        if (cid && link) candidatesCvMap.set(cid, link);
+                        if (link) candidatesCvMap.set(cid, link);
+                        const refVal = String(findKey(c, "Source or Reference") || "").trim();
+                        if (refVal) candidatesRefMap.set(cid, refVal);
                     });
                 }
 
@@ -586,6 +601,11 @@
                 || "";
         }
 
+        function getReferenceForCandidate(row) {
+            const cid = String(findKey(row, "Candidate ID") || "").trim().toLowerCase();
+            return candidatesRefMap.get(cid) || findKey(row, "Source or Reference") || "";
+        }
+
         function renderInterviewsTable(rows) {
             const container = document.getElementById("int-data-container");
             if (!container) return;
@@ -706,21 +726,24 @@
                 return;
             }
 
+            const expReq = findKey(reqRow, "Experience Required (Description + Years)")
+                || findKey(reqRow, "Experience Required");
+
             const fields = [
                 ["Job Title", findKey(reqRow, "Job Title")],
                 ["Department / Project", findKey(reqRow, "Department / Project")],
                 ["Location", findKey(reqRow, "Location")],
                 ["Openings", findKey(reqRow, "Openings")],
-                ["Experience Required", findKey(reqRow, "Experience Required")],
+                ["Experience Required", expReq],
                 ["Qualification", findKey(reqRow, "Qualification")],
                 ["Priority", findKey(reqRow, "Priority")],
                 ["Hired Count", findKey(reqRow, "Hired Count")]
             ];
-
+            
             grid.innerHTML = fields.map(([lbl, val]) => `
                 <div class="bg-white p-2 rounded-xl border border-indigo-100">
                     <span class="text-[9px] uppercase font-black text-indigo-400 block">${escHtml(lbl)}</span>
-                    <span class="font-bold text-slate-800 break-words">${escHtml(val || "--")}</span>
+                    <span class="font-bold text-slate-800 whitespace-pre-wrap break-words block">${escHtml(val || "--")}</span>
                 </div>
             `).join("");
         }
@@ -746,6 +769,14 @@
             subtitle.textContent = `Candidate ID: ${cid} | Req ID: ${reqId || "--"}`;
 
             renderRequirementContextByReqId(reqId);
+
+            const refBlock = document.getElementById("int-candidate-ref-block");
+            const refValEl = document.getElementById("int-candidate-ref-value");
+            const refVal = getReferenceForCandidate(row);
+            if (refBlock && refValEl) {
+                refValEl.textContent = refVal || "--";
+                refBlock.classList.toggle("opacity-70", !refVal);
+            }
 
             const snapEntries = [
                 ["Phone", findKey(row, "Phone")],
