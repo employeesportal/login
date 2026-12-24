@@ -8,7 +8,7 @@
                     <i data-lucide="calendar-check-2" class="text-indigo-600 w-5 h-5"></i> Interviews Console
                 </h3>
                 <p class="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">
-                    Admin &amp; HR Only · Full Column Edit, Req ID &amp; Interviewer Allotment
+                    Admin &amp; HR Only · Schema-Driven Edit, Req ID &amp; Interviewer Allotment
                 </p>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
@@ -196,7 +196,7 @@
     </div>
 </div>
 
-<!-- Hardcopy Interviewer PDF Form Modal (Matches Interviewer Portal Info & Evaluation) -->
+<!-- Hardcopy Interviewer PDF Form Modal -->
 <div id="sch-int-pdf-modal"
     class="hidden fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-4 bg-slate-950/75 backdrop-blur-sm">
     <div
@@ -204,8 +204,8 @@
         <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4 gap-2 flex-wrap">
             <div>
                 <h4 class="text-base font-black text-slate-900">Interviewer Hardcopy Assessment Form (PDF)</h4>
-                <p class="text-[11px] text-slate-500 font-bold">Page 1: Interviewer Evaluation · Page 2: Admin Offer,
-                    Negotiation &amp; Final Approval</p>
+                <p class="text-[11px] text-slate-500 font-bold">Page 1: Interviewer Evaluation · Page 2–4: Offer,
+                    Negotiation &amp; Final Approval · Followed by Uploaded Resume</p>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
                 <button type="button" onclick="window.toggleSchPdfPrefill()"
@@ -267,6 +267,14 @@
             ? HIRING_API_URL
             : "https://script.google.com/macros/s/AKfycbxj23wlh4z5CgNUG6rZ4D6ShL9tmNjVGNzD15sroOw4LjVrNZtjNwafA2bfAPoYfL-H/exec";
 
+        var PDF_LIB_URL = "https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js";
+        var pdfLibLoadingPromise = null;
+
+        // ============================================================
+        // SCHEMA-DRIVEN CONFIG (Add/override columns here only if needed)
+        // Any NEW column added in Google Sheets is automatically shown
+        // in its matching section without editing the rest of the code.
+        // ============================================================
         var OPTION_LISTS = {
             "status": ["Scheduled", "Interviewed", "Completed", "Selected", "Rejected", "Hold", "Rescheduled", "No Show", "Cancelled", "Form Submitted"],
             "admin verdit": ["Pending", "Selected", "Rejected", "Hold", "Approved for Offer", "Negotiation", "Offer Sent", "Joined", "Dropped"],
@@ -278,33 +286,76 @@
             "rating (1-5)": ["1", "2", "3", "4", "5"]
         };
 
+        // Optional manual section pins (lowercase header names)
+        var SECTION_OVERRIDES = {
+            "current / previous employer details with duration": "candidate",
+            "qualification with passing year": "candidate",
+            "qualification": "candidate"
+        };
+
+        // Columns hidden from the Edit Modal dynamic loop (handled separately)
+        var META_HEADERS = new Set(["admin updated by", "admin updated at"]);
+
+        // Requirement columns hidden from PDF "Requirement Details"
+        var PDF_REQ_HIDDEN = new Set(["req id", "created by", "created at", "posted on (portals)", "posted -date"]);
+
+        // Interview columns already rendered in dedicated PDF blocks (so they don't duplicate)
+        var PDF_EVAL_HANDLED = new Set([
+            "rating (1-5)", "recommendation", "english language score", "computer skill score",
+            "technical score", "communication score", "recommended ctc",
+            "accommandation & ta", "accommodation & ta", "interviewer feedback",
+            "interviewer submitted at", "interviewer submitted by",
+            "interviewer id", "interviwer id", "interviewer name", "interviwer name",
+            "req id", "candidate id", "timestamp", "admin updated by", "admin updated at",
+            "interview date", "interview time"
+        ]);
+
         var DATE_HEADERS = new Set(["interview date", "joining date"]);
         var TIME_HEADERS = new Set(["interview time"]);
 
-        var APPOINTMENT_SECTION_HEADERS = new Set([
-            "interview date", "interview time", "mode", "round"
-        ]);
+        var APPOINTMENT_SECTION_HEADERS = new Set(["interview date", "interview time", "mode", "round"]);
 
         var CANDIDATE_SECTION_HEADERS = new Set([
             "timestamp", "candidate id", "candidate name", "phone", "email",
-            "position applied", "qualification", "total experience", "prefered location",
-            "skill set", "current ctc", "expected ctc", "notice period (days)"
+            "position applied", "qualification with passing year", "qualification",
+            "total experience", "current / previous employer details with duration",
+            "prefered location", "skill set", "current ctc", "expected ctc", "notice period (days)"
         ]);
 
         var INTERVIEWER_SECTION_HEADERS = new Set([
             "rating (1-5)", "english language score", "computer skill score",
             "technical score", "communication score", "interviewer feedback",
-            "recommended ctc", "accommandation & ta", "recommendation", "interviewer submitted at",
-            "interviewer submitted by"
+            "recommended ctc", "accommandation & ta", "recommendation",
+            "interviewer submitted at", "interviewer submitted by"
         ]);
 
-        var META_HEADERS = new Set(["admin updated by", "admin updated at"]);
+        function classifyHeaderSection(hdr) {
+            var l = String(hdr || "").trim().toLowerCase();
+            if (SECTION_OVERRIDES[l]) return SECTION_OVERRIDES[l];
+            if (APPOINTMENT_SECTION_HEADERS.has(l)) return "appointment";
+            if (CANDIDATE_SECTION_HEADERS.has(l)) return "candidate";
+            if (INTERVIEWER_SECTION_HEADERS.has(l)) return "interviewer";
+            if (/employer|experience|qualif|skill|notice|ctc/.test(l) && !/offered|negotiat|recommended|final|approved/.test(l)) {
+                return "candidate";
+            }
+            if (/score|rating|feedback|recommend/.test(l)) {
+                return "interviewer";
+            }
+            return "admin";
+        }
+
+        function isLongTextHeader(hdr) {
+            return /employer|feedback|remark|comment|address|description|detail|summary/i.test(String(hdr || ""));
+        }
 
         var schHeaders = [];
+        var reqHeaders = [];
         var schCache = [];
         var reqRowsCache = [];
         var reqMap = new Map();
         var candidatesRefMap = new Map();
+        var candidatesQualMap = new Map();
+        var candidatesCvMap = new Map();
         var interviewersList = [];
         var lookupsCache = null;
         var activeRow = null;
@@ -314,6 +365,53 @@
 
         window.schActiveCandidateId = "";
         window.schPdfPrefillMode = true;
+
+        function ensurePdfLib() {
+            if (window.PDFLib && typeof window.PDFLib.PDFDocument === "function") return Promise.resolve(true);
+            if (pdfLibLoadingPromise) return pdfLibLoadingPromise;
+
+            pdfLibLoadingPromise = new Promise(function (resolve) {
+                var existing = document.querySelector('script[src="' + PDF_LIB_URL + '"]');
+                if (existing) {
+                    existing.addEventListener("load", function () { resolve(!!(window.PDFLib && window.PDFLib.PDFDocument)); }, { once: true });
+                    existing.addEventListener("error", function () { resolve(false); }, { once: true });
+                    return;
+                }
+                var sc = document.createElement("script");
+                sc.src = PDF_LIB_URL;
+                sc.async = true;
+                sc.onload = function () { resolve(!!(window.PDFLib && window.PDFLib.PDFDocument)); };
+                sc.onerror = function () { resolve(false); };
+                document.head.appendChild(sc);
+            });
+            return pdfLibLoadingPromise;
+        }
+
+        function base64ToUint8Array(b64) {
+            var bin = atob(b64);
+            var len = bin.length;
+            var out = new Uint8Array(len);
+            for (var i = 0; i < len; i++) out[i] = bin.charCodeAt(i);
+            return out;
+        }
+
+        async function fetchResumePdfBytes(cid) {
+            var key = String(cid || "").trim().toLowerCase();
+            var resumeUrl = candidatesCvMap.get(key) || "";
+            if (!resumeUrl) return null;
+
+            var driveMatch = resumeUrl.match(/\/d\/([a-zA-Z0-9_-]+)/) || resumeUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+            if (driveMatch) {
+                var res = await fetch(endpoint + "?action=getDriveFileBase64&id=" + encodeURIComponent(driveMatch[1]), { redirect: "follow" });
+                var json = await res.json();
+                if (!json || !json.status || !json.base64) return null;
+                return base64ToUint8Array(json.base64);
+            }
+
+            var resp = await fetch(resumeUrl, { mode: "cors" });
+            if (!resp.ok) return null;
+            return new Uint8Array(await resp.arrayBuffer());
+        }
 
         function getCurrentUserSafe() {
             var u = window.currentUser;
@@ -503,25 +601,14 @@
 
         function parseAccommTa(rawVal) {
             var raw = String(rawVal || "").trim();
-            var result = {
-                mode: "",
-                acc: "",
-                accPay: "",
-                accAmount: "",
-                ta: "",
-                taAmount: "",
-                raw: raw
-            };
+            var result = { mode: "", acc: "", accPay: "", accAmount: "", ta: "", taAmount: "", raw: raw };
             if (!raw) return result;
 
             var sections = raw.split("|").map(function (s) { return s.trim(); }).filter(Boolean);
             var modes = ["Will Discussed By HR", "Discussed by Interviewer", "Not Applicable"];
             var matchedMode = modes.find(function (m) { return sections[0].toLowerCase() === m.toLowerCase(); });
-            if (matchedMode) {
-                result.mode = matchedMode;
-            } else if (sections.some(function (s) { return /^Accommodation\s*:/i.test(s) || /^TA\s*:/i.test(s); })) {
-                result.mode = "Discussed by Interviewer";
-            }
+            if (matchedMode) result.mode = matchedMode;
+            else if (sections.some(function (s) { return /^Accommodation\s*:/i.test(s) || /^TA\s*:/i.test(s); })) result.mode = "Discussed by Interviewer";
 
             sections.forEach(function (sec) {
                 if (/^Accommodation\s*:/i.test(sec)) {
@@ -530,14 +617,11 @@
                     if (payMatch) {
                         result.acc = "Company Pay";
                         var inner = payMatch[1];
-                        if (/As Actual/i.test(inner)) {
-                            result.accPay = "As Actual";
-                        } else if (/Upto/i.test(inner)) {
+                        if (/As Actual/i.test(inner)) result.accPay = "As Actual";
+                        else if (/Upto/i.test(inner)) {
                             result.accPay = "Upto";
                             var amtMatch = inner.match(/Upto\s*₹?([^\s,)]+)/i);
-                            if (amtMatch && amtMatch[1]) {
-                                result.accAmount = amtMatch[1].replace(/\/month$/i, "").trim();
-                            }
+                            if (amtMatch && amtMatch[1]) result.accAmount = amtMatch[1].replace(/\/month$/i, "").trim();
                         }
                     } else {
                         result.acc = body;
@@ -553,7 +637,6 @@
                     }
                 }
             });
-
             return result;
         }
 
@@ -576,12 +659,8 @@
         }
 
         window.sortScheduledBy = function (key) {
-            if (sortState.key === key) {
-                sortState.dir = sortState.dir === "asc" ? "desc" : "asc";
-            } else {
-                sortState.key = key;
-                sortState.dir = "asc";
-            }
+            if (sortState.key === key) sortState.dir = sortState.dir === "asc" ? "desc" : "asc";
+            else { sortState.key = key; sortState.dir = "asc"; }
             window.filterScheduledInterviews();
         };
 
@@ -593,10 +672,8 @@
         function buildInterviewers(lookups) {
             var map = new Map();
             if (!lookups || !lookups.status) return [];
-
             var rows = Array.isArray(lookups.rows) ? lookups.rows : [];
             var headers = Array.isArray(lookups.headers) ? lookups.headers : [];
-
             var idHdr = headers.find(function (h) {
                 var c = String(h || "").toLowerCase().replace(/[^a-z0-9]/g, "");
                 return c === "interviwerid" || c === "interviewerid";
@@ -605,7 +682,6 @@
                 var c = String(h || "").toLowerCase().replace(/[^a-z0-9]/g, "");
                 return c === "interviwername" || c === "interviewername";
             });
-
             if (idHdr && nameHdr && rows.length) {
                 rows.forEach(function (r) {
                     var clean = {};
@@ -614,12 +690,9 @@
                     });
                     var id = String(r[idHdr] ?? clean.interviwerid ?? clean.interviewerid ?? "").trim();
                     var name = String(r[nameHdr] ?? clean.interviwername ?? clean.interviewername ?? "").trim();
-                    if (name) {
-                        map.set(name.toLowerCase(), { id: id, name: name });
-                    }
+                    if (name) map.set(name.toLowerCase(), { id: id, name: name });
                 });
             }
-
             return Array.from(map.values());
         }
 
@@ -632,9 +705,7 @@
             window.schPdfPrefillMode = !window.schPdfPrefillMode;
             var lbl = document.getElementById("sch-pdf-prefill-lbl");
             if (lbl) lbl.textContent = window.schPdfPrefillMode ? "Mode: Prefilled" : "Mode: Blank Hardcopy";
-            if (window.schActiveCandidateId) {
-                window.openInterviewerHardcopyPdfModal(window.schActiveCandidateId);
-            }
+            if (window.schActiveCandidateId) window.openInterviewerHardcopyPdfModal(window.schActiveCandidateId);
         };
 
         window.refreshScheduledInterviews = async function (forceLookups) {
@@ -661,7 +732,7 @@
             try {
                 var responses = await Promise.all([
                     fetch(endpoint + "?action=getHiringSheet&sheetKey=INTERVIEWS", { redirect: "follow" }).then(function (r) { return r.json(); }),
-                    fetch(endpoint + "?action=getHiringSheet&sheetKey=REQUIREMENTS", { redirect: "follow" }).then(function (r) { return r.json(); }).catch(function () { return { status: false, data: [] }; }),
+                    fetch(endpoint + "?action=getHiringSheet&sheetKey=REQUIREMENTS", { redirect: "follow" }).then(function (r) { return r.json(); }).catch(function () { return { status: false, data: [], headers: [] }; }),
                     fetch(endpoint + "?action=getHiringSheet&sheetKey=CANDIDATES", { redirect: "follow" }).then(function (r) { return r.json(); }).catch(function () { return { status: false, data: [] }; }),
                     (typeof window.getHiringLookups === "function"
                         ? window.getHiringLookups(!!forceLookups)
@@ -681,6 +752,10 @@
                 schCache = Array.isArray(intRes.data) ? intRes.data : [];
 
                 reqRowsCache = (reqRes && reqRes.status && Array.isArray(reqRes.data)) ? reqRes.data : [];
+                reqHeaders = (reqRes && Array.isArray(reqRes.headers) && reqRes.headers.length)
+                    ? reqRes.headers
+                    : (reqRowsCache.length ? Object.keys(reqRowsCache[0]).filter(function (k) { return k.indexOf("_") !== 0; }) : []);
+
                 reqMap = new Map();
                 reqRowsCache.forEach(function (r) {
                     var rid = String(findKey(r, "Req ID") || "").trim();
@@ -688,11 +763,17 @@
                 });
 
                 candidatesRefMap = new Map();
+                candidatesQualMap = new Map();
+                candidatesCvMap = new Map();
                 if (cndRes && cndRes.status && Array.isArray(cndRes.data)) {
                     cndRes.data.forEach(function (c) {
                         var cid = String(findKey(c, "Candidate ID") || "").trim().toLowerCase();
                         var refVal = String(findKey(c, "Source or Reference") || findKey(c, "Source") || "").trim();
+                        var qualYearVal = String(findKey(c, "Qualification with Passing Year") || findKey(c, "Qualification") || "").trim();
+                        var cvVal = String((c && c._cv && c._cv.viewUrl) || findKey(c, "Resume URL") || findKey(c, "CV URL") || findKey(c, "Upload Resume") || "").trim();
                         if (cid && refVal) candidatesRefMap.set(cid, refVal);
+                        if (cid && qualYearVal) candidatesQualMap.set(cid, qualYearVal);
+                        if (cid && /^https?:\/\//i.test(cvVal)) candidatesCvMap.set(cid, cvVal);
                     });
                 }
 
@@ -804,11 +885,7 @@
                 if (status && rowStatus !== status) return false;
                 if (interviewer && rowIntName !== interviewer) return false;
                 if (rec && rowRec !== rec) return false;
-
-                if (filterDate) {
-                    if (!log.endIsoDate || log.endIsoDate !== filterDate) return false;
-                }
-
+                if (filterDate && (!log.endIsoDate || log.endIsoDate !== filterDate)) return false;
                 if (q && !Object.values(row).some(function (v) { return typeof v !== "object" && String(v || "").toLowerCase().indexOf(q) !== -1; })) return false;
                 return true;
             });
@@ -966,6 +1043,13 @@
                     '</div>';
             }
 
+            if (isLongTextHeader(hdr)) {
+                return '<div class="sm:col-span-2 lg:col-span-3">' +
+                    '<label class="block text-[10px] uppercase font-black text-slate-600 mb-1">' + escHtml(hdr) + '</label>' +
+                    '<textarea rows="2" data-hdr="' + escHtml(hdr) + '" data-kind="text" data-section="' + section + '" ' + disabledAttr + ' class="sch-dyn-input w-full px-3 py-2 border border-slate-300 rounded-xl font-bold ' + baseCls + '">' + escHtml(strVal) + '</textarea>' +
+                    '</div>';
+            }
+
             return '<div>' +
                 '<label class="block text-[10px] uppercase font-black text-slate-600 mb-1">' + escHtml(hdr) + '</label>' +
                 '<input type="text" data-hdr="' + escHtml(hdr) + '" data-kind="text" data-section="' + section + '" ' + disabledAttr + ' value="' + escHtml(strVal) + '" class="sch-dyn-input w-full px-3 py-2 border border-slate-300 rounded-xl font-bold ' + baseCls + '">' +
@@ -976,13 +1060,8 @@
             if (!sel || !sel.parentElement) return;
             var customInp = sel.parentElement.querySelector(".sch-dyn-custom");
             if (!customInp) return;
-            if (sel.value === "__CUSTOM__") {
-                customInp.classList.remove("hidden");
-                customInp.focus();
-            } else {
-                customInp.classList.add("hidden");
-                customInp.value = "";
-            }
+            if (sel.value === "__CUSTOM__") { customInp.classList.remove("hidden"); customInp.focus(); }
+            else { customInp.classList.add("hidden"); customInp.value = ""; }
         };
 
         window.openScheduledEditModal = function (cid) {
@@ -1010,13 +1089,8 @@
                     return '<option value="' + escHtml(id) + '"' + (id.toLowerCase() === currentReq.toLowerCase() ? " selected" : "") + '>' + escHtml(id) + (title ? " — " + escHtml(title) : "") + '</option>';
                 }).join("") +
                 '<option value="__CUSTOM__"' + (currentReq && !reqMatched ? " selected" : "") + '>Other / Custom Req ID...</option>';
-            if (currentReq && !reqMatched) {
-                reqCustom.classList.remove("hidden");
-                reqCustom.value = currentReq;
-            } else {
-                reqCustom.classList.add("hidden");
-                reqCustom.value = "";
-            }
+            if (currentReq && !reqMatched) { reqCustom.classList.remove("hidden"); reqCustom.value = currentReq; }
+            else { reqCustom.classList.add("hidden"); reqCustom.value = ""; }
             window.handleSchReqIdChange();
 
             var intSel = document.getElementById("sch-interviewer-name-select");
@@ -1036,17 +1110,13 @@
             intSel.classList.add("bg-white", "text-slate-900");
 
             if (curIntName && !intMatched) {
-                intCustom.classList.remove("hidden");
-                intCustom.value = curIntName;
-                intIdInp.readOnly = false;
-                intIdInp.classList.remove("bg-slate-100", "text-slate-700");
-                intIdInp.classList.add("bg-white", "text-slate-900");
-                intIdInp.value = curIntId;
+                intCustom.classList.remove("hidden"); intCustom.value = curIntName;
+                intIdInp.readOnly = false; intIdInp.classList.remove("bg-slate-100", "text-slate-700");
+                intIdInp.classList.add("bg-white", "text-slate-900"); intIdInp.value = curIntId;
             } else {
-                intCustom.classList.add("hidden");
-                intCustom.value = "";
-                intIdInp.readOnly = true;
-                intIdInp.classList.add("bg-slate-100", "text-slate-700");
+                intCustom.classList.add("hidden"); intCustom.value = "";
+                intIdInp.readOnly = true; intIdInp.classList.add("bg-slate-100", "text-slate-700");
+                intIdInp.classList.remove("bg-white", "text-slate-900");
                 intIdInp.value = curIntId || (intSel.selectedOptions[0]?.dataset?.id || "");
             }
 
@@ -1054,26 +1124,18 @@
             var cndBox = document.getElementById("sch-candidate-fields");
             var intBox = document.getElementById("sch-interviewer-fields");
             var admBox = document.getElementById("sch-admin-fields");
-            apptBox.innerHTML = "";
-            cndBox.innerHTML = "";
-            intBox.innerHTML = "";
-            admBox.innerHTML = "";
+            apptBox.innerHTML = ""; cndBox.innerHTML = ""; intBox.innerHTML = ""; admBox.innerHTML = "";
 
             var headers = schHeaders.length ? schHeaders : Object.keys(row).filter(function (k) { return k.indexOf("_") !== 0; });
             headers.forEach(function (h) {
                 var l = h.toLowerCase();
                 if (META_HEADERS.has(l) || l === "req id" || /interviewer\s*id|interviwer\s*id|interviewer\s*name|interviwer\s*name/.test(l)) return;
-
                 var val = row[h] == null ? "" : row[h];
-                var isAppt = APPOINTMENT_SECTION_HEADERS.has(l);
-                var isCnd = CANDIDATE_SECTION_HEADERS.has(l);
-                var isInt = INTERVIEWER_SECTION_HEADERS.has(l);
-                var section = isAppt ? "appointment" : (isCnd ? "candidate" : (isInt ? "interviewer" : "admin"));
-                var card = renderFieldControl(h, val, section, isCnd || isInt);
-
-                if (isAppt) apptBox.insertAdjacentHTML("beforeend", card);
-                else if (isCnd) cndBox.insertAdjacentHTML("beforeend", card);
-                else if (isInt) intBox.insertAdjacentHTML("beforeend", card);
+                var section = classifyHeaderSection(h);
+                var card = renderFieldControl(h, val, section, section === "candidate" || section === "interviewer");
+                if (section === "appointment") apptBox.insertAdjacentHTML("beforeend", card);
+                else if (section === "candidate") cndBox.insertAdjacentHTML("beforeend", card);
+                else if (section === "interviewer") intBox.insertAdjacentHTML("beforeend", card);
                 else admBox.insertAdjacentHTML("beforeend", card);
             });
 
@@ -1094,15 +1156,9 @@
             var custom = document.getElementById("sch-req-id-custom");
             var prev = document.getElementById("sch-req-preview");
             if (!sel || !custom) return;
-
             var rid = sel.value;
-            if (rid === "__CUSTOM__") {
-                custom.classList.remove("hidden");
-                rid = custom.value.trim();
-            } else {
-                custom.classList.add("hidden");
-                custom.value = "";
-            }
+            if (rid === "__CUSTOM__") { custom.classList.remove("hidden"); rid = custom.value.trim(); }
+            else { custom.classList.add("hidden"); custom.value = ""; }
             if (!prev) return;
             var rr = reqMap.get(String(rid || "").toLowerCase());
             prev.textContent = rr ? (findKey(rr, "Job Title") || "") + " · " + (findKey(rr, "Location") || "") : "";
@@ -1113,18 +1169,13 @@
             var custom = document.getElementById("sch-interviewer-name-custom");
             var idInp = document.getElementById("sch-interviewer-id-input");
             if (!sel || !custom || !idInp) return;
-
             if (sel.value === "__CUSTOM__") {
-                custom.classList.remove("hidden");
-                idInp.readOnly = false;
+                custom.classList.remove("hidden"); idInp.readOnly = false;
                 idInp.classList.remove("bg-slate-100", "text-slate-700");
-                idInp.classList.add("bg-white", "text-slate-900");
-                custom.focus();
+                idInp.classList.add("bg-white", "text-slate-900"); custom.focus();
             } else {
-                custom.classList.add("hidden");
-                custom.value = "";
-                idInp.readOnly = true;
-                idInp.classList.add("bg-slate-100", "text-slate-700");
+                custom.classList.add("hidden"); custom.value = "";
+                idInp.readOnly = true; idInp.classList.add("bg-slate-100", "text-slate-700");
                 idInp.classList.remove("bg-white", "text-slate-900");
                 idInp.value = sel.selectedOptions[0]?.dataset?.id || "";
             }
@@ -1134,26 +1185,19 @@
             var label = section === "candidate" ? "Candidate" : "Interviewer Evaluation";
             if (!confirm("Warning: Editing " + label + " columns can affect interview records and audit logs. Proceed to unlock?")) return;
             unlockedSections[section] = true;
-
             if (section === "interviewer") {
                 var intSel = document.getElementById("sch-interviewer-name-select");
                 var intCustom = document.getElementById("sch-interviewer-name-custom");
                 var intIdInp = document.getElementById("sch-interviewer-id-input");
-                if (intSel) {
-                    intSel.disabled = false;
-                    intSel.classList.remove("bg-slate-100", "text-slate-600");
-                    intSel.classList.add("bg-white");
-                }
+                if (intSel) { intSel.disabled = false; intSel.classList.remove("bg-slate-100", "text-slate-600"); intSel.classList.add("bg-white"); }
                 if (intCustom) intCustom.disabled = false;
                 if (intIdInp && intSel && intSel.value === "__CUSTOM__") intIdInp.readOnly = false;
             }
-
             document.querySelectorAll('.sch-dyn-input[data-section="' + section + '"], .sch-dyn-custom[data-section="' + section + '"]').forEach(function (el) {
                 el.disabled = false;
                 el.classList.remove("bg-slate-100", "text-slate-600");
                 el.classList.add("bg-white", "text-slate-900");
             });
-
             if (unlockedSections.candidate || unlockedSections.interviewer) {
                 document.getElementById("sch-override-banner").classList.remove("hidden");
             }
@@ -1174,7 +1218,6 @@
             var actorRole = (u && u.role) || "ADMIN";
 
             var data = { "Candidate ID": cid };
-
             var reqSelVal = (document.getElementById("sch-req-id-select")?.value || "").trim();
             var reqCustomVal = (document.getElementById("sch-req-id-custom")?.value || "").trim();
             var reqVal = reqSelVal === "__CUSTOM__" ? reqCustomVal : reqSelVal;
@@ -1197,31 +1240,12 @@
                 var hdr = inp.getAttribute("data-hdr");
                 var kind = inp.getAttribute("data-kind");
                 if (!hdr) return;
-
                 var customInp = inp.parentElement ? inp.parentElement.querySelector(".sch-dyn-custom") : null;
                 var customVal = customInp ? customInp.value.trim() : "";
-
-                if (kind === "select") {
-                    data[hdr] = inp.value === "__CUSTOM__" ? customVal : inp.value.trim();
-                } else if (kind === "date") {
-                    if (customVal) {
-                        data[hdr] = customVal;
-                    } else if (inp.value) {
-                        data[hdr] = formatIndianDate(inp.value);
-                    } else {
-                        data[hdr] = "";
-                    }
-                } else if (kind === "time") {
-                    if (customVal) {
-                        data[hdr] = customVal;
-                    } else if (inp.value) {
-                        data[hdr] = formatIndianTimeAMPM(inp.value);
-                    } else {
-                        data[hdr] = "";
-                    }
-                } else {
-                    data[hdr] = inp.value.trim();
-                }
+                if (kind === "select") data[hdr] = inp.value === "__CUSTOM__" ? customVal : inp.value.trim();
+                else if (kind === "date") data[hdr] = customVal ? customVal : (inp.value ? formatIndianDate(inp.value) : "");
+                else if (kind === "time") data[hdr] = customVal ? customVal : (inp.value ? formatIndianTimeAMPM(inp.value) : "");
+                else data[hdr] = inp.value.trim();
             });
 
             data["Admin Updated By"] = actorName;
@@ -1235,22 +1259,12 @@
                     method: "POST",
                     headers: { "Content-Type": "text/plain;charset=utf-8" },
                     redirect: "follow",
-                    body: JSON.stringify({
-                        action: "saveHiringRecord",
-                        sheetKey: "INTERVIEWS",
-                        data: data,
-                        actorName: actorName,
-                        actorRole: actorRole
-                    })
+                    body: JSON.stringify({ action: "saveHiringRecord", sheetKey: "INTERVIEWS", data: data, actorName: actorName, actorRole: actorRole })
                 });
                 var rawText = await resRaw.text();
                 var res;
-                try {
-                    res = JSON.parse(rawText);
-                } catch (_) {
-                    throw new Error("Non-JSON response (" + resRaw.status + "): " + rawText.slice(0, 180));
-                }
-
+                try { res = JSON.parse(rawText); }
+                catch (_) { throw new Error("Non-JSON response (" + resRaw.status + "): " + rawText.slice(0, 180)); }
                 if (!res.status) throw new Error(res.message || "Failed to save changes.");
                 alert("Scheduled interview updated successfully.");
                 window.closeScheduledModal();
@@ -1311,81 +1325,72 @@
             var footerTime = hasAnyEval ? (log.hasEnd ? formatTimeHHMM(log.endTimeStr || log.endRaw) : (hasValue(submittedAt) ? formatTimeHHMM(submittedAt) : "")) : "";
             var footerSignName = hasAnyEval ? (hasValue(submittedBy) ? submittedBy : (hasValue(intName) && intName.indexOf("____") !== 0 ? intName : "")) : "";
 
-            var expReqVal = findKey(reqRow, "Experience Required (Description + Years)") || findKey(reqRow, "Experience Required");
+            // --- Dynamic Requirement Details (shows ONLY "Qualification" + any added Hiring_Requirement columns) ---
+            var reqDisplayHeaders = reqHeaders.length
+                ? reqHeaders
+                : ["Job Title", "Department / Project", "Location", "Openings", "Experience Required (Description + Years)", "Qualification", "Priority", "Hired Count"];
 
-            var reqItems = [
-                ["Job Title", findKey(reqRow, "Job Title")],
-                ["Department / Project", findKey(reqRow, "Department / Project")],
-                ["Location", findKey(reqRow, "Location")],
-                ["Openings", findKey(reqRow, "Openings")],
-                ["Experience Required", expReqVal],
-                ["Qualification", findKey(reqRow, "Qualification")],
-                ["Priority", findKey(reqRow, "Priority")],
-                ["Hired Count", findKey(reqRow, "Hired Count")]
-            ];
+            var reqItems = [];
+            reqDisplayHeaders.forEach(function (h) {
+                var l = String(h || "").trim().toLowerCase();
+                if (!l || PDF_REQ_HIDDEN.has(l)) return;
+                var label = h === "Experience Required (Description + Years)" ? "Experience Required" : h;
+                if (l === "qualification") label = "Qualification";
+                reqItems.push([label, findKey(reqRow, h)]);
+            });
 
-          var cndItems = [
-                ["Candidate Name", findKey(row, "Candidate Name")],
-                ["Position Applied", findKey(row, "Position Applied")],
-                ["Phone", findKey(row, "Phone")],
-                ["Email", findKey(row, "Email")],
-                ["Source or Reference", sourceRefVal],
-                ["Qualification", findKey(row, "Qualification")],
-                ["Experience", findKey(row, "Total Experience")],
-                ["Preferred Location", findKey(row, "Prefered Location")],
-                ["Skill Set", findKey(row, "Skill Set")],
-                ["Current CTC", findKey(row, "Current CTC")],
-                ["Expected CTC", findKey(row, "Expected CTC")],
-                ["Notice Period", findKey(row, "Notice Period (Days)")],
-                [log.hasEnd ? "Interview End" : "Schedule", log.hasEnd ? (log.endDateStr + " " + log.endTimeStr) : (formatIndianDate(findKey(row, "Interview Date")) + " " + formatIndianTimeAMPM(findKey(row, "Interview Time")))]
+            // --- Dynamic Candidate Snapshot (includes "Source or Reference" always + any added Hiring_Interviews candidate columns) ---
+            var cndItems = [
+                ["Source or Reference", sourceRefVal]
             ];
+            var cndAdded = new Set(["source or reference"]);
+            var activeIntHeaders = schHeaders.length ? schHeaders : Object.keys(row).filter(function (k) { return k.indexOf("_") !== 0; });
+
+            activeIntHeaders.forEach(function (h) {
+                var l = String(h || "").trim().toLowerCase();
+                if (!l || PDF_EVAL_HANDLED.has(l) || cndAdded.has(l)) return;
+                if (classifyHeaderSection(h) === "candidate") {
+                    var val = findKey(row, h);
+                    if (!hasValue(val) && (l === "qualification with passing year" || l === "qualification")) {
+                        val = candidatesQualMap.get(targetCid.toLowerCase()) || "";
+                    }
+                    cndItems.push([h, val]);
+                    cndAdded.add(l);
+                }
+            });
+            cndItems.push([
+                log.hasEnd ? "Interview End" : "Schedule",
+                log.hasEnd ? (log.endDateStr + " " + log.endTimeStr) : (formatIndianDate(findKey(row, "Interview Date")) + " " + formatIndianTimeAMPM(findKey(row, "Interview Time")))
+            ]);
 
             function renderRatingBox() {
                 var choices = ["1", "2", "3", "4", "5"];
                 if (!hasAnyEval) {
                     return '<div class="flex items-center gap-2 flex-wrap font-mono text-[10px] font-black text-slate-900">' +
-                        choices.map(function (n) {
-                            return '<span class="inline-flex items-center gap-1">' + renderPdfCheckBox(false) + '<span>' + n + '</span></span>';
-                        }).join("") +
-                        '</div>';
+                        choices.map(function (n) { return '<span class="inline-flex items-center gap-1">' + renderPdfCheckBox(false) + '<span>' + n + '</span></span>'; }).join("") + '</div>';
                 }
                 var num = String(ratingVal || "").trim();
-                if (hasValue(ratingVal) && choices.indexOf(num) === -1) {
-                    return '<div class="font-bold text-slate-900">' + escHtml(ratingVal) + '</div>';
-                }
+                if (hasValue(ratingVal) && choices.indexOf(num) === -1) return '<div class="font-bold text-slate-900">' + escHtml(ratingVal) + '</div>';
                 return '<div class="flex items-center gap-2 flex-wrap font-mono text-[10px] font-black text-slate-900">' +
-                    choices.map(function (n) {
-                        return '<span class="inline-flex items-center gap-1">' + renderPdfCheckBox(n === num) + '<span>' + n + '</span></span>';
-                    }).join("") +
-                    '</div>';
+                    choices.map(function (n) { return '<span class="inline-flex items-center gap-1">' + renderPdfCheckBox(n === num) + '<span>' + n + '</span></span>'; }).join("") + '</div>';
             }
 
             function renderRecBox() {
                 var choices = ["Strong Hire", "Hire", "Hold", "Reject"];
                 if (!hasAnyEval) {
                     return '<div class="flex items-center gap-2 flex-wrap font-mono text-[10px] font-black text-slate-900">' +
-                        choices.map(function (c) {
-                            return '<span class="inline-flex items-center gap-1">' + renderPdfCheckBox(false) + '<span>' + escHtml(c) + '</span></span>';
-                        }).join("") +
-                        '</div>';
+                        choices.map(function (c) { return '<span class="inline-flex items-center gap-1">' + renderPdfCheckBox(false) + '<span>' + escHtml(c) + '</span></span>'; }).join("") + '</div>';
                 }
                 var norm = String(recVal || "").trim().toLowerCase();
                 var matched = choices.some(function (c) { return c.toLowerCase() === norm; });
-                if (hasValue(recVal) && !matched) {
-                    return '<div class="font-bold text-slate-900">' + escHtml(recVal) + '</div>';
-                }
+                if (hasValue(recVal) && !matched) return '<div class="font-bold text-slate-900">' + escHtml(recVal) + '</div>';
                 return '<div class="flex items-center gap-2 flex-wrap font-mono text-[10px] font-black text-slate-900">' +
-                    choices.map(function (c) {
-                        return '<span class="inline-flex items-center gap-1">' + renderPdfCheckBox(c.toLowerCase() === norm) + '<span>' + escHtml(c) + '</span></span>';
-                    }).join("") +
-                    '</div>';
+                    choices.map(function (c) { return '<span class="inline-flex items-center gap-1">' + renderPdfCheckBox(c.toLowerCase() === norm) + '<span>' + escHtml(c) + '</span></span>'; }).join("") + '</div>';
             }
 
-            function renderScoreLine(val, blankLine) {
-                if (hasAnyEval && hasValue(val)) {
-                    return '<div class="font-bold text-slate-900 py-0.5">' + escHtml(val) + '</div>';
-                }
-                return '<div class="border-b border-dashed border-slate-500 h-4">' + (blankLine || "") + '</div>';
+            function renderScoreLine(val) {
+                if (hasAnyEval && hasValue(val)) return '<div class="font-bold text-slate-900 py-0.5">' + escHtml(val) + '</div>';
+                return '<div class="border-b border-dashed border-slate-500 h-4"></div>';
             }
 
             function renderAccommTaHardcopyBlock() {
@@ -1409,46 +1414,45 @@
                     (prefill && hasValue(acctTaRaw) ? '<span class="text-[8.5px] font-mono text-emerald-800 font-bold">Recorded</span>' : '') +
                     '</div>' +
                     '<div class="flex items-center gap-2.5 flex-wrap font-mono text-[10px] font-black text-slate-900">' +
-                    modeChoices.map(function (m) {
-                        return '<span class="inline-flex items-center gap-1">' + renderPdfCheckBox(activeMode.toLowerCase() === m.toLowerCase()) + '<span>' + escHtml(m) + '</span></span>';
-                    }).join("") +
+                    modeChoices.map(function (m) { return '<span class="inline-flex items-center gap-1">' + renderPdfCheckBox(activeMode.toLowerCase() === m.toLowerCase()) + '<span>' + escHtml(m) + '</span></span>'; }).join("") +
                     '</div>' +
                     '<div class="space-y-1 pt-1 border-t border-slate-200">' +
                     '<div class="flex items-center gap-2 flex-wrap font-mono text-[10px] font-black text-slate-900">' +
                     '<span class="text-[9px] uppercase text-slate-700 font-sans">Accommodation:</span>' +
-                    accChoices.map(function (a) {
-                        return '<span class="inline-flex items-center gap-1">' + renderPdfCheckBox(activeAcc.toLowerCase() === a.toLowerCase()) + '<span>' + escHtml(a) + '</span></span>';
-                    }).join("") +
+                    accChoices.map(function (a) { return '<span class="inline-flex items-center gap-1">' + renderPdfCheckBox(activeAcc.toLowerCase() === a.toLowerCase()) + '<span>' + escHtml(a) + '</span></span>'; }).join("") +
                     '</div>' +
                     '<div class="flex items-center justify-between gap-2 flex-wrap pl-2 border-l-2 border-emerald-300">' +
                     '<div class="flex items-center gap-2 flex-wrap font-mono text-[10px] font-black text-slate-900">' +
                     '<span class="text-[9px] uppercase text-emerald-900 font-sans">Company Pay:</span>' +
-                    accPayChoices.map(function (p) {
-                        return '<span class="inline-flex items-center gap-1">' + renderPdfCheckBox(activeAccPay.toLowerCase() === p.toLowerCase()) + '<span>' + escHtml(p) + '</span></span>';
-                    }).join("") +
+                    accPayChoices.map(function (p) { return '<span class="inline-flex items-center gap-1">' + renderPdfCheckBox(activeAccPay.toLowerCase() === p.toLowerCase()) + '<span>' + escHtml(p) + '</span></span>'; }).join("") +
                     '</div>' +
                     '<div class="text-[10px] font-bold text-slate-800"><span>₹/mo:</span> ' +
                     (showAccAmt && hasValue(acctTa.accAmount)
                         ? '<span class="font-mono font-black text-slate-900 underline">' + escHtml(acctTa.accAmount) + '</span>'
                         : '<span class="inline-block border-b border-dashed border-slate-500 w-20 h-3 align-middle"></span>') +
-                    '</div>' +
-                    '</div>' +
+                    '</div></div>' +
                     '<div class="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-slate-200">' +
                     '<div class="flex items-center gap-2 flex-wrap font-mono text-[10px] font-black text-slate-900">' +
                     '<span class="text-[9px] uppercase text-slate-700 font-sans">TA:</span>' +
-                    taChoices.map(function (t) {
-                        return '<span class="inline-flex items-center gap-1">' + renderPdfCheckBox(activeTa.toLowerCase() === t.toLowerCase()) + '<span>' + escHtml(t) + '</span></span>';
-                    }).join("") +
+                    taChoices.map(function (t) { return '<span class="inline-flex items-center gap-1">' + renderPdfCheckBox(activeTa.toLowerCase() === t.toLowerCase()) + '<span>' + escHtml(t) + '</span></span>'; }).join("") +
                     '</div>' +
                     '<div class="text-[10px] font-bold text-slate-800"><span>₹/mo:</span> ' +
                     (showTaAmt && hasValue(acctTa.taAmount)
                         ? '<span class="font-mono font-black text-slate-900 underline">' + escHtml(acctTa.taAmount) + '</span>'
                         : '<span class="inline-block border-b border-dashed border-slate-500 w-20 h-3 align-middle"></span>') +
-                    '</div>' +
-                    '</div>' +
-                    '</div>' +
-                    '</div>';
+                    '</div></div></div></div>';
             }
+
+            // Extra unmapped interviewer columns added in the sheet in the future
+            var extraEvalHtml = activeIntHeaders
+                .filter(function (h) {
+                    var l = String(h || "").trim().toLowerCase();
+                    return l && !PDF_EVAL_HANDLED.has(l) && classifyHeaderSection(h) === "interviewer";
+                })
+                .map(function (h) {
+                    var v = prefill ? findKey(row, h) : "";
+                    return '<div><label class="block text-[8.5px] uppercase font-black text-slate-700 mb-0.5">' + escHtml(h) + '</label>' + renderScoreLine(v) + '</div>';
+                }).join("");
 
             var timingSummary = (prefill && (log.startRaw || log.endRaw))
                 ? '<div class="flex flex-wrap gap-3 bg-emerald-50/70 border border-emerald-200 rounded-lg px-2 py-1 text-[9.5px] font-mono text-emerald-950">' +
@@ -1468,14 +1472,15 @@
                 '<div class="text-[9px] font-black uppercase tracking-wider text-indigo-900">Requirement Details</div>' +
                 '<div class="grid grid-cols-2 sm:grid-cols-4 gap-1 bg-indigo-50/50 p-1.5 rounded-lg border border-indigo-200">' +
                 reqItems.map(function (it) { return '<div><span class="text-[8px] uppercase text-indigo-600 font-black block">' + escHtml(it[0]) + '</span><span class="font-bold text-slate-900 whitespace-pre-wrap break-words block leading-tight">' + escHtml(it[1] || "--") + '</span></div>'; }).join("") +
-                '</div>' +
-                '</div>' +
+                '</div></div>' +
                 '<div class="space-y-0.5">' +
                 '<div class="text-[9px] font-black uppercase tracking-wider text-slate-800">Candidate Snapshot</div>' +
                 '<div class="grid grid-cols-2 sm:grid-cols-4 gap-1 bg-slate-50 p-1.5 rounded-lg border border-slate-300">' +
-                cndItems.map(function (it) { return '<div><span class="text-[8px] uppercase text-slate-500 font-black block">' + escHtml(it[0]) + '</span><span class="font-bold text-slate-900 break-words leading-tight">' + escHtml(it[1] || "--") + '</span></div>'; }).join("") +
-                '</div>' +
-                '</div>' +
+                cndItems.map(function (it) {
+                    var spanCls = isLongTextHeader(it[0]) ? ' sm:col-span-2' : '';
+                    return '<div class="' + spanCls + '"><span class="text-[8px] uppercase text-slate-500 font-black block">' + escHtml(it[0]) + '</span><span class="font-bold text-slate-900 whitespace-pre-wrap break-words leading-tight">' + escHtml(it[1] || "--") + '</span></div>';
+                }).join("") +
+                '</div></div>' +
                 '<div class="space-y-1">' +
                 '<div class="flex items-center justify-between border-b border-emerald-200 pb-0.5">' +
                 '<span class="text-[9px] font-black uppercase tracking-wider text-emerald-900">Interviewer Evaluation ' + (hasAnyEval ? '(Recorded)' : '(Fill Manually)') + '</span>' +
@@ -1489,24 +1494,21 @@
                 '<div><label class="block text-[8.5px] uppercase font-black text-slate-700 mb-0.5">Computer Skill Score (out of 10)</label>' + renderScoreLine(compVal) + '</div>' +
                 '<div><label class="block text-[8.5px] uppercase font-black text-slate-700 mb-0.5">Technical Score (out of 10)</label>' + renderScoreLine(techVal) + '</div>' +
                 '<div><label class="block text-[8.5px] uppercase font-black text-slate-700 mb-0.5">Communication Score (out of 10)</label>' + renderScoreLine(commVal) + '</div>' +
+                extraEvalHtml +
                 '<div class="sm:col-span-2"><label class="block text-[8.5px] uppercase font-black text-slate-700 mb-0.5">Recommended CTC</label>' + renderScoreLine(recCtcVal) + '</div>' +
                 '<div class="sm:col-span-2">' + renderAccommTaHardcopyBlock() + '</div>' +
                 '<div class="sm:col-span-2"><label class="block text-[11px] uppercase font-black text-slate-900 tracking-wide mb-0.5">Interviewer Feedback</label>' +
                 (hasComment
                     ? '<div class="border border-slate-300 rounded min-h-24 max-h-36 overflow-hidden p-2 font-bold text-slate-900 whitespace-pre-wrap leading-snug">' + escHtml(feedbackComment) + '</div>'
                     : '<div class="border border-dashed border-slate-400 rounded h-24 p-2"></div>') +
-                '</div>' +
-                '</div>' +
-                '</div>' +
+                '</div></div></div>' +
                 '<div class="grid grid-cols-3 gap-4 pt-2 text-[10px] border-t border-slate-200">' +
-                '<div>' +
-                '<div><strong>Interviewer Sign:</strong> ' + (footerSignName ? escHtml(footerSignName) : '_________________') + '</div>' +
+                '<div><div><strong>Interviewer Sign:</strong> ' + (footerSignName ? escHtml(footerSignName) : '_________________') + '</div>' +
                 (hasComment ? '<div class="text-[8.5px] font-bold text-emerald-700 mt-0.5">Digitally filled and signed</div>' : '') +
                 '</div>' +
                 '<div><strong>Date:</strong> ' + (footerDate ? escHtml(footerDate) : '____/____/20__') + '</div>' +
                 '<div class="text-right"><strong>Time:</strong> ' + (footerTime ? escHtml(footerTime) : '____:____') + '</div>' +
-                '</div>' +
-                '</div>';
+                '</div></div>';
 
             var page2Html =
                 '<div class="sch-pdf-page sch-pdf-page-2 space-y-5 pt-2">' +
@@ -1574,18 +1576,23 @@
             if (window.lucide) lucide.createIcons();
         };
 
-        window.downloadInterviewerHardcopyPdf = function () {
+        window.downloadInterviewerHardcopyPdf = async function () {
             var el = document.getElementById("sch-int-pdf-sheet");
             if (!el) return;
 
             var cid = window.schActiveCandidateId || "Candidate";
             var modeLabel = typeof window.html2pdf === "function" ? "PDF" : "print view";
-            var msg = "Download/open the 4-page hardcopy " + modeLabel + " for Candidate ID: " + cid + "?";
-            if (!window.confirm(msg)) return;
+            if (!window.confirm("Download/open the hardcopy " + modeLabel + " (with complete resume if attached) for Candidate ID: " + cid + "?")) return;
 
-            if (typeof window.html2pdf === "function") {
-                var pages = Array.from(el.querySelectorAll(".sch-pdf-page"));
-                var origStyles = pages.map(function (p) { return p.getAttribute("style") || ""; });
+            if (typeof window.html2pdf !== "function") {
+                window.print();
+                return;
+            }
+
+            var pages = Array.from(el.querySelectorAll(".sch-pdf-page"));
+            var origStyles = pages.map(function (p) { return p.getAttribute("style") || ""; });
+
+            try {
                 pages.forEach(function (p) {
                     p.style.pageBreakBefore = "auto";
                     p.style.breakBefore = "auto";
@@ -1596,21 +1603,52 @@
                     p.style.border = "0";
                 });
 
-                window.html2pdf().set({
+                var formPdfBuffer = await window.html2pdf().set({
                     margin: 0.2,
-                    filename: "Interviewer_Form_" + cid + ".pdf",
                     image: { type: "jpeg", quality: 0.98 },
                     html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
                     jsPDF: { unit: "in", format: "a4", orientation: "portrait" },
                     pagebreak: { mode: ["css", "legacy"], before: [".sch-pdf-page-2", ".sch-pdf-page-3", ".sch-pdf-page-4"] }
-                }).from(el).save().finally(function () {
-                    pages.forEach(function (p, i) {
-                        if (origStyles[i]) p.setAttribute("style", origStyles[i]);
-                        else p.removeAttribute("style");
-                    });
+                }).from(el).outputPdf("arraybuffer");
+
+                var hasPdfLib = await ensurePdfLib();
+                var resumeBytes = null;
+                try { resumeBytes = await fetchResumePdfBytes(cid); }
+                catch (_) { resumeBytes = null; }
+
+                var finalBlob;
+                if (resumeBytes && hasPdfLib) {
+                    var mergedPdf = await window.PDFLib.PDFDocument.create();
+                    var formPdf = await window.PDFLib.PDFDocument.load(formPdfBuffer);
+                    var formPages = await mergedPdf.copyPages(formPdf, formPdf.getPageIndices());
+                    formPages.forEach(function (pg) { mergedPdf.addPage(pg); });
+
+                    var resumePdf = await window.PDFLib.PDFDocument.load(resumeBytes);
+                    var resumePages = await mergedPdf.copyPages(resumePdf, resumePdf.getPageIndices());
+                    resumePages.forEach(function (pg) { mergedPdf.addPage(pg); });
+
+                    var mergedBytes = await mergedPdf.save();
+                    finalBlob = new Blob([mergedBytes], { type: "application/pdf" });
+                } else {
+                    finalBlob = new Blob([formPdfBuffer], { type: "application/pdf" });
+                    if (candidatesCvMap.get(String(cid || "").trim().toLowerCase())) {
+                        alert("4-page form PDF saved. Resume could not be merged automatically (verify PDF format, Drive access, and getDriveFileBase64 action).");
+                    }
+                }
+
+                var url = URL.createObjectURL(finalBlob);
+                var a = document.createElement("a");
+                a.href = url;
+                a.download = "Interviewer_Form_" + cid + ".pdf";
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+            } finally {
+                pages.forEach(function (p, i) {
+                    if (origStyles[i]) p.setAttribute("style", origStyles[i]);
+                    else p.removeAttribute("style");
                 });
-            } else {
-                window.print();
             }
         };
 
