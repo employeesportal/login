@@ -341,11 +341,32 @@
         const FALLBACK_RECOMMENDATIONS = ["Strong Hire", "Hire", "Hold", "Reject"];
         const FALLBACK_STATUSES = ["Scheduled", "Interviewed", "Completed", "Rescheduled", "No Show", "Cancelled"];
 
+        const SNAPSHOT_KNOWN_KEYS = new Set([
+            "timestamp", "candidateid", "candidatename", "phone", "email", "reqid",
+            "positionapplied", "qualificationwithpassingyear", "qualification",
+            "totalexperience", "currentpreviousemployerdetailswithduration",
+            "preferedlocation", "preferredlocation", "skillset",
+            "currentctc", "expectedctc", "noticeperioddays"
+        ]);
+
+        const EVAL_OR_ADMIN_KEYS = new Set([
+            "mode", "round", "interviewerid", "interviwerid", "interviewername", "interviwername",
+            "rating15", "englishlanguagescore", "computerskillscore", "technicalscore",
+            "communicationscore", "interviewerfeedback", "recommendedctc", "accommandationta",
+            "accommodationta", "recommendation", "status", "adminverdit", "offeredctc",
+            "adminupdatedby", "adminupdatedat", "negotitatedctc", "negotiatedctc",
+            "finalstatusremark", "offerletterissuestatus", "reportingofficer",
+            "reportinglocation", "joiningstatus", "joiningdate",
+            "interviewersubmittedat", "interviewersubmittedby", "interviewdate", "interviewtime"
+        ]);
+
         let intHeaders = [];
+        let reqHeaders = [];
         let intCache = [];
         let reqMap = new Map();
         let candidatesCvMap = new Map();
         let candidatesRefMap = new Map();
+        let candidatesQualMap = new Map();
         let lookupsCache = null;
         let activeRow = null;
         let activeSummaryFilter = "ALL";
@@ -367,6 +388,10 @@
                 .trim()
                 .toLowerCase()
                 .replace(/[\s_-]+/g, "");
+        }
+
+        function compactKey(val) {
+            return String(val || "").toLowerCase().replace(/[^a-z0-9]/g, "");
         }
 
         function getEmpId() {
@@ -412,9 +437,9 @@
             const exactKey = Object.keys(row).find(k => k.toLowerCase() === lower);
             if (exactKey !== undefined) return row[exactKey];
 
-            const compactTarget = lower.replace(/[^a-z0-9]/g, "");
-            const compactKey = Object.keys(row).find(k => k.toLowerCase().replace(/[^a-z0-9]/g, "") === compactTarget);
-            return compactKey !== undefined ? row[compactKey] : "";
+            const compactTarget = compactKey(target);
+            const compactKeyMatch = Object.keys(row).find(k => compactKey(k) === compactTarget);
+            return compactKeyMatch !== undefined ? row[compactKeyMatch] : "";
         }
 
         function isRowAllottedToCoordinator(row, empId) {
@@ -708,7 +733,7 @@
                 const [intRes, cndRes, reqRes, lookupRes] = await Promise.all([
                     fetch(`${endpoint}?action=getHiringSheet&sheetKey=INTERVIEWS`).then(r => r.json()),
                     fetch(`${endpoint}?action=getHiringSheet&sheetKey=CANDIDATES`).then(r => r.json()).catch(() => ({ status: false, data: [] })),
-                    fetch(`${endpoint}?action=getHiringSheet&sheetKey=REQUIREMENTS`).then(r => r.json()).catch(() => ({ status: false, data: [] })),
+                    fetch(`${endpoint}?action=getHiringSheet&sheetKey=REQUIREMENTS`).then(r => r.json()).catch(() => ({ status: false, data: [], headers: [] })),
                     (typeof window.getHiringLookups === "function"
                         ? window.getHiringLookups(forceLookups)
                         : fetch(`${endpoint}?action=getHiringLookups`).then(r => r.json())).catch(() => ({ status: false, lists: {} }))
@@ -718,6 +743,10 @@
 
                 lookupsCache = lookupRes;
                 intHeaders = Array.isArray(intRes.headers) ? intRes.headers : [];
+
+                reqHeaders = (reqRes && Array.isArray(reqRes.headers) && reqRes.headers.length)
+                    ? reqRes.headers
+                    : [];
 
                 reqMap = new Map();
                 if (reqRes && reqRes.status && Array.isArray(reqRes.data)) {
@@ -729,6 +758,7 @@
 
                 candidatesCvMap = new Map();
                 candidatesRefMap = new Map();
+                candidatesQualMap = new Map();
                 if (cndRes && cndRes.status && Array.isArray(cndRes.data)) {
                     cndRes.data.forEach(c => {
                         const cid = String(findKey(c, "Candidate ID") || "").trim().toLowerCase();
@@ -737,6 +767,8 @@
                         if (link) candidatesCvMap.set(cid, link);
                         const refVal = String(findKey(c, "Source or Reference") || "").trim();
                         if (refVal) candidatesRefMap.set(cid, refVal);
+                        const qualVal = String(findKey(c, "Qualification with Passing Year") || findKey(c, "Qualification") || "").trim();
+                        if (qualVal) candidatesQualMap.set(cid, qualVal);
                     });
                 }
 
@@ -998,8 +1030,16 @@
                 ["Hired Count", findKey(reqRow, "Hired Count")]
             ];
 
+            const shownCompact = new Set(fields.map(([lbl]) => compactKey(lbl)).concat(["reqid", "experiencerequiredescriptionyears", "createdby", "createdat", "postedonportals", "posteddate"]));
+            (reqHeaders.length ? reqHeaders : Object.keys(reqRow)).forEach(h => {
+                const ck = compactKey(h);
+                if (!ck || shownCompact.has(ck) || h.startsWith("_")) return;
+                fields.push([h, reqRow[h]]);
+                shownCompact.add(ck);
+            });
+
             grid.innerHTML = fields.map(([lbl, val]) => `
-                <div class="bg-white p-2 rounded-xl border border-indigo-100">
+                <div class="bg-white p-2 rounded-xl border border-indigo-100 ${/employer|qualification|experience/i.test(lbl) ? "col-span-2" : ""}">
                     <span class="text-[9px] uppercase font-black text-indigo-400 block">${escHtml(lbl)}</span>
                     <span class="font-bold text-slate-800 whitespace-pre-wrap break-words block">${escHtml(val || "--")}</span>
                 </div>
@@ -1036,21 +1076,37 @@
                 refBlock.classList.toggle("opacity-70", !refVal);
             }
 
+            const qualYearVal = findKey(row, "Qualification with Passing Year")
+                || findKey(row, "Qualification")
+                || candidatesQualMap.get(String(cid).trim().toLowerCase())
+                || "";
+            const employerVal = findKey(row, "Current / Previous Employer Details with Duration");
+
             const snapEntries = [
                 ["Phone", findKey(row, "Phone")],
                 ["Email", findKey(row, "Email")],
-                ["Qualification", findKey(row, "Qualification")],
+                ["Qualification with Passing Year", qualYearVal],
                 ["Experience", findKey(row, "Total Experience")],
+                ["Current / Previous Employer Details with Duration", employerVal],
                 ["Preferred Location", findKey(row, "Prefered Location")],
                 ["Skill Set", findKey(row, "Skill Set")],
                 ["Current CTC", findKey(row, "Current CTC")],
                 ["Expected CTC", findKey(row, "Expected CTC")],
                 ["Notice Period", findKey(row, "Notice Period (Days)")]
             ];
+
+            const seenSnapKeys = new Set(snapEntries.map(([lbl]) => compactKey(lbl)).concat(["sourceorreference", "candidateid", "candidatename", "totalexperience", "noticeperioddays"]));
+            (intHeaders.length ? intHeaders : Object.keys(row)).forEach(h => {
+                const ck = compactKey(h);
+                if (!ck || h.startsWith("_") || seenSnapKeys.has(ck) || EVAL_OR_ADMIN_KEYS.has(ck) || SNAPSHOT_KNOWN_KEYS.has(ck)) return;
+                snapEntries.push([h, row[h]]);
+                seenSnapKeys.add(ck);
+            });
+
             snap.innerHTML = snapEntries.map(([lbl, val]) => `
-                <div class="bg-white p-2 rounded-xl border border-slate-100">
+                <div class="bg-white p-2 rounded-xl border border-slate-100 ${/employer|qualification/i.test(lbl) ? "col-span-2 sm:col-span-3" : ""}">
                     <span class="text-[9px] uppercase font-black text-slate-400 block">${escHtml(lbl)}</span>
-                    <span class="font-bold text-slate-800 break-words">${escHtml(val || "--")}</span>
+                    <span class="font-bold text-slate-800 whitespace-pre-wrap break-words block">${escHtml(val || "--")}</span>
                 </div>
             `).join("");
 
