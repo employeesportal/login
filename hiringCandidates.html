@@ -16,6 +16,10 @@
                     class="px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-black text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
                     <i data-lucide="user-plus" class="w-4 h-4"></i> Add Candidate
                 </button>
+                <button type="button" onclick="window.downloadShortlistedCandidatesPdf()"
+                    class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+                    <i data-lucide="file-down" class="w-4 h-4"></i> Shortlisted PDF (A4)
+                </button>
                 <button type="button" onclick="window.refreshHiringCandidates(true)"
                     class="px-3.5 py-2.5 bg-slate-950 hover:bg-slate-900 text-white font-black text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
                     <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh
@@ -165,11 +169,57 @@
     </div>
 </div>
 
+<!-- Shortlisted PDF Selection & A4 Preview Modal -->
+<div id="cnd-pdf-export-modal"
+    class="hidden fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div
+        class="bg-white w-full max-w-6xl max-h-[95vh] overflow-y-auto rounded-3xl shadow-2xl p-4 sm:p-6 border border-slate-200 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3 gap-2 flex-wrap">
+            <div>
+                <h4 class="text-base font-black text-slate-900">Select Candidates for A4 PDF Sheet</h4>
+                <p class="text-[11px] text-slate-500 font-bold">Comopower Engineers Private Limited · Uncheck any candidate to exclude from the final PDF</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" onclick="window.toggleAllPdfCandidates(true)"
+                    class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs rounded-xl cursor-pointer">
+                    Select All
+                </button>
+                <button type="button" onclick="window.toggleAllPdfCandidates(false)"
+                    class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs rounded-xl cursor-pointer">
+                    Uncheck All
+                </button>
+                <button type="button" id="cnd-export-pdf-btn" onclick="window.exportShortlistedPdfFile()"
+                    class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl cursor-pointer flex items-center gap-1.5">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i> Download A4 PDF (<span id="cnd-pdf-selected-count">0</span>)
+                </button>
+                <button type="button" onclick="window.closeShortlistedPdfModal()"
+                    class="p-2 bg-slate-100 hover:bg-slate-200 rounded-full cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4 text-slate-600"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Checklist of Eligible Candidates -->
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2">
+            <div class="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                Eligible Candidates (Shortlisted / Interview Scheduled)
+            </div>
+            <div id="cnd-pdf-checklist-host" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 max-h-52 overflow-y-auto"></div>
+        </div>
+
+        <!-- Live A4 Preview of Only Checked Candidates -->
+        <div id="cnd-pdf-sheet-host" class="bg-slate-100 p-3 rounded-2xl overflow-x-auto"></div>
+    </div>
+</div>
+
 <script>
     (() => {
         const endpoint = (typeof HIRING_API_URL !== "undefined" && HIRING_API_URL)
             || (typeof API_URL !== "undefined" && API_URL)
             || "https://script.google.com/macros/s/AKfycbxj23wlh4z5CgNUG6rZ4D6ShL9tmNjVGNzD15sroOw4LjVrNZtjNwafA2bfAPoYfL-H/exec";
+
+        const COMPANY_NAME = "Comopower Engineers Private Limited";
+        const COMPANY_HQ_ADDR = "B-58, Fairdeal Bhawan, Vibhuti Khand, Gomti Nagar, Lucknow, Uttar Pradesh";
 
         const FALLBACK_HEADERS = [
             "Candidate ID", "Req ID", "Candidate Name", "Phone", "Email",
@@ -205,6 +255,7 @@
             candidateName: "entry.1829342636"
         };
         const QRCODE_LIB_URL = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+        const HTML2PDF_LIB_URL = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
 
         const POST_HEADERS = { "Content-Type": "text/plain;charset=utf-8" };
 
@@ -212,13 +263,18 @@
         let cndPrimaryKey = "Candidate ID";
         let cndCache = [];
         let reqIdsCache = [];
+        let reqPositionMap = new Map();
         let lookupsCache = null;
         let editingRecord = null;
         let selectedQuals = new Set();
         let activeSummaryFilter = "ALL";
         let activeQrMeta = { candidateId: "", candidateName: "", phone: "", formUrl: "", qrUrl: "", payload: "" };
         let qrLibLoadingPromise = null;
+        let html2PdfLoadingPromise = null;
         let sortState = { key: "", dir: "asc" };
+
+        let pdfEligibleRows = [];
+        let pdfSelectedKeys = new Set();
 
         function canMutateCandidates() {
             const u = window.currentUser;
@@ -296,7 +352,6 @@
             if (!lookups || !lookups.status) return [];
             const exact = lookups.lists && (lookups.lists["Qualifications"] || lookups.lists["Qualification"]);
             if (Array.isArray(exact)) return exact.filter(Boolean);
-
             const byKey = lookups.byKey && (lookups.byKey["qualifications"] || lookups.byKey["qualification"]);
             return Array.isArray(byKey) ? byKey.filter(Boolean) : [];
         }
@@ -419,26 +474,16 @@
         function formatHeaderValue(header, val) {
             if (val === "" || val === null || val === undefined) return "--";
             const lower = String(header || "").toLowerCase();
-            if (lower.includes("timestamp") || lower.endsWith(" at")) {
-                return formatIndianDateTimeAMPM(val);
-            }
-            if (/\bdate\b/.test(lower)) {
-                return formatIndianDate(val);
-            }
-            if (/\btime\b/.test(lower)) {
-                return formatIndianTimeAMPM(val);
-            }
+            if (lower.includes("timestamp") || lower.endsWith(" at")) return formatIndianDateTimeAMPM(val);
+            if (/\bdate\b/.test(lower)) return formatIndianDate(val);
+            if (/\btime\b/.test(lower)) return formatIndianTimeAMPM(val);
             return String(val);
         }
 
         window.sortCandidatesByHeader = function (headerKey) {
             if (!headerKey) return;
-            if (sortState.key === headerKey) {
-                sortState.dir = sortState.dir === "asc" ? "desc" : "asc";
-            } else {
-                sortState.key = headerKey;
-                sortState.dir = "asc";
-            }
+            if (sortState.key === headerKey) sortState.dir = sortState.dir === "asc" ? "desc" : "asc";
+            else { sortState.key = headerKey; sortState.dir = "asc"; }
             window.filterHiringCandidates();
         };
 
@@ -447,11 +492,7 @@
             const lower = String(headerKey || "").toLowerCase();
             const valA = headerKey === "__cv__" ? (getRowCvLink(a) ? 1 : 0) : (a[headerKey] ?? "");
             const valB = headerKey === "__cv__" ? (getRowCvLink(b) ? 1 : 0) : (b[headerKey] ?? "");
-
-            if (headerKey === "__cv__") {
-                return (valA - valB) * mult;
-            }
-
+            if (headerKey === "__cv__") return (valA - valB) * mult;
             if (/\bdate\b/.test(lower) || lower.includes("timestamp") || lower.endsWith(" at")) {
                 const tA = parseDateToTimestamp(valA);
                 const tB = parseDateToTimestamp(valB);
@@ -460,24 +501,18 @@
                 if (tB === null) return -1;
                 return (tA - tB) * mult;
             }
-
             const numA = Number(String(valA).trim());
             const numB = Number(String(valB).trim());
             if (String(valA).trim() !== "" && String(valB).trim() !== "" && !isNaN(numA) && !isNaN(numB)) {
                 return (numA - numB) * mult;
             }
-
             return String(valA).localeCompare(String(valB), undefined, { numeric: true, sensitivity: "base" }) * mult;
         }
 
         window.buildCandidateIdPreview = function (nameVal, dateVal, existingIds = []) {
             const initials = String(nameVal || "")
-                .trim()
-                .split(/\s+/)
-                .filter(Boolean)
-                .map(p => p.replace(/[^a-zA-Z0-9]/g, "").charAt(0).toUpperCase())
-                .join("");
-
+                .trim().split(/\s+/).filter(Boolean)
+                .map(p => p.replace(/[^a-zA-Z0-9]/g, "").charAt(0).toUpperCase()).join("");
             if (!initials) return "";
 
             let ddmmyy = "";
@@ -505,22 +540,14 @@
         window.autoFillCandidateId = function (force = false) {
             const form = document.getElementById("cnd-dynamic-form");
             if (!form) return;
-
-            const idInput = form.querySelector(`input[name="${CSS.escape(cndPrimaryKey)}"]`)
-                || form.querySelector('input[name="Candidate ID"]');
+            const idInput = form.querySelector(`input[name="${CSS.escape(cndPrimaryKey)}"]`) || form.querySelector('input[name="Candidate ID"]');
             const nameInput = form.querySelector('input[name="Candidate Name"]');
             const dateInput = form.querySelector('input[name="Interview Date"]');
             if (!idInput || idInput.readOnly) return;
-
             if (!force && idInput.dataset.manualEdit === "true") return;
 
             const existingIds = (cndCache || []).map(r => findKey(r, cndPrimaryKey));
-            const generated = window.buildCandidateIdPreview(
-                nameInput ? nameInput.value : "",
-                dateInput ? dateInput.value : "",
-                existingIds
-            );
-
+            const generated = window.buildCandidateIdPreview(nameInput ? nameInput.value : "", dateInput ? dateInput.value : "", existingIds);
             if (generated) {
                 idInput.value = generated;
                 if (force) idInput.dataset.manualEdit = "false";
@@ -530,16 +557,12 @@
         };
 
         function getLookupsFallback(force) {
-            if (typeof window.getHiringLookups === "function") {
-                return window.getHiringLookups(force);
-            }
+            if (typeof window.getHiringLookups === "function") return window.getHiringLookups(force);
             return fetch(`${endpoint}?action=getHiringLookups`, { redirect: "follow" }).then(r => r.json()).catch(() => ({ status: false, lists: {}, byKey: {} }));
         }
 
         function resolveOptionsFallback(lookups, headerName, fallback) {
-            if (typeof window.resolveLookupOptions === "function") {
-                return window.resolveLookupOptions(lookups, headerName, fallback);
-            }
+            if (typeof window.resolveLookupOptions === "function") return window.resolveLookupOptions(lookups, headerName, fallback);
             const list = lookups && lookups.lists && lookups.lists[headerName];
             return Array.isArray(list) && list.length ? list : fallback;
         }
@@ -552,6 +575,203 @@
         function getRowStatus(row) {
             return String(findKey(row, "Shortlisting Status") || findKey(row, "Overall Status") || "").trim();
         }
+
+        function isShortlistedOrScheduled(row) {
+            const st = getRowStatus(row).toLowerCase();
+            return st === "shortlisted" || st === "interview scheduled";
+        }
+
+        function getCandidatePdfKey(row, index) {
+            const cid = String(findKey(row, cndPrimaryKey) || findKey(row, "Candidate ID") || "").trim();
+            return cid ? `${cid}__${index}` : `row__${index}`;
+        }
+
+        function ensureHtml2PdfLib() {
+            if (typeof window.html2pdf === "function") return Promise.resolve(true);
+            if (html2PdfLoadingPromise) return html2PdfLoadingPromise;
+            html2PdfLoadingPromise = new Promise(resolve => {
+                const existing = document.querySelector(`script[src="${HTML2PDF_LIB_URL}"]`);
+                if (existing) {
+                    existing.addEventListener("load", () => resolve(typeof window.html2pdf === "function"), { once: true });
+                    existing.addEventListener("error", () => resolve(false), { once: true });
+                    return;
+                }
+                const sc = document.createElement("script");
+                sc.src = HTML2PDF_LIB_URL;
+                sc.async = true;
+                sc.onload = () => resolve(typeof window.html2pdf === "function");
+                sc.onerror = () => resolve(false);
+                document.head.appendChild(sc);
+            });
+            return html2PdfLoadingPromise;
+        }
+
+        function buildShortlistedPdfHtml(rows) {
+
+            const bodyRows = rows.length
+                ? rows.map((item, i) => {
+                    const row = item.row;
+                    const cid = String(findKey(row, cndPrimaryKey) || findKey(row, "Candidate ID") || "--");
+                    const name = String(findKey(row, "Candidate Name") || "--");
+                    const qual = String(findKey(row, "Qualification with Passing Year") || findKey(row, "Qualification") || "--");
+                    const reqId = String(findKey(row, "Req ID") || "").trim().toLowerCase();
+                    const position = reqPositionMap.get(reqId) || "--";
+                    return `
+                        <tr>
+                            <td style="border:1px solid #94a3b8;padding:6px 8px;text-align:center;font-family:monospace;">${i + 1}</td>
+                            <td style="border:1px solid #94a3b8;padding:6px 8px;font-family:monospace;font-weight:700;color:#0f172a;white-space:nowrap;">${escHtml(cid)}</td>
+                            <td style="border:1px solid #94a3b8;padding:6px 8px;font-weight:700;color:#0f172a;">${escHtml(name)}</td>
+                            <td style="border:1px solid #94a3b8;padding:6px 8px;color:#1e293b;">${escHtml(qual)}</td>
+                            <td style="border:1px solid #94a3b8;padding:6px 8px;color:#0f172a;">${escHtml(position)}</td>
+                            <td style="border:1px solid #94a3b8;padding:6px 8px;min-width:95px;"></td>
+                            <td style="border:1px solid #94a3b8;padding:6px 8px;min-width:110px;"></td>
+                            <td style="border:1px solid #94a3b8;padding:6px 8px;min-width:95px;"></td>
+                        </tr>
+                    `;
+                }).join("")
+                : `<tr><td colspan="8" style="border:1px solid #94a3b8;padding:14px;text-align:center;color:#64748b;font-weight:700;">No candidates checked for PDF export.</td></tr>`;
+
+            return `
+                <div id="cnd-a4-pdf-sheet" style="width:210mm;min-height:297mm;margin:0 auto;background:#ffffff;color:#0f172a;padding:12mm 10mm;box-sizing:border-box;font-family:Arial,sans-serif;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:2.5px solid #0f172a;padding-bottom:8px;margin-bottom:12px;">
+                        <div style="display:flex;align-items:center;gap:10px;">
+                             <div>
+                                <div style="font-size:15px;font-weight:900;letter-spacing:0.3px;text-transform:uppercase;color:#0f172a;">${escHtml(COMPANY_NAME)}</div>
+                                <div style="font-size:9.5px;color:#475569;font-weight:600;">${escHtml(COMPANY_HQ_ADDR)}</div>
+                            </div>
+                        </div>
+                       
+                    </div>
+
+                    <div style="margin-bottom:10px;">
+                        <div style="font-size:12px;font-weight:800;text-transform:uppercase;color:#0369a1;">Candidates Sheet for Interview</div>
+                    </div>
+
+                    <table style="width:100%;border-collapse:collapse;font-size:9.5px;">
+                        <thead>
+                            <tr style="background:#0f172a;color:#ffffff;text-align:center;">
+                                <th style="border:1px solid #0f172a;padding:6px 7px;width:34px;">#</th>
+                                <th style="border:1px solid #0f172a;padding:6px 7px;">Candidate ID</th>
+                                <th style="border:1px solid #0f172a;padding:6px 7px;">Name</th>
+                                <th style="border:1px solid #0f172a;padding:6px 7px;">Qualification</th>
+                                <th style="border:1px solid #0f172a;padding:6px 7px;">Position Applied For</th>
+                                <th style="border:1px solid #0f172a;padding:6px 7px;">Phone</th>
+                                <th style="border:1px solid #0f172a;padding:6px 7px;">Date &amp; Time</th>
+                                <th style="border:1px solid #0f172a;padding:6px 7px;">Sign</th>
+                            </tr>
+                        </thead>
+                        <tbody>${bodyRows}</tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function renderPdfSelectionAndPreview() {
+            const checklistHost = document.getElementById("cnd-pdf-checklist-host");
+            const sheetHost = document.getElementById("cnd-pdf-sheet-host");
+            const countEl = document.getElementById("cnd-pdf-selected-count");
+            const exportBtn = document.getElementById("cnd-export-pdf-btn");
+
+            if (checklistHost) {
+                checklistHost.innerHTML = pdfEligibleRows.map(item => {
+                    const checked = pdfSelectedKeys.has(item.key);
+                    const cid = String(findKey(item.row, cndPrimaryKey) || findKey(item.row, "Candidate ID") || "--");
+                    const name = String(findKey(item.row, "Candidate Name") || "--");
+                    const st = getRowStatus(item.row) || "--";
+                    return `
+                        <label class="flex items-start gap-2 p-2.5 bg-white border ${checked ? "border-emerald-300" : "border-slate-200 opacity-75"} rounded-xl cursor-pointer select-none">
+                            <input type="checkbox" ${checked ? "checked" : ""} onchange="window.togglePdfCandidate('${escHtml(item.key)}', this.checked)"
+                                class="mt-0.5 w-4 h-4 accent-emerald-600 rounded shrink-0">
+                            <div class="min-w-0 text-xs">
+                                <div class="font-black text-slate-900 truncate">${escHtml(name)}</div>
+                                <div class="text-[10px] font-mono text-sky-700 font-bold">${escHtml(cid)} · <span class="text-slate-500">${escHtml(st)}</span></div>
+                            </div>
+                        </label>
+                    `;
+                }).join("");
+            }
+
+            const chosen = pdfEligibleRows.filter(item => pdfSelectedKeys.has(item.key));
+            if (countEl) countEl.textContent = String(chosen.length);
+            if (exportBtn) exportBtn.disabled = chosen.length === 0;
+            if (sheetHost) sheetHost.innerHTML = buildShortlistedPdfHtml(chosen);
+        }
+
+        window.togglePdfCandidate = function (key, checked) {
+            if (checked) pdfSelectedKeys.add(key);
+            else pdfSelectedKeys.delete(key);
+            renderPdfSelectionAndPreview();
+        };
+
+        window.toggleAllPdfCandidates = function (selectAll) {
+            if (selectAll) pdfSelectedKeys = new Set(pdfEligibleRows.map(item => item.key));
+            else pdfSelectedKeys.clear();
+            renderPdfSelectionAndPreview();
+        };
+
+        window.downloadShortlistedCandidatesPdf = function () {
+            const eligible = cndCache.filter(isShortlistedOrScheduled);
+            if (!eligible.length) {
+                alert("No candidates with status 'Shortlisted' or 'Interview Scheduled' found.");
+                return;
+            }
+            pdfEligibleRows = eligible.map((row, idx) => ({
+                key: getCandidatePdfKey(row, idx),
+                row: row
+            }));
+            pdfSelectedKeys = new Set(pdfEligibleRows.map(item => item.key));
+
+            renderPdfSelectionAndPreview();
+            document.getElementById("cnd-pdf-export-modal")?.classList.remove("hidden");
+            if (window.lucide) lucide.createIcons();
+        };
+
+        window.closeShortlistedPdfModal = function () {
+            document.getElementById("cnd-pdf-export-modal")?.classList.add("hidden");
+        };
+
+        window.exportShortlistedPdfFile = async function () {
+            const chosen = pdfEligibleRows.filter(item => pdfSelectedKeys.has(item.key));
+            if (!chosen.length) {
+                alert("Select at least one candidate to download the PDF.");
+                return;
+            }
+
+            const sheetHost = document.getElementById("cnd-pdf-sheet-host");
+            if (sheetHost) sheetHost.innerHTML = buildShortlistedPdfHtml(chosen);
+            const sheet = document.getElementById("cnd-a4-pdf-sheet");
+            if (!sheet) return;
+
+            const dateStamp = new Date().toISOString().slice(0, 10);
+            const filename = "CEPL_Shortlisted_Candidates_" + dateStamp + ".pdf";
+
+            const loaded = await ensureHtml2PdfLib();
+            if (loaded && typeof window.html2pdf === "function") {
+                await window.html2pdf().set({
+                    margin: [4, 4, 4, 4],
+                    filename: filename,
+                    image: { type: "jpeg", quality: 0.98 },
+                    html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
+                    jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+                }).from(sheet).save();
+                return;
+            }
+
+            const printWin = window.open("", "_blank", "width=900,height=1100");
+            if (!printWin) {
+                alert("Popup blocked. Allow popups or install html2pdf to download A4 PDF.");
+                return;
+            }
+            const styleEl = printWin.document.createElement("style");
+            styleEl.textContent = "@page{size:A4 portrait;margin:6mm;}body{margin:0;}";
+            printWin.document.title = filename;
+            printWin.document.head.appendChild(styleEl);
+            printWin.document.body.style.margin = "0";
+            printWin.document.body.innerHTML = "";
+            printWin.document.body.appendChild(printWin.document.importNode(sheet, true));
+            printWin.focus();
+            printWin.print();
+        };
 
         function statusBadge(val) {
             const s = String(val || "").toLowerCase();
@@ -566,7 +786,7 @@
             if (qrLibLoadingPromise) return qrLibLoadingPromise;
 
             qrLibLoadingPromise = new Promise(resolve => {
-                const existing = document.querySelector(`script[src="${QRCODE_LIB_URL}"]`);
+                const existing = document.querySelector('script[src="' + QRCODE_LIB_URL + '"]');
                 if (existing) {
                     existing.addEventListener("load", () => resolve(typeof window.QRCode === "function"), { once: true });
                     existing.addEventListener("error", () => resolve(false), { once: true });
@@ -765,10 +985,10 @@
                 const [cndRes, reqRes, lookupData] = await Promise.all([
                     fetch(`${endpoint}?action=getHiringSheet&sheetKey=CANDIDATES`, { redirect: "follow" }).then(r => r.json()),
                     fetch(`${endpoint}?action=getHiringSheet&sheetKey=REQUIREMENTS`, { redirect: "follow" }).then(r => r.json()).catch(() => ({ status: false, data: [] })),
-                    getLookupsFallback(forceLookups)
+                    getLookupsFallback(forceLookups).catch(() => ({ status: false, lists: {}, byKey: {} }))
                 ]);
 
-                if (!cndRes.status) throw new Error(cndRes.message || "Failed to read Hiring_Candidates.");
+                if (!cndRes || !cndRes.status) throw new Error((cndRes && cndRes.message) || "Failed to read Hiring_Candidates.");
 
                 lookupsCache = lookupData;
                 cndHeaders = Array.isArray(cndRes.headers) && cndRes.headers.length ? cndRes.headers : FALLBACK_HEADERS.slice();
@@ -777,9 +997,17 @@
                     Object.values(r || {}).some(v => String(v ?? "").trim() !== "")
                 );
 
-                reqIdsCache = (reqRes.status && Array.isArray(reqRes.data))
-                    ? reqRes.data.map(r => String(findKey(r, "Req ID")).trim()).filter(Boolean)
-                    : [];
+                reqIdsCache = [];
+                reqPositionMap = new Map();
+                if (reqRes && reqRes.status && Array.isArray(reqRes.data)) {
+                    reqRes.data.forEach(r => {
+                        const rid = String(findKey(r, "Req ID")).trim();
+                        if (!rid) return;
+                        reqIdsCache.push(rid);
+                        const jobTitle = String(findKey(r, "Job Title") || findKey(r, "Department / Project") || "").trim();
+                        if (jobTitle) reqPositionMap.set(rid.toLowerCase(), jobTitle);
+                    });
+                }
 
                 populateFilterDropdowns();
                 renderSummaryCards(cndCache);
