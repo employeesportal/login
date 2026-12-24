@@ -20,6 +20,10 @@
                     class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
                     <i data-lucide="file-down" class="w-4 h-4"></i> Shortlisted PDF (A4)
                 </button>
+                <button type="button" onclick="window.openReqWiseCandidatesPdf()"
+                    class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+                    <i data-lucide="layers" class="w-4 h-4"></i> Req-Wise PDF (A4)
+                </button>
                 <button type="button" onclick="window.refreshHiringCandidates(true)"
                     class="px-3.5 py-2.5 bg-slate-950 hover:bg-slate-900 text-white font-black text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
                     <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh
@@ -212,6 +216,49 @@
     </div>
 </div>
 
+<!-- Req-Wise Multi-Status PDF Selection & A4 Preview Modal -->
+<div id="cnd-req-pdf-modal"
+    class="hidden fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div
+        class="bg-white w-full max-w-6xl max-h-[95vh] overflow-y-auto rounded-3xl shadow-2xl p-4 sm:p-6 border border-slate-200 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3 gap-2 flex-wrap">
+            <div>
+                <h4 class="text-base font-black text-slate-900">Req-Wise Candidates PDF (A4)</h4>
+                <p class="text-[11px] text-slate-500 font-bold">Comopower Engineers Private Limited · Statuses: Shortlisted, Interview Scheduled, New, On Hold · All columns except Upload Resume &amp; Resume URL</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" onclick="window.toggleAllReqPdfGroups(true)"
+                    class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs rounded-xl cursor-pointer">
+                    Select All Req IDs
+                </button>
+                <button type="button" onclick="window.toggleAllReqPdfGroups(false)"
+                    class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs rounded-xl cursor-pointer">
+                    Uncheck All Req IDs
+                </button>
+                <button type="button" id="cnd-export-req-pdf-btn" onclick="window.exportReqWisePdfFile()"
+                    class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs rounded-xl cursor-pointer flex items-center gap-1.5">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i> Download Req-Wise PDF (<span id="cnd-req-pdf-selected-count">0</span>)
+                </button>
+                <button type="button" onclick="window.closeReqWisePdfModal()"
+                    class="p-2 bg-slate-100 hover:bg-slate-200 rounded-full cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4 text-slate-600"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Req ID Checklist -->
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2">
+            <div class="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                Req ID Checklist (Uncheck any Req ID to exclude its Requirement &amp; Candidates)
+            </div>
+            <div id="cnd-req-pdf-checklist-host" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 max-h-52 overflow-y-auto"></div>
+        </div>
+
+        <!-- Live A4 Preview -->
+        <div id="cnd-req-pdf-sheet-host" class="bg-slate-100 p-3 rounded-2xl overflow-x-auto"></div>
+    </div>
+</div>
+
 <script>
     (() => {
         const endpoint = (typeof HIRING_API_URL !== "undefined" && HIRING_API_URL)
@@ -264,6 +311,8 @@
         let cndCache = [];
         let reqIdsCache = [];
         let reqPositionMap = new Map();
+        let reqDetailsMap = new Map();
+        let reqHeadersCache = [];
         let lookupsCache = null;
         let editingRecord = null;
         let selectedQuals = new Set();
@@ -275,6 +324,9 @@
 
         let pdfEligibleRows = [];
         let pdfSelectedKeys = new Set();
+
+        let reqPdfGroups = [];
+        let reqPdfSelectedKeys = new Set();
 
         function canMutateCandidates() {
             const u = window.currentUser;
@@ -581,6 +633,14 @@
             return st === "shortlisted" || st === "interview scheduled";
         }
 
+        function isReqPdfEligibleStatus(row) {
+            const st = getRowStatus(row).toLowerCase();
+            return st === "shortlisted"
+                || st === "interview scheduled"
+                || st === "new"
+                || st === "on hold";
+        }
+
         function getCandidatePdfKey(row, index) {
             const cid = String(findKey(row, cndPrimaryKey) || findKey(row, "Candidate ID") || "").trim();
             return cid ? `${cid}__${index}` : `row__${index}`;
@@ -607,7 +667,6 @@
         }
 
         function buildShortlistedPdfHtml(rows) {
-
             const bodyRows = rows.length
                 ? rows.map((item, i) => {
                     const row = item.row;
@@ -635,12 +694,11 @@
                 <div id="cnd-a4-pdf-sheet" style="width:210mm;min-height:297mm;margin:0 auto;background:#ffffff;color:#0f172a;padding:12mm 10mm;box-sizing:border-box;font-family:Arial,sans-serif;">
                     <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:2.5px solid #0f172a;padding-bottom:8px;margin-bottom:12px;">
                         <div style="display:flex;align-items:center;gap:10px;">
-                             <div>
+                            <div>
                                 <div style="font-size:15px;font-weight:900;letter-spacing:0.3px;text-transform:uppercase;color:#0f172a;">${escHtml(COMPANY_NAME)}</div>
                                 <div style="font-size:9.5px;color:#475569;font-weight:600;">${escHtml(COMPANY_HQ_ADDR)}</div>
                             </div>
                         </div>
-                       
                     </div>
 
                     <div style="margin-bottom:10px;">
@@ -665,6 +723,198 @@
                 </div>
             `;
         }
+
+        function getReqPdfHeaders() {
+            const excluded = new Set([
+                "req id",
+                "upload resume", "resume url", "cv url", "cv file name", "upload cv",
+                "updated by", "updated at", "admin updated by", "admin updated at"
+            ]);
+            return cndHeaders.filter(h => !excluded.has(String(h || "").trim().toLowerCase()));
+        }
+
+        function buildReqWisePdfHtml(groups) {
+            const headers = getReqPdfHeaders();
+            const blocksHtml = groups.length
+                ? groups.map((grp, gIdx) => {
+                    const reqRow = reqDetailsMap.get(grp.reqKey) || null;
+                    const reqDisplayHeaders = reqHeadersCache.length
+                        ? reqHeadersCache
+                        : (reqRow ? Object.keys(reqRow).filter(k => !k.startsWith("_")) : []);
+
+                    const reqCards = reqRow
+                        ? reqDisplayHeaders.map(h => `
+                            <div style="border:1px solid #cbd5e1;border-radius:4px;padding:3px 5px;background:#f8fafc;min-width:0;overflow-wrap:anywhere;word-break:break-word;">
+                                <div style="font-size:7px;text-transform:uppercase;font-weight:800;color:#475569;line-height:1.15;">${escHtml(h)}</div>
+                                <div style="font-size:8.2px;font-weight:700;color:#0f172a;line-height:1.2;white-space:normal;overflow-wrap:anywhere;word-break:break-word;">${escHtml(formatHeaderValue(h, reqRow[h]))}</div>
+                            </div>
+                        `).join("")
+                        : `<div style="font-size:8.5px;color:#64748b;">Req ID: <strong>${escHtml(grp.reqLabel)}</strong> (no matching row in Hiring_Requirement)</div>`;
+
+                    const thCells = `<th style="border:1px solid #0f172a;padding:4px 5px;width:28px;white-space:normal;overflow-wrap:anywhere;word-break:break-word;">#</th>`
+                        + headers.map(h => `<th style="border:1px solid #0f172a;padding:4px 5px;white-space:normal;overflow-wrap:anywhere;word-break:break-word;">${escHtml(h)}</th>`).join("");
+
+                    const trRows = grp.rows.map((row, idx) => {
+                        const tdCells = `<td style="border:1px solid #94a3b8;padding:4px 5px;text-align:center;font-family:monospace;white-space:normal;overflow-wrap:anywhere;word-break:break-word;">${idx + 1}</td>`
+                            + headers.map(h => {
+                                const val = formatHeaderValue(h, row[h]);
+                                return `<td style="border:1px solid #94a3b8;padding:4px 5px;color:#0f172a;white-space:normal;overflow-wrap:anywhere;word-break:break-word;">${escHtml(val)}</td>`;
+                            }).join("");
+                        return `<tr style="break-inside:avoid;page-break-inside:avoid;">${tdCells}</tr>`;
+                    }).join("");
+
+                    return `
+                        <div style="${gIdx > 0 ? "page-break-before:always;break-before:page;margin-top:8px;" : ""}margin-bottom:10px;">
+                            <div style="background:#eef2ff;border:1px solid #4f46e5;border-radius:6px;padding:5px 7px;margin-bottom:6px;">
+                                <div style="font-size:9.5px;font-weight:900;text-transform:uppercase;color:#312e81;margin-bottom:4px;">
+                                    Requirement Details — Req ID: ${escHtml(grp.reqLabel)} (${grp.rows.length} Candidate${grp.rows.length === 1 ? "" : "s"})
+                                </div>
+                                <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;">
+                                    ${reqCards}
+                                </div>
+                            </div>
+                            <table style="width:100%;table-layout:fixed;border-collapse:collapse;font-size:8px;overflow-wrap:anywhere;word-break:break-word;">
+                                <thead>
+                                    <tr style="background:#0f172a;color:#ffffff;text-align:center;">${thCells}</tr>
+                                </thead>
+                                <tbody>${trRows}</tbody>
+                            </table>
+                        </div>
+                    `;
+                }).join("")
+                : `<div style="padding:18px;text-align:center;color:#64748b;font-weight:700;">No Req ID groups checked for PDF export.</div>`;
+
+            return `
+                <div id="cnd-req-a4-pdf-sheet" style="width:297mm;min-height:210mm;margin:0 auto;background:#ffffff;color:#0f172a;padding:8mm;box-sizing:border-box;font-family:Arial,sans-serif;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #0f172a;padding-bottom:6px;margin-bottom:8px;">
+                        <div>
+                            <div style="font-size:14px;font-weight:900;letter-spacing:0.3px;text-transform:uppercase;color:#0f172a;">${escHtml(COMPANY_NAME)}</div>
+                            <div style="font-size:9px;color:#475569;font-weight:600;">${escHtml(COMPANY_HQ_ADDR)}</div>
+                        </div>
+                    </div>
+                    ${blocksHtml}
+                </div>
+            `;
+        }
+
+        function renderReqPdfSelectionAndPreview() {
+            const checklistHost = document.getElementById("cnd-req-pdf-checklist-host");
+            const sheetHost = document.getElementById("cnd-req-pdf-sheet-host");
+            const countEl = document.getElementById("cnd-req-pdf-selected-count");
+            const exportBtn = document.getElementById("cnd-export-req-pdf-btn");
+
+            if (checklistHost) {
+                checklistHost.innerHTML = reqPdfGroups.map(grp => {
+                    const checked = reqPdfSelectedKeys.has(grp.reqKey);
+                    const title = reqPositionMap.get(grp.reqKey) || "";
+                    return `
+                        <label class="flex items-start gap-2 p-2.5 bg-white border ${checked ? "border-indigo-300" : "border-slate-200 opacity-75"} rounded-xl cursor-pointer select-none">
+                            <input type="checkbox" ${checked ? "checked" : ""} onchange="window.toggleReqPdfGroup('${escHtml(grp.reqKey)}', this.checked)"
+                                class="mt-0.5 w-4 h-4 accent-indigo-600 rounded shrink-0">
+                            <div class="min-w-0 text-xs">
+                                <div class="font-black text-slate-900 truncate">${escHtml(grp.reqLabel)}</div>
+                                <div class="text-[10px] font-bold text-slate-500 truncate">${escHtml(title || "Requirement")} · <span class="text-indigo-700">${grp.rows.length} candidate(s)</span></div>
+                            </div>
+                        </label>
+                    `;
+                }).join("");
+            }
+
+            const chosenGroups = reqPdfGroups.filter(grp => reqPdfSelectedKeys.has(grp.reqKey));
+            if (countEl) countEl.textContent = String(chosenGroups.length);
+            if (exportBtn) exportBtn.disabled = chosenGroups.length === 0;
+            if (sheetHost) sheetHost.innerHTML = buildReqWisePdfHtml(chosenGroups);
+        }
+
+        window.toggleReqPdfGroup = function (reqKey, checked) {
+            if (checked) reqPdfSelectedKeys.add(reqKey);
+            else reqPdfSelectedKeys.delete(reqKey);
+            renderReqPdfSelectionAndPreview();
+        };
+
+        window.toggleAllReqPdfGroups = function (selectAll) {
+            if (selectAll) reqPdfSelectedKeys = new Set(reqPdfGroups.map(grp => grp.reqKey));
+            else reqPdfSelectedKeys.clear();
+            renderReqPdfSelectionAndPreview();
+        };
+
+        window.openReqWiseCandidatesPdf = function () {
+            const eligible = cndCache.filter(isReqPdfEligibleStatus);
+            if (!eligible.length) {
+                alert("No candidates with status 'Shortlisted', 'Interview Scheduled', 'New', or 'On Hold' found.");
+                return;
+            }
+
+            const groupMap = new Map();
+            eligible.forEach(row => {
+                const rawReqId = String(findKey(row, "Req ID") || "").trim();
+                const reqKey = rawReqId ? rawReqId.toLowerCase() : "__unlinked__";
+                const reqLabel = rawReqId || "Unlinked Req ID";
+                if (!groupMap.has(reqKey)) {
+                    groupMap.set(reqKey, { reqKey, reqLabel, rows: [] });
+                }
+                groupMap.get(reqKey).rows.push(row);
+            });
+
+            reqPdfGroups = Array.from(groupMap.values());
+            reqPdfSelectedKeys = new Set(reqPdfGroups.map(grp => grp.reqKey));
+
+            renderReqPdfSelectionAndPreview();
+            document.getElementById("cnd-req-pdf-modal")?.classList.remove("hidden");
+            if (window.lucide) lucide.createIcons();
+        };
+
+        window.closeReqWisePdfModal = function () {
+            document.getElementById("cnd-req-pdf-modal")?.classList.add("hidden");
+        };
+
+        window.exportReqWisePdfFile = async function () {
+            const chosenGroups = reqPdfGroups.filter(grp => reqPdfSelectedKeys.has(grp.reqKey));
+            if (!chosenGroups.length) {
+                alert("Select at least one Req ID to download the PDF.");
+                return;
+            }
+
+            const totalCandidates = chosenGroups.reduce((sum, g) => sum + g.rows.length, 0);
+            if (!window.confirm(`Download Req-Wise A4 PDF for ${chosenGroups.length} Req ID(s) (${totalCandidates} candidate(s))?`)) {
+                return;
+            }
+
+            const sheetHost = document.getElementById("cnd-req-pdf-sheet-host");
+            if (sheetHost) sheetHost.innerHTML = buildReqWisePdfHtml(chosenGroups);
+            const sheet = document.getElementById("cnd-req-a4-pdf-sheet");
+            if (!sheet) return;
+
+            const dateStamp = new Date().toISOString().slice(0, 10);
+            const filename = "CEPL_ReqWise_Candidates_" + dateStamp + ".pdf";
+
+            const loaded = await ensureHtml2PdfLib();
+            if (loaded && typeof window.html2pdf === "function") {
+                await window.html2pdf().set({
+                    margin: [4, 4, 4, 4],
+                    filename: filename,
+                    image: { type: "jpeg", quality: 0.98 },
+                    html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
+                    jsPDF: { unit: "mm", format: "a4", orientation: "landscape" }
+                }).from(sheet).save();
+                return;
+            }
+
+            const printWin = window.open("", "_blank", "width=1180,height=850");
+            if (!printWin) {
+                alert("Popup blocked. Allow popups or install html2pdf to download A4 PDF.");
+                return;
+            }
+            const styleEl = printWin.document.createElement("style");
+            styleEl.textContent = "@page{size:A4 landscape;margin:6mm;}body{margin:0;}";
+            printWin.document.title = filename;
+            printWin.document.head.appendChild(styleEl);
+            printWin.document.body.style.margin = "0";
+            printWin.document.body.innerHTML = "";
+            printWin.document.body.appendChild(printWin.document.importNode(sheet, true));
+            printWin.focus();
+            printWin.print();
+        };
 
         function renderPdfSelectionAndPreview() {
             const checklistHost = document.getElementById("cnd-pdf-checklist-host");
@@ -734,6 +984,10 @@
             const chosen = pdfEligibleRows.filter(item => pdfSelectedKeys.has(item.key));
             if (!chosen.length) {
                 alert("Select at least one candidate to download the PDF.");
+                return;
+            }
+
+            if (!window.confirm(`Download Shortlisted A4 PDF for ${chosen.length} candidate(s)?`)) {
                 return;
             }
 
@@ -999,13 +1253,17 @@
 
                 reqIdsCache = [];
                 reqPositionMap = new Map();
+                reqDetailsMap = new Map();
+                reqHeadersCache = (reqRes && Array.isArray(reqRes.headers) && reqRes.headers.length) ? reqRes.headers : [];
                 if (reqRes && reqRes.status && Array.isArray(reqRes.data)) {
                     reqRes.data.forEach(r => {
                         const rid = String(findKey(r, "Req ID")).trim();
                         if (!rid) return;
                         reqIdsCache.push(rid);
+                        const reqKey = rid.toLowerCase();
+                        reqDetailsMap.set(reqKey, r);
                         const jobTitle = String(findKey(r, "Job Title") || findKey(r, "Department / Project") || "").trim();
-                        if (jobTitle) reqPositionMap.set(rid.toLowerCase(), jobTitle);
+                        if (jobTitle) reqPositionMap.set(reqKey, jobTitle);
                     });
                 }
 
