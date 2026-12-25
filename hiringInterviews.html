@@ -71,6 +71,10 @@
                 <p id="int-modal-subtitle" class="text-[11px] font-mono text-slate-500 font-bold"></p>
             </div>
             <div class="flex items-center gap-2 self-end sm:self-auto">
+                <button type="button" onclick="window.generateInterviewCvBrief(false)"
+                    class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[11px] font-black cursor-pointer flex items-center gap-1">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Resume Brief
+                </button>
                 <button type="button" onclick="window.toggleCvExpandMode()"
                     class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-[11px] font-black cursor-pointer flex items-center gap-1">
                     <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> <span id="int-cv-expand-lbl">Bigger CV</span>
@@ -91,6 +95,30 @@
                         <i data-lucide="lock" class="w-4 h-4"></i> Locked — Evaluation Already Submitted
                     </div>
                     <p id="int-lock-info" class="text-[11px] leading-relaxed"></p>
+                </div>
+
+                <!-- AI Resume Brief Panel (Interviewer Quick Analysis) -->
+                <div id="int-cv-brief-card"
+                    class="bg-indigo-50/50 border border-indigo-200 rounded-2xl p-3.5 space-y-2 text-xs">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <span
+                            class="text-[10px] font-black uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> AI Resume Brief
+                        </span>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="window.generateInterviewCvBrief(false)"
+                                class="px-2 py-0.5 bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-200 rounded-lg text-[10px] font-black cursor-pointer">
+                                Analyze CV
+                            </button>
+                            <button type="button" onclick="window.generateInterviewCvBrief(true)"
+                                class="px-2 py-0.5 bg-indigo-100 hover:bg-indigo-200 text-indigo-900 border border-indigo-200 rounded-lg text-[10px] font-black cursor-pointer">
+                                Re-run
+                            </button>
+                        </div>
+                    </div>
+                    <div id="int-cv-brief-body" class="text-[11px] text-slate-600">
+                        Click <strong>Resume Brief</strong> or <strong>Analyze CV</strong> to extract candidate expertise, positives, tenure, switching frequency, and suggested questions.
+                    </div>
                 </div>
 
                 <!-- Requirement Context by Req ID -->
@@ -116,20 +144,31 @@
                         class="font-bold text-amber-950 bg-white border border-amber-200 rounded-lg px-2.5 py-1 whitespace-pre-wrap break-words">--</span>
                 </div>
 
-                <!-- Candidate Snapshot -->
-                <div id="int-candidate-snapshot"
-                    class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs">
-                </div>
+                <!-- Candidate Interview Form Section -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between px-1">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                            <i data-lucide="user-check" class="w-3.5 h-3.5 text-slate-500"></i> Candidate Interview Form
+                        </span>
+                        <span class="text-[9px] font-bold uppercase text-slate-400">Read-Only</span>
+                    </div>
 
-                <!-- Scheduled Interview Details (Read-Only Filled) -->
-                <div id="int-schedule-info"
-                    class="grid grid-cols-3 gap-2.5 bg-sky-50/60 border border-sky-200 rounded-2xl p-3.5 text-xs"></div>
+                    <!-- Candidate Snapshot -->
+                    <div id="int-candidate-snapshot"
+                        class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs">
+                    </div>
+
+                    <!-- Scheduled Interview Details (Read-Only Filled) -->
+                    <div id="int-schedule-info"
+                        class="grid grid-cols-3 gap-2.5 bg-sky-50/60 border border-sky-200 rounded-2xl p-3.5 text-xs"></div>
+                </div>
 
                 <!-- Interviewer Evaluation Fields -->
                 <div class="bg-emerald-50/40 border border-emerald-200 rounded-2xl p-4 space-y-3.5 text-xs">
                     <div class="flex items-center justify-between border-b border-emerald-200 pb-2 gap-2 flex-wrap">
-                        <span class="text-[10px] font-black uppercase tracking-wider text-emerald-800">Evaluation
-                            (One-Time Submission)</span>
+                        <span class="text-[10px] font-black uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
+                            <i data-lucide="clipboard-edit" class="w-3.5 h-3.5"></i> Interviewer Evaluation (One-Time Submission)
+                        </span>
                         <span id="int-open-stamp" class="text-[10px] font-mono font-bold text-slate-600"></span>
                     </div>
 
@@ -341,6 +380,13 @@
         const FALLBACK_RECOMMENDATIONS = ["Strong Hire", "Hire", "Hold", "Reject"];
         const FALLBACK_STATUSES = ["Scheduled", "Interviewed", "Completed", "Rescheduled", "No Show", "Cancelled"];
 
+        const CV_BRIEF_CACHE_KEY = "cepl_int_cv_brief_v1";
+        let cvBriefCache = new Map();
+        try {
+            const saved = JSON.parse(sessionStorage.getItem(CV_BRIEF_CACHE_KEY) || "[]");
+            cvBriefCache = new Map(saved);
+        } catch (_) { }
+
         const SNAPSHOT_KNOWN_KEYS = new Set([
             "timestamp", "candidateid", "candidatename", "phone", "email", "reqid",
             "positionapplied", "qualificationwithpassingyear", "qualification",
@@ -371,6 +417,169 @@
         let activeRow = null;
         let activeSummaryFilter = "ALL";
         let cvExpanded = false;
+
+        function persistBriefCache() {
+            try {
+                sessionStorage.setItem(CV_BRIEF_CACHE_KEY, JSON.stringify(Array.from(cvBriefCache.entries()).slice(-100)));
+            } catch (_) { }
+        }
+
+        function renderCvBriefBody(brief) {
+            const body = document.getElementById("int-cv-brief-body");
+            if (!body) return;
+            const b = brief || {};
+            const skills = Array.isArray(b.topSkills) ? b.topSkills : (Array.isArray(b.expertise) ? b.expertise : []);
+            const positives = Array.isArray(b.positives) ? b.positives : [];
+            const concerns = Array.isArray(b.concerns) ? b.concerns : [];
+            const qs = Array.isArray(b.probeQuestions) ? b.probeQuestions : [];
+            const genQs = Array.isArray(b.generalFitQuestions) ? b.generalFitQuestions : [];
+            const last = (b.lastCompany && typeof b.lastCompany === "object") ? b.lastCompany : {};
+
+            const lastCompanyLine = [last.name, last.designation, last.duration, last.type]
+                .map(x => String(x || "").trim())
+                .filter(Boolean)
+                .join(" · ");
+
+            body.innerHTML = `
+                <div class="space-y-2.5">
+                    <!-- Quick Metrics -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                        <div class="bg-white border border-indigo-100 rounded-xl p-2"><span class="text-[8.5px] uppercase font-black text-slate-400 block">Total Exp</span><strong class="text-slate-900">${escHtml(b.totalExperience || "--")}</strong></div>
+                        <div class="bg-white border border-indigo-100 rounded-xl p-2"><span class="text-[8.5px] uppercase font-black text-slate-400 block">Exp Type</span><strong class="text-slate-900">${escHtml(b.experienceType || "--")}</strong></div>
+                        <div class="bg-white border border-indigo-100 rounded-xl p-2"><span class="text-[8.5px] uppercase font-black text-slate-400 block">Job Switches</span><strong class="text-slate-900">${escHtml(b.switchCount ?? "--")}</strong></div>
+                        <div class="bg-white border border-indigo-100 rounded-xl p-2"><span class="text-[8.5px] uppercase font-black text-slate-400 block">Internships</span><strong class="text-slate-900">${escHtml(b.internshipCount ?? "--")}</strong></div>
+                    </div>
+
+                    <!-- Last Company & Tenure -->
+                    <div class="bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[9.5px] font-black uppercase tracking-wider text-slate-600">Last / Current Company</span>
+                            <span class="text-[9.5px] font-mono font-bold text-slate-500">Latest Tenure: ${escHtml(b.currentOrLastCompanyDuration || "--")} · Avg: ${escHtml(b.avgTenureMonths ? b.avgTenureMonths + " mo" : "--")}</span>
+                        </div>
+                        <div class="text-[11px] font-bold text-slate-900">${escHtml(lastCompanyLine || "--")}</div>
+                    </div>
+
+                    <!-- Candidate Expertise -->
+                    <div class="bg-white border border-sky-200 rounded-xl p-2.5 space-y-1.5">
+                        <div class="text-[9.5px] font-black uppercase tracking-wider text-sky-800">Candidate Expertise</div>
+                        <div class="flex flex-wrap gap-1">
+                            ${skills.length
+                                ? skills.map(s => `<span class="px-2 py-0.5 bg-sky-50 border border-sky-200 rounded-lg text-[10px] font-bold text-sky-900">${escHtml(s)}</span>`).join("")
+                                : `<span class="text-[10.5px] text-slate-400 italic">Not extracted</span>`}
+                        </div>
+                    </div>
+
+                    <!-- Positives & Gaps -->
+                    ${(positives.length || concerns.length) ? `
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-2.5 space-y-1">
+                            <div class="text-[9.5px] font-black uppercase tracking-wider text-emerald-800">Positives</div>
+                            ${positives.length
+                                ? `<ul class="list-disc pl-4 space-y-0.5 text-[10.5px] text-emerald-950 font-medium">${positives.map(p => `<li>${escHtml(p)}</li>`).join("")}</ul>`
+                                : `<span class="text-[10.5px] text-slate-500 italic">--</span>`}
+                        </div>
+                        <div class="bg-rose-50/70 border border-rose-200 rounded-xl p-2.5 space-y-1">
+                            <div class="text-[9.5px] font-black uppercase tracking-wider text-rose-800">Gaps / Watchouts</div>
+                            ${concerns.length
+                                ? `<ul class="list-disc pl-4 space-y-0.5 text-[10.5px] text-rose-950 font-medium">${concerns.map(c => `<li>${escHtml(c)}</li>`).join("")}</ul>`
+                                : `<span class="text-[10.5px] text-slate-500 italic">--</span>`}
+                        </div>
+                    </div>` : ""}
+
+                    <!-- Switching & Role Fit -->
+                    ${b.switchingFlag ? `
+                    <div class="bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5 space-y-0.5">
+                        <div class="text-[9px] font-black uppercase tracking-wider text-amber-800">Switching &amp; Stability</div>
+                        <div class="text-[10.5px] font-bold text-amber-950">${escHtml(b.switchingFlag)}</div>
+                    </div>` : ""}
+
+                    ${b.roleFitSummary ? `
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 space-y-0.5">
+                        <div class="text-[9px] font-black uppercase tracking-wider text-slate-600">Role Fit Summary</div>
+                        <p class="text-[11px] font-medium text-slate-800 leading-snug">${escHtml(b.roleFitSummary)}</p>
+                    </div>` : ""}
+
+                    <!-- Suggested Questions -->
+                    <div class="bg-indigo-50/80 border border-indigo-200 rounded-xl p-2.5 space-y-2">
+                        <div>
+                            <div class="text-[9.5px] font-black uppercase tracking-wider text-indigo-900">Suggested Questions (Resume &amp; Tenure)</div>
+                            ${qs.length
+                                ? `<ul class="list-disc pl-4 space-y-0.5 text-[10.5px] text-slate-800 font-medium">${qs.map(q => `<li>${escHtml(q)}</li>`).join("")}</ul>`
+                                : `<span class="text-[10.5px] text-slate-500 italic">Click Re-run to generate suggested questions.</span>`}
+                        </div>
+                        <div class="pt-1.5 border-t border-indigo-200/80">
+                            <div class="text-[9.5px] font-black uppercase tracking-wider text-indigo-900">General Candidate-Fit Questions</div>
+                            <ul class="list-disc pl-4 space-y-0.5 text-[10.5px] text-slate-800 font-medium">
+                                ${(genQs.length ? genQs : [
+                                    "What drew you to this role and our company right now?",
+                                    "Walk me through a tough deadline or ownership moment where things didn't go as planned.",
+                                    "What are your expectations around location, travel, notice period, and compensation?"
+                                ]).map(q => `<li>${escHtml(q)}</li>`).join("")}
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        window.generateInterviewCvBrief = async function (forceRefresh = false) {
+            if (!activeRow) return;
+            const cid = String(findKey(activeRow, "Candidate ID") || "").trim();
+            const cvUrl = getCvForCandidate(activeRow);
+            const body = document.getElementById("int-cv-brief-body");
+
+            if (!cvUrl) {
+                if (body) body.innerHTML = `<div class="text-amber-800 font-bold">No accessible CV link found for Candidate ID <span class="font-mono">${escHtml(cid)}</span>.</div>`;
+                return;
+            }
+
+            const reqId = String(findKey(activeRow, "Req ID") || "").trim();
+            const reqRow = reqMap.get(reqId.toLowerCase());
+            const roleTitle = (reqRow && (findKey(reqRow, "Job Title") || findKey(reqRow, "Department / Project")))
+                || findKey(activeRow, "Position Applied")
+                || "";
+            const cacheKey = `${cid}::${cvUrl}`;
+
+            if (!forceRefresh && cvBriefCache.has(cacheKey)) {
+                renderCvBriefBody(cvBriefCache.get(cacheKey));
+                return;
+            }
+
+            if (body) body.innerHTML = `<div class="py-3 text-center font-bold text-indigo-700 animate-pulse">Reading CV and generating interviewer brief...</div>`;
+
+            try {
+                const resRaw = await fetch(endpoint, {
+                    method: "POST",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    redirect: "follow",
+                    body: JSON.stringify({
+                        action: "summarizeCandidateCV",
+                        candidateId: cid,
+                        resumeUrl: cvUrl,
+                        reqId: reqId,
+                        roleTitle: roleTitle,
+                        asOfDate: "2026-12-25"
+                    })
+                });
+                const rawText = await resRaw.text();
+                let res;
+                try {
+                    res = JSON.parse(rawText);
+                } catch (_) {
+                    throw new Error(`Non-JSON response (${resRaw.status}): ${rawText.slice(0, 180)}`);
+                }
+                if (!res.status || !res.brief) {
+                    throw new Error(res.message || "Failed to generate CV brief.");
+                }
+                cvBriefCache.set(cacheKey, res.brief);
+                persistBriefCache();
+                renderCvBriefBody(res.brief);
+            } catch (err) {
+                if (body) {
+                    body.innerHTML = `<div class="bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 text-rose-700 font-bold">CV Brief error: ${escHtml(err.message)}</div>`;
+                }
+            }
+        };
 
         function normalizeBackendObject(obj) {
             if (!obj || typeof obj !== "object") return {};
@@ -1145,6 +1354,17 @@
 
             hydrateAccommTaInputs(findKey(row, "Accommandation & TA"));
 
+            const cvUrl = getCvForCandidate(row);
+            const briefBody = document.getElementById("int-cv-brief-body");
+            const cacheKey = `${cid}::${cvUrl}`;
+            if (cvUrl && cvBriefCache.has(cacheKey)) {
+                renderCvBriefBody(cvBriefCache.get(cacheKey));
+            } else if (briefBody) {
+                briefBody.innerHTML = cvUrl
+                    ? `Click <strong>Resume Brief</strong> or <strong>Analyze CV</strong> to extract candidate expertise, positives, tenure, switching frequency, and suggested questions.`
+                    : `<span class="text-slate-500">No CV linked for this Candidate ID.</span>`;
+            }
+
             const openedStamp = formatShortAuditStamp(new Date());
             if (!isLocked) {
                 activeRow._interviewStartStamp = openedStamp;
@@ -1168,7 +1388,6 @@
             window.syncAccommTaInputs();
             submitBtn.classList.toggle("hidden", isLocked);
 
-            const cvUrl = getCvForCandidate(row);
             const extLink = document.getElementById("int-cv-external-link");
             const cvBody = document.getElementById("int-cv-viewer-body");
             if (cvUrl) {
