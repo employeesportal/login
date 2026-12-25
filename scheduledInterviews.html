@@ -212,6 +212,10 @@
                     class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 rounded-xl text-xs font-black cursor-pointer">
                     <span id="sch-pdf-prefill-lbl">Mode: Prefilled</span>
                 </button>
+                <button type="button" id="sch-pdf-ai-btn" onclick="window.loadSchPdfAiBrief(false)"
+                    class="px-3 py-2 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-xs font-black cursor-pointer">
+                    Load AI Brief
+                </button>
                 <button type="button" onclick="window.downloadInterviewerHardcopyPdf()"
                     class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black cursor-pointer flex items-center gap-1.5">
                     <i data-lucide="download" class="w-3.5 h-3.5"></i> Download PDF
@@ -365,6 +369,137 @@
 
         window.schActiveCandidateId = "";
         window.schPdfPrefillMode = true;
+
+        var SCH_AI_CACHE_KEY = "cepl_int_cv_brief_v1";
+        var schAiBriefCache = new Map();
+        try {
+            var savedSchAi = JSON.parse(sessionStorage.getItem(SCH_AI_CACHE_KEY) || "[]");
+            schAiBriefCache = new Map(savedSchAi);
+        } catch (_) { }
+
+        function persistSchAiBriefCache() {
+            try {
+                sessionStorage.setItem(SCH_AI_CACHE_KEY, JSON.stringify(Array.from(schAiBriefCache.entries()).slice(-100)));
+            } catch (_) { }
+        }
+
+        function getSchAiCacheKey(cid) {
+            var key = String(cid || "").trim().toLowerCase();
+            var cvUrl = candidatesCvMap.get(key) || "";
+            return (cid || "") + "::" + cvUrl;
+        }
+
+        window.loadSchPdfAiBrief = async function (forceRefresh) {
+            var cid = String(window.schActiveCandidateId || "").trim();
+            if (!cid) return;
+            var row = schCache.find(function (r) { return String(findKey(r, "Candidate ID")).trim() === cid; });
+            if (!row) return;
+
+            var cvUrl = candidatesCvMap.get(cid.toLowerCase()) || "";
+            if (!cvUrl) {
+                alert("No accessible CV URL found for this candidate in Hiring_Candidates.");
+                return;
+            }
+
+            var cacheKey = getSchAiCacheKey(cid);
+            if (!forceRefresh && schAiBriefCache.has(cacheKey)) {
+                window.openInterviewerHardcopyPdfModal(cid);
+                return;
+            }
+
+            var btn = document.getElementById("sch-pdf-ai-btn");
+            var prevText = btn ? btn.textContent : "Load AI Brief";
+            if (btn) { btn.disabled = true; btn.textContent = "Loading AI..."; }
+
+            try {
+                var reqId = String(findKey(row, "Req ID") || "").trim();
+                var reqRow = reqMap.get(reqId.toLowerCase()) || {};
+                var roleTitle = findKey(reqRow, "Job Title") || findKey(row, "Position Applied") || "";
+
+                var resRaw = await fetch(endpoint, {
+                    method: "POST",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    redirect: "follow",
+                    body: JSON.stringify({
+                        action: "summarizeCandidateCV",
+                        candidateId: cid,
+                        resumeUrl: cvUrl,
+                        reqId: reqId,
+                        roleTitle: roleTitle,
+                        asOfDate: "2026-12-25"
+                    })
+                });
+                var rawText = await resRaw.text();
+                var res = JSON.parse(rawText);
+                if (!res || !res.status || !res.brief) {
+                    throw new Error((res && res.message) || "Failed to load AI brief.");
+                }
+                schAiBriefCache.set(cacheKey, res.brief);
+                persistSchAiBriefCache();
+                window.openInterviewerHardcopyPdfModal(cid);
+            } catch (err) {
+                alert("AI Brief error: " + err.message);
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = prevText; }
+            }
+        };
+
+        function renderSchPdfAiBriefBlock(cid, prefill) {
+            var cacheKey = getSchAiCacheKey(cid);
+            var b = schAiBriefCache.get(cacheKey);
+
+            if (!b) {
+                return '<div class="border border-indigo-200 rounded-lg p-1.5 bg-indigo-50/40 text-[9px] text-indigo-900">' +
+                    '<strong>AI Resume Brief:</strong> Not loaded yet. Click <strong>Load AI Brief</strong> above to include it in the PDF.' +
+                    '</div>';
+            }
+
+            var last = (b.lastCompany && typeof b.lastCompany === "object") ? b.lastCompany : {};
+            var lastLine = [last.name, last.designation, last.duration, last.type]
+                .map(function (x) { return String(x || "").trim(); })
+                .filter(Boolean).join(" · ");
+            var skills = Array.isArray(b.topSkills) ? b.topSkills : (Array.isArray(b.expertise) ? b.expertise : []);
+            var positives = Array.isArray(b.positives) ? b.positives : [];
+            var concerns = Array.isArray(b.concerns) ? b.concerns : [];
+            var probes = Array.isArray(b.probeQuestions) ? b.probeQuestions : [];
+            var genQs = Array.isArray(b.generalFitQuestions) ? b.generalFitQuestions : [];
+
+            var questionsHtml = "";
+            if (!prefill) {
+                var allQs = probes.concat(genQs.length ? genQs : [
+                    "What drew you to this role and our company right now?",
+                    "Walk me through a tough deadline or ownership moment.",
+                    "Confirm location, travel, notice period, and compensation expectations."
+                ]);
+                questionsHtml = '<div class="pt-1 mt-1 border-t border-indigo-200/80">' +
+                    '<div class="text-[8.5px] uppercase font-black text-indigo-900">Suggested Questions (Blank Hardcopy)</div>' +
+                    (allQs.length
+                        ? '<ul class="list-disc pl-4 text-[9px] text-slate-800 space-y-0.5">' + allQs.map(function (q) { return '<li>' + escHtml(q) + '</li>'; }).join("") + '</ul>'
+                        : '<div class="text-[9px] text-slate-500 italic">--</div>') +
+                    '</div>';
+            }
+
+            return '<div class="border border-indigo-300 rounded-lg p-1.5 bg-indigo-50/50 space-y-1 text-[9px] text-slate-900">' +
+                '<div class="flex items-center justify-between border-b border-indigo-200 pb-0.5">' +
+                '<span class="font-black uppercase text-indigo-900">AI Resume Brief</span>' +
+                
+                '</div>' +
+                '<div class="flex flex-wrap gap-x-3 gap-y-0.5">' +
+                '<span><strong>Total Exp:</strong> ' + escHtml(b.totalExperience || "--") + '</span>' +
+                '<span><strong>Type:</strong> ' + escHtml(b.experienceType || "--") + '</span>' +
+                '<span><strong>Switches:</strong> ' + escHtml(b.switchCount != null ? b.switchCount : "--") + '</span>' +
+                '<span><strong>Internships:</strong> ' + escHtml(b.internshipCount != null ? b.internshipCount : "--") + '</span>' +
+                '<span><strong>Latest Tenure:</strong> ' + escHtml(b.currentOrLastCompanyDuration || "--") + '</span>' +
+                '</div>' +
+                (lastLine ? '<div><strong>Last / Current Company:</strong> ' + escHtml(lastLine) + '</div>' : '') +
+                (skills.length ? '<div><strong>Expertise:</strong> ' + escHtml(skills.join(", ")) + '</div>' : '') +
+                (positives.length ? '<div><strong>Positives:</strong> ' + escHtml(positives.join(" • ")) + '</div>' : '') +
+                (concerns.length ? '<div><strong>Gaps / Watchouts:</strong> ' + escHtml(concerns.join(" • ")) + '</div>' : '') +
+                (b.switchingFlag ? '<div><strong>Switching &amp; Stability:</strong> ' + escHtml(b.switchingFlag) + '</div>' : '') +
+                (b.roleFitSummary ? '<div><strong>Role Fit:</strong> ' + escHtml(b.roleFitSummary) + '</div>' : '') +
+                questionsHtml +
+                '</div>';
+        }
 
         function ensurePdfLib() {
             if (window.PDFLib && typeof window.PDFLib.PDFDocument === "function") return Promise.resolve(true);
@@ -1325,7 +1460,6 @@
             var footerTime = hasAnyEval ? (log.hasEnd ? formatTimeHHMM(log.endTimeStr || log.endRaw) : (hasValue(submittedAt) ? formatTimeHHMM(submittedAt) : "")) : "";
             var footerSignName = hasAnyEval ? (hasValue(submittedBy) ? submittedBy : (hasValue(intName) && intName.indexOf("____") !== 0 ? intName : "")) : "";
 
-            // --- Dynamic Requirement Details (shows ONLY "Qualification" + any added Hiring_Requirement columns) ---
             var reqDisplayHeaders = reqHeaders.length
                 ? reqHeaders
                 : ["Job Title", "Department / Project", "Location", "Openings", "Experience Required (Description + Years)", "Qualification", "Priority", "Hired Count"];
@@ -1339,7 +1473,6 @@
                 reqItems.push([label, findKey(reqRow, h)]);
             });
 
-            // --- Dynamic Candidate Snapshot (includes "Source or Reference" always + any added Hiring_Interviews candidate columns) ---
             var cndItems = [
                 ["Source or Reference", sourceRefVal]
             ];
@@ -1443,7 +1576,6 @@
                     '</div></div></div></div>';
             }
 
-            // Extra unmapped interviewer columns added in the sheet in the future
             var extraEvalHtml = activeIntHeaders
                 .filter(function (h) {
                     var l = String(h || "").trim().toLowerCase();
@@ -1481,6 +1613,7 @@
                     return '<div class="' + spanCls + '"><span class="text-[8px] uppercase text-slate-500 font-black block">' + escHtml(it[0]) + '</span><span class="font-bold text-slate-900 whitespace-pre-wrap break-words leading-tight">' + escHtml(it[1] || "--") + '</span></div>';
                 }).join("") +
                 '</div></div>' +
+                renderSchPdfAiBriefBlock(targetCid, prefill) +
                 '<div class="space-y-1">' +
                 '<div class="flex items-center justify-between border-b border-emerald-200 pb-0.5">' +
                 '<span class="text-[9px] font-black uppercase tracking-wider text-emerald-900">Interviewer Evaluation ' + (hasAnyEval ? '(Recorded)' : '(Fill Manually)') + '</span>' +
@@ -1499,8 +1632,8 @@
                 '<div class="sm:col-span-2">' + renderAccommTaHardcopyBlock() + '</div>' +
                 '<div class="sm:col-span-2"><label class="block text-[11px] uppercase font-black text-slate-900 tracking-wide mb-0.5">Interviewer Feedback</label>' +
                 (hasComment
-                    ? '<div class="border border-slate-300 rounded min-h-24 max-h-36 overflow-hidden p-2 font-bold text-slate-900 whitespace-pre-wrap leading-snug">' + escHtml(feedbackComment) + '</div>'
-                    : '<div class="border border-dashed border-slate-400 rounded h-24 p-2"></div>') +
+                    ? '<div class="border border-slate-300 rounded min-h-20 max-h-32 overflow-hidden p-2 font-bold text-slate-900 whitespace-pre-wrap leading-snug">' + escHtml(feedbackComment) + '</div>'
+                    : '<div class="border border-dashed border-slate-400 rounded h-20 p-2"></div>') +
                 '</div></div></div>' +
                 '<div class="grid grid-cols-3 gap-4 pt-2 text-[10px] border-t border-slate-200">' +
                 '<div><div><strong>Interviewer Sign:</strong> ' + (footerSignName ? escHtml(footerSignName) : '_________________') + '</div>' +
