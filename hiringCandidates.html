@@ -167,6 +167,30 @@
         </div>
     </div>
 
+    <!-- Individual Candidate AI Resume Brief Modal -->
+    <div id="cnd-ai-brief-modal"
+        class="hidden fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl shadow-2xl p-6 relative border border-slate-200 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-3 gap-2">
+                <div>
+                    <h4 id="cnd-ai-brief-title" class="text-base font-black text-slate-900">AI Resume Brief</h4>
+                    <p id="cnd-ai-brief-subtitle" class="text-[11px] font-mono text-violet-700 font-bold"></p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="window.refreshCandidateAiBrief()"
+                        class="px-3 py-1.5 bg-violet-100 hover:bg-violet-200 text-violet-900 font-black text-xs rounded-xl cursor-pointer">
+                        Re-run
+                    </button>
+                    <button type="button" onclick="window.closeCandidateAiBrief()"
+                        class="p-1.5 bg-slate-100 hover:bg-slate-200 rounded-full cursor-pointer">
+                        <i data-lucide="x" class="w-4 h-4 text-slate-600"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="cnd-ai-brief-body" class="text-xs text-slate-700 space-y-3"></div>
+        </div>
+    </div>
+
     <!-- Dual Layout Data Container -->
     <div id="cnd-data-container" class="w-full bg-white border border-slate-200 rounded-2xl shadow-inner p-2 sm:p-4">
         <div class="p-10 text-center text-slate-500 font-bold animate-pulse">Loading candidates pipeline...</div>
@@ -234,6 +258,10 @@
                 <button type="button" onclick="window.toggleAllReqPdfGroups(false)"
                     class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs rounded-xl cursor-pointer">
                     Uncheck All Req IDs
+                </button>
+                <button type="button" id="cnd-req-pdf-ai-btn" onclick="window.loadAllReqPdfAiSummaries()"
+                    class="px-3 py-1.5 bg-violet-600 hover:bg-violet-700 text-white font-black text-xs rounded-xl cursor-pointer flex items-center gap-1.5">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Load AI Summaries
                 </button>
                 <button type="button" id="cnd-export-req-pdf-btn" onclick="window.exportReqWisePdfFile()"
                     class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs rounded-xl cursor-pointer flex items-center gap-1.5">
@@ -318,6 +346,7 @@
         let selectedQuals = new Set();
         let activeSummaryFilter = "ALL";
         let activeQrMeta = { candidateId: "", candidateName: "", phone: "", formUrl: "", qrUrl: "", payload: "" };
+        let activeAiCandidateId = "";
         let qrLibLoadingPromise = null;
         let html2PdfLoadingPromise = null;
         let sortState = { key: "", dir: "asc" };
@@ -327,6 +356,230 @@
 
         let reqPdfGroups = [];
         let reqPdfSelectedKeys = new Set();
+
+        const REQ_PDF_AI_CACHE_KEY = "cepl_int_cv_brief_v1";
+        let reqPdfAiCache = new Map();
+        try {
+            const savedAi = JSON.parse(sessionStorage.getItem(REQ_PDF_AI_CACHE_KEY) || "[]");
+            reqPdfAiCache = new Map(savedAi);
+        } catch (_) { }
+
+        function persistReqPdfAiCache() {
+            try {
+                sessionStorage.setItem(REQ_PDF_AI_CACHE_KEY, JSON.stringify(Array.from(reqPdfAiCache.entries()).slice(-100)));
+            } catch (_) { }
+        }
+
+        function getCandidateAiCacheKey(row) {
+            const cid = String(findKey(row, cndPrimaryKey) || findKey(row, "Candidate ID") || "").trim();
+            const cvUrl = getRowCvLink(row);
+            return `${cid}::${cvUrl}`;
+        }
+
+        function renderAiBriefIntoModal(brief) {
+            const body = document.getElementById("cnd-ai-brief-body");
+            if (!body) return;
+            const b = brief || {};
+            const last = (b.lastCompany && typeof b.lastCompany === "object") ? b.lastCompany : {};
+            const lastLine = [last.name, last.designation, last.duration, last.type].map(x => String(x || "").trim()).filter(Boolean).join(" · ");
+            const skills = Array.isArray(b.topSkills) ? b.topSkills : (Array.isArray(b.expertise) ? b.expertise : []);
+            const positives = Array.isArray(b.positives) ? b.positives : [];
+            const concerns = Array.isArray(b.concerns) ? b.concerns : [];
+
+            body.innerHTML = `
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5"><span class="text-[9px] uppercase font-black text-slate-400 block">Total Exp</span><strong class="text-slate-900">${escHtml(b.totalExperience || "--")}</strong></div>
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5"><span class="text-[9px] uppercase font-black text-slate-400 block">Exp Type</span><strong class="text-slate-900">${escHtml(b.experienceType || "--")}</strong></div>
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5"><span class="text-[9px] uppercase font-black text-slate-400 block">Job Switches</span><strong class="text-slate-900">${escHtml(b.switchCount ?? "--")}</strong></div>
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5"><span class="text-[9px] uppercase font-black text-slate-400 block">Internships</span><strong class="text-slate-900">${escHtml(b.internshipCount ?? "--")}</strong></div>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <span class="text-[9.5px] uppercase font-black text-slate-500">Last / Current Company</span>
+                        <span class="text-[10px] font-mono font-bold text-slate-600">Latest Tenure: ${escHtml(b.currentOrLastCompanyDuration || "--")} · Avg: ${escHtml(b.avgTenureMonths ? b.avgTenureMonths + " mo" : "--")}</span>
+                    </div>
+                    <div class="font-bold text-slate-900">${escHtml(lastLine || "--")}</div>
+                </div>
+                <div class="bg-sky-50/70 border border-sky-200 rounded-xl p-3 space-y-1.5">
+                    <div class="text-[9.5px] uppercase font-black text-sky-900">Candidate Expertise</div>
+                    <div class="flex flex-wrap gap-1.5">${skills.length ? skills.map(s => `<span class="px-2 py-0.5 bg-white border border-sky-200 rounded-lg text-[10.5px] font-bold text-sky-900">${escHtml(s)}</span>`).join("") : `<span class="text-slate-400 italic">--</span>`}</div>
+                </div>
+                ${(positives.length || concerns.length) ? `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 space-y-1">
+                        <div class="text-[9.5px] uppercase font-black text-emerald-900">Positives</div>
+                        ${positives.length ? `<ul class="list-disc pl-4 space-y-0.5 text-[11px] text-emerald-950 font-medium">${positives.map(p => `<li>${escHtml(p)}</li>`).join("")}</ul>` : `<span class="text-slate-400 italic">--</span>`}
+                    </div>
+                    <div class="bg-rose-50/70 border border-rose-200 rounded-xl p-3 space-y-1">
+                        <div class="text-[9.5px] uppercase font-black text-rose-900">Gaps / Watchouts</div>
+                        ${concerns.length ? `<ul class="list-disc pl-4 space-y-0.5 text-[11px] text-rose-950 font-medium">${concerns.map(c => `<li>${escHtml(c)}</li>`).join("")}</ul>` : `<span class="text-slate-400 italic">--</span>`}
+                    </div>
+                </div>` : ""}
+                ${b.switchingFlag ? `<div class="bg-amber-50 border border-amber-200 rounded-xl p-3"><div class="text-[9.5px] uppercase font-black text-amber-900 mb-0.5">Switching &amp; Stability</div><div class="font-bold text-amber-950">${escHtml(b.switchingFlag)}</div></div>` : ""}
+                ${b.roleFitSummary ? `<div class="bg-violet-50/70 border border-violet-200 rounded-xl p-3"><div class="text-[9.5px] uppercase font-black text-violet-900 mb-0.5">Role Fit Summary</div><div class="font-medium text-slate-900">${escHtml(b.roleFitSummary)}</div></div>` : ""}
+            `;
+        }
+
+        async function fetchAndCacheAiBrief(row, forceRefresh = false) {
+            const cid = String(findKey(row, cndPrimaryKey) || findKey(row, "Candidate ID") || "").trim();
+            const cvUrl = getRowCvLink(row);
+            if (!cvUrl) throw new Error("No CV link uploaded for this candidate.");
+
+            const cacheKey = getCandidateAiCacheKey(row);
+            if (!forceRefresh && reqPdfAiCache.has(cacheKey)) {
+                return reqPdfAiCache.get(cacheKey);
+            }
+
+            const reqId = String(findKey(row, "Req ID") || "").trim();
+            const roleTitle = reqPositionMap.get(reqId.toLowerCase()) || "";
+            const res = await postHiringJson({
+                action: "summarizeCandidateCV",
+                candidateId: cid,
+                resumeUrl: cvUrl,
+                reqId: reqId,
+                roleTitle: roleTitle,
+                asOfDate: "2026-12-25"
+            });
+            if (!res || !res.status || !res.brief) {
+                throw new Error((res && res.message) || "Failed to generate AI brief.");
+            }
+            reqPdfAiCache.set(cacheKey, res.brief);
+            persistReqPdfAiCache();
+            return res.brief;
+        }
+
+        window.openCandidateAiBrief = async function (cndId, forceRefresh = false) {
+            const cleanId = String(cndId || "").trim();
+            const row = cndCache.find(r => String(findKey(r, cndPrimaryKey) || "").trim() === cleanId);
+            if (!row) return;
+            activeAiCandidateId = cleanId;
+
+            const modal = document.getElementById("cnd-ai-brief-modal");
+            const title = document.getElementById("cnd-ai-brief-title");
+            const subtitle = document.getElementById("cnd-ai-brief-subtitle");
+            const body = document.getElementById("cnd-ai-brief-body");
+            const name = String(findKey(row, "Candidate Name") || cleanId);
+            const reqId = String(findKey(row, "Req ID") || "");
+
+            if (title) title.textContent = `AI Resume Brief — ${name}`;
+            if (subtitle) subtitle.textContent = `${cleanId}${reqId ? ` · ${reqId}` : ""}`;
+            if (modal) modal.classList.remove("hidden");
+            if (window.lucide) lucide.createIcons();
+
+            const cacheKey = getCandidateAiCacheKey(row);
+            if (!forceRefresh && reqPdfAiCache.has(cacheKey)) {
+                renderAiBriefIntoModal(reqPdfAiCache.get(cacheKey));
+                return;
+            }
+
+            if (body) body.innerHTML = `<div class="p-8 text-center font-bold text-violet-700 animate-pulse">Reading CV and generating AI brief...</div>`;
+            try {
+                const brief = await fetchAndCacheAiBrief(row, forceRefresh);
+                renderAiBriefIntoModal(brief);
+            } catch (err) {
+                if (body) body.innerHTML = `<div class="p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 font-bold">Error: ${escHtml(err.message)}</div>`;
+            }
+        };
+
+        window.refreshCandidateAiBrief = function () {
+            if (activeAiCandidateId) window.openCandidateAiBrief(activeAiCandidateId, true);
+        };
+
+        window.closeCandidateAiBrief = function () {
+            document.getElementById("cnd-ai-brief-modal")?.classList.add("hidden");
+            activeAiCandidateId = "";
+        };
+
+        function formatAiSummaryRowHtml(row, colSpan) {
+            const cvUrl = getRowCvLink(row);
+            if (!cvUrl) {
+                return `<tr><td colspan="${colSpan}" style="border:1px solid #cbd5e1;padding:4px 6px;background:#f8fafc;color:#64748b;font-size:7.5px;font-style:italic;">AI Summary: No CV link uploaded for this candidate.</td></tr>`;
+            }
+
+            const cacheKey = getCandidateAiCacheKey(row);
+            if (!reqPdfAiCache.has(cacheKey)) {
+                return `<tr><td colspan="${colSpan}" style="border:1px solid #cbd5e1;padding:4px 6px;background:#f5f3ff;color:#5b21b6;font-size:7.5px;">AI Summary: Not loaded yet. Click <strong>Load AI Summaries</strong> above before downloading PDF.</td></tr>`;
+            }
+
+            const b = reqPdfAiCache.get(cacheKey) || {};
+            const last = (b.lastCompany && typeof b.lastCompany === "object") ? b.lastCompany : {};
+            const lastLine = [last.name, last.designation, last.duration, last.type].map(x => String(x || "").trim()).filter(Boolean).join(" · ");
+            const skills = Array.isArray(b.topSkills) ? b.topSkills : (Array.isArray(b.expertise) ? b.expertise : []);
+            const positives = Array.isArray(b.positives) ? b.positives : [];
+            const concerns = Array.isArray(b.concerns) ? b.concerns : [];
+
+            return `
+                <tr style="break-inside:avoid;page-break-inside:avoid;">
+                    <td colspan="${colSpan}" style="border:1px solid #a5b4fc;border-top:none;padding:5px 7px;background:#f5f3ff;font-size:7.5px;color:#0f172a;line-height:1.3;white-space:normal;overflow-wrap:anywhere;word-break:break-word;">
+                        <div style="font-weight:900;color:#312e81;text-transform:uppercase;margin-bottom:2px;">AI Resume Summary</div>
+                        <div>
+                            <strong>Total Exp:</strong> ${escHtml(b.totalExperience || "--")} |
+                            <strong>Type:</strong> ${escHtml(b.experienceType || "--")} |
+                            <strong>Job Switches:</strong> ${escHtml(b.switchCount ?? "--")} |
+                            <strong>Internships:</strong> ${escHtml(b.internshipCount ?? "--")} |
+                            <strong>Latest Tenure:</strong> ${escHtml(b.currentOrLastCompanyDuration || "--")}
+                        </div>
+                        ${lastLine ? `<div><strong>Last / Current Company:</strong> ${escHtml(lastLine)}</div>` : ""}
+                        ${skills.length ? `<div><strong>Expertise:</strong> ${escHtml(skills.join(", "))}</div>` : ""}
+                        ${b.switchingFlag ? `<div><strong>Switching &amp; Stability:</strong> ${escHtml(b.switchingFlag)}</div>` : ""}
+                        ${positives.length ? `<div><strong>Positives:</strong> ${escHtml(positives.join(" • "))}</div>` : ""}
+                        ${concerns.length ? `<div><strong>Gaps / Watchouts:</strong> ${escHtml(concerns.join(" • "))}</div>` : ""}
+                        ${b.roleFitSummary ? `<div><strong>Role Fit:</strong> ${escHtml(b.roleFitSummary)}</div>` : ""}
+                    </td>
+                </tr>
+            `;
+        }
+
+        window.loadAllReqPdfAiSummaries = async function () {
+            const chosenGroups = reqPdfGroups.filter(grp => reqPdfSelectedKeys.has(grp.reqKey));
+            if (!chosenGroups.length) {
+                alert("Select at least one Req ID first.");
+                return;
+            }
+
+            const btn = document.getElementById("cnd-req-pdf-ai-btn");
+            const originalText = btn ? btn.innerHTML : "Load AI Summaries";
+            const queue = [];
+            chosenGroups.forEach(grp => {
+                grp.rows.forEach(row => {
+                    const cvUrl = getRowCvLink(row);
+                    if (!cvUrl) return;
+                    const key = getCandidateAiCacheKey(row);
+                    if (!reqPdfAiCache.has(key)) {
+                        queue.push({ row, key, cvUrl, reqKey: grp.reqKey });
+                    }
+                });
+            });
+
+            if (!queue.length) {
+                renderReqPdfSelectionAndPreview();
+                alert("All selected candidates with CV links already have AI summaries loaded.");
+                return;
+            }
+
+            if (btn) btn.disabled = true;
+            let loadedCount = 0;
+            let failCount = 0;
+
+            for (let i = 0; i < queue.length; i++) {
+                const item = queue[i];
+                if (btn) btn.textContent = `Loading AI (${i + 1}/${queue.length})...`;
+                try {
+                    await fetchAndCacheAiBrief(item.row, false);
+                    loadedCount++;
+                } catch (_) {
+                    failCount++;
+                }
+                renderReqPdfSelectionAndPreview();
+            }
+
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+                if (window.lucide) lucide.createIcons();
+            }
+            alert(`AI summaries loaded: ${loadedCount}${failCount ? ` | Failed: ${failCount}` : ""}`);
+        };
 
         function canMutateCandidates() {
             const u = window.currentUser;
@@ -760,7 +1013,8 @@
                                 const val = formatHeaderValue(h, row[h]);
                                 return `<td style="border:1px solid #94a3b8;padding:4px 5px;color:#0f172a;white-space:normal;overflow-wrap:anywhere;word-break:break-word;">${escHtml(val)}</td>`;
                             }).join("");
-                        return `<tr style="break-inside:avoid;page-break-inside:avoid;">${tdCells}</tr>`;
+                        return `<tr style="break-inside:avoid;page-break-inside:avoid;">${tdCells}</tr>`
+                            + formatAiSummaryRowHtml(row, headers.length + 1);
                     }).join("");
 
                     return `
@@ -1477,6 +1731,8 @@
                         ${tds}
                         <td class="px-3.5 py-3 whitespace-nowrap">${cvCell}</td>
                         <td class="px-3.5 py-3 text-center whitespace-nowrap sticky right-0 bg-white border-l border-slate-100">
+                            <button type="button" onclick="window.openCandidateAiBrief('${escHtml(cndId)}')"
+                                class="px-2.5 py-1 bg-violet-50 hover:bg-violet-100 text-violet-700 font-black rounded-lg text-[11px] mr-1 cursor-pointer">AI Brief</button>
                             <button type="button" onclick="window.openCandidateQrModal('${escHtml(cndId)}', '${escHtml(cndName)}')"
                                 class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-black rounded-lg text-[11px] mr-1 cursor-pointer">QR</button>
                             <button type="button" onclick="window.openCandidateModalById('${escHtml(cndId)}')"
@@ -1508,7 +1764,9 @@
                         <div id="${cardId}" class="hidden p-4 space-y-2.5 border-t border-slate-100">
                             ${detailItems}
                             <div class="flex items-center justify-between pt-1">${cvCell}</div>
-                            <div class="flex gap-2 pt-2">
+                            <div class="flex gap-2 pt-2 flex-wrap">
+                                <button type="button" onclick="window.openCandidateAiBrief('${escHtml(cndId)}')"
+                                    class="flex-1 py-2 bg-violet-50 hover:bg-violet-100 text-violet-700 font-black rounded-xl text-xs cursor-pointer">AI Brief</button>
                                 <button type="button" onclick="window.openCandidateQrModal('${escHtml(cndId)}', '${escHtml(cndName)}')"
                                     class="flex-1 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-black rounded-xl text-xs cursor-pointer">QR</button>
                                 <button type="button" onclick="window.openCandidateModalById('${escHtml(cndId)}')"
