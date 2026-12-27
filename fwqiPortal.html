@@ -1,0 +1,607 @@
+<div class="w-full max-w-7xl mx-auto space-y-5 pb-10">
+
+    <!-- Header & Sheet Switcher -->
+    <div class="bg-slate-900 text-white rounded-3xl p-5 shadow-xl border border-slate-800">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-black uppercase tracking-wider">Live Tracker</span>
+            <span id="fwqi-sync-lbl" class="text-[11px] font-mono text-slate-400">Syncing...</span>
+          </div>
+          <h2 id="fwqi-title" class="text-xl font-black tracking-tight mt-1">FWQI Progress & District Dashboard</h2>
+        </div>
+  
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="fwqi-sheet-sel" class="bg-slate-800 border border-slate-700 text-white text-xs font-bold rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+          <button id="fwqi-add-btn" class="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl transition flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Sheet ID
+          </button>
+          <button id="fwqi-refresh-btn" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-black rounded-xl transition flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh
+          </button>
+          <a id="fwqi-open-link" href="#" target="_blank" class="px-3 py-2 bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-300 text-xs font-black rounded-xl transition flex items-center gap-1.5">
+            <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Open Sheet
+          </a>
+        </div>
+      </div>
+  
+      <div id="fwqi-kpi-grid" class="grid grid-cols-2 md:grid-cols-5 gap-3 mt-4"></div>
+    </div>
+  
+    <!-- AI Query Box -->
+    <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-sm">
+      <div class="flex items-center gap-2 mb-2">
+        <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600"></i>
+        <h3 class="text-xs font-black uppercase tracking-wider text-slate-800">AI Live Query Assistant</h3>
+        <span class="text-[10px] font-bold text-slate-400">(Ask about pending GARMIN/AutoCAD, HOTO, NCs, TKCs, or District status)</span>
+      </div>
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input id="fwqi-ai-input" type="text" placeholder="e.g. Which TKCs are missing GARMIN or AutoCAD? Show NC totals by TKC."
+          class="flex-1 px-3.5 py-2.5 text-xs font-semibold border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        <button id="fwqi-ai-btn" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer shrink-0">
+          <i data-lucide="send" class="w-3.5 h-3.5"></i> Ask AI
+        </button>
+      </div>
+      <div id="fwqi-ai-answer" class="hidden mt-3 p-3.5 bg-indigo-50 border border-indigo-100 rounded-2xl text-xs font-medium text-slate-800 whitespace-pre-wrap leading-relaxed"></div>
+    </div>
+  
+    <!-- View Switcher Tabs -->
+    <div class="flex flex-wrap items-center gap-2">
+      <button data-fwqi-tab="summary" class="fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black bg-slate-900 text-white cursor-pointer">FWQI Summary</button>
+      <div id="fwqi-district-tabs" class="flex flex-wrap items-center gap-2"></div>
+    </div>
+  
+    <!-- Content Area -->
+    <div id="fwqi-content-area" class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-sm overflow-x-auto">
+      <div class="p-8 text-center text-slate-400 font-bold text-xs animate-pulse">Loading FWQI live data...</div>
+    </div>
+  
+    <!-- Add Sheet Modal -->
+    <div id="fwqi-add-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+      <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-200">
+        <h3 class="text-sm font-black uppercase tracking-wider text-slate-900 mb-3">Register Additional FWQI Sheet</h3>
+        <div class="space-y-3">
+          <div>
+            <label class="block text-[11px] font-black text-slate-600 mb-1">Google Sheet ID</label>
+            <input id="fwqi-new-id" type="text" class="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-xl">
+          </div>
+          <div>
+            <label class="block text-[11px] font-black text-slate-600 mb-1">Display Label (Optional)</label>
+            <input id="fwqi-new-label" type="text" class="w-full px-3 py-2 text-xs font-bold border border-slate-300 rounded-xl">
+          </div>
+        </div>
+        <div id="fwqi-add-err" class="text-xs font-bold text-rose-600 mt-2"></div>
+        <div class="flex gap-2 mt-4">
+          <button id="fwqi-add-cancel" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black rounded-xl cursor-pointer">Cancel</button>
+          <button id="fwqi-add-save" class="flex-1 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl cursor-pointer">Save Sheet</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <script>
+  (function () {
+    const DEFAULT_ID = "12e86M8AC9gfLJB6N7tUwCbWVXeUdW7pNsMP8CdpvLGU";
+    let currentSheetId = DEFAULT_ID;
+    let portalData = null;
+    let activeTab = "summary";
+  
+    const getApiUrl = () => (typeof FWQI_API_URL !== "undefined" && FWQI_API_URL && !FWQI_API_URL.includes("YOUR_DEPLOYED"))
+      ? FWQI_API_URL : "";
+  
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+  
+    function normKey(s) {
+      return String(s || "").toLowerCase().replace(/\r?\n+/g, " ").replace(/\s+/g, " ").trim();
+    }
+  
+    function fmt3(v) {
+      const n = Number(v);
+      if (isNaN(n)) return "-";
+      return (Math.round(n * 1000) / 1000).toFixed(3).replace(/\.?0+$/, "");
+    }
+  
+    function pctRatio(num, den) {
+      const n = Number(num);
+      const d = Number(den);
+      if (isNaN(n) || isNaN(d) || d === 0) return null;
+      return Math.round((n / d) * 10000) / 100; // 2 decimal %
+    }
+  
+    function fmtPct(v) {
+      if (v === null || v === undefined || isNaN(Number(v))) return "-";
+      return `${Number(v).toFixed(2)}%`;
+    }
+  
+    function fmtSigned3(v) {
+      const n = Number(v);
+      if (isNaN(n)) return "-";
+      const r = fmt3(Math.abs(n));
+      if (n > 0) return `+${r}`;
+      if (n < 0) return `-${r}`;
+      return "0";
+    }
+  
+    function renderProgressBar(label, pct) {
+      const isValid = pct !== null && pct !== undefined && !isNaN(Number(pct));
+      const width = isValid ? Math.max(0, Math.min(100, Number(pct))) : 0;
+      const text = isValid ? `${Number(pct).toFixed(2)}%` : "-";
+      return `
+        <div class="mb-1.5 last:mb-0 min-w-[140px]">
+          <div class="flex items-center justify-between gap-2 text-[10px] font-bold text-slate-700 mb-0.5">
+            <span>${esc(label)}</span>
+            <span class="font-mono font-black text-emerald-700">${esc(text)}</span>
+          </div>
+          <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+            <div class="h-full bg-emerald-500 rounded-full transition-all" style="width:${width}%"></div>
+          </div>
+        </div>
+      `;
+    }
+  
+    function hasHeader(headers, aliases) {
+      if (!Array.isArray(headers) || !headers.length) return true; // fallback when API omits headers
+      return headers.some(h => {
+        const k = normKey(h);
+        return aliases.some(a => k === a || k.indexOf(a) !== -1);
+      });
+    }
+  
+    function getExtraHeaders(headers, knownMatchers) {
+      if (!Array.isArray(headers) || !headers.length) return [];
+      return headers.filter(h => {
+        const k = normKey(h);
+        if (!k) return false;
+        return !knownMatchers.some(fn => fn(k));
+      });
+    }
+  
+    function renderNcChips(ncMap) {
+      const keys = Object.keys(ncMap || {});
+      if (!keys.length) return `<span class="text-slate-400 text-[11px]">0</span>`;
+      return `<div class="flex flex-wrap gap-1">` + keys.map(k =>
+        `<span class="px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-800 text-[10px] font-black">${esc(k)}: ${esc(fmt3(ncMap[k]))}</span>`
+      ).join("") + `</div>`;
+    }
+  
+    function statusBadge(label) {
+      const t = String(label || "Pending");
+      if (t === "All Received" || t === "All Prepared" || t === "Complete") {
+        return `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">${esc(t)}</span>`;
+      }
+      if (t === "Working in Progress") {
+        return `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">${esc(t)}</span>`;
+      }
+      return `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-black">${esc(t)}</span>`;
+    }
+  
+    function renderChecklistBadges(obj) {
+      if (!obj || !obj.items || !obj.items.length) return `<span class="text-slate-400 text-[11px]">-</span>`;
+      return `<div class="flex flex-wrap gap-1">` + obj.items.map(it => {
+        const cls = it.checked
+          ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+          : "bg-slate-100 text-slate-500 border-slate-200";
+        const meta = [it.date, it.by ? "By: " + it.by : ""].filter(Boolean).join(" • ");
+        return `<span title="${esc(meta)}" class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${cls}">${it.checked ? "☑" : "☐"} ${esc(it.name)}${it.date ? ` <span class="opacity-70">(${esc(it.date)})</span>` : ""}</span>`;
+      }).join("") + `</div>`;
+    }
+  
+    function renderSummaryCounts(obj) {
+      if (!obj || !obj.total) return `<span class="text-slate-400 text-[11px]">-</span>`;
+      const title = (obj.items || [])
+        .map(it => `${it.checked ? "☑" : "☐"} ${it.name}${it.date ? ` (${it.date})` : ""}${it.by ? ` By: ${it.by}` : ""}`)
+        .join("\n");
+      return `<span title="${esc(title)}" class="px-2 py-0.5 rounded-lg border text-[11px] font-black ${obj.checked === obj.total ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-amber-50 text-amber-800 border-amber-200"}">${obj.checked}/${obj.total} ☑</span>`;
+    }
+  
+    function renderKpis() {
+      const grid = document.getElementById("fwqi-kpi-grid");
+      if (!grid || !portalData) return;
+      const rollups = portalData.districtRollups || [];
+      let totalFeeders = 0, totalLocations = 0, totalNCs = 0, completeDistricts = 0;
+      rollups.forEach(r => {
+        totalFeeders += r.feederCount || 0;
+        totalLocations += r.locationCount || 0;
+        totalNCs += r.totalNCs || 0;
+        if (r.overallStatus === "Complete") completeDistricts++;
+      });
+      const cards = [
+        { label: "District Tabs", val: rollups.length, color: "text-indigo-300" },
+        { label: "Complete Districts", val: `${completeDistricts}/${rollups.length}`, color: "text-emerald-300" },
+        { label: "Unique Feeders", val: totalFeeders, color: "text-sky-300" },
+        { label: "Locations", val: totalLocations, color: "text-blue-300" },
+        { label: "Total NCs", val: fmt3(totalNCs), color: totalNCs > 0 ? "text-amber-300" : "text-slate-300" }
+      ];
+      grid.innerHTML = cards.map(c => `
+        <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3">
+          <div class="text-[10px] font-black uppercase tracking-wider text-slate-400">${c.label}</div>
+          <div class="text-xl font-black mt-0.5 ${c.color}">${esc(c.val)}</div>
+        </div>
+      `).join("");
+    }
+  
+    function renderTabs() {
+      const box = document.getElementById("fwqi-district-tabs");
+      if (!box || !portalData) return;
+      document.querySelectorAll(".fwqi-tab-btn").forEach(btn => {
+        const isAct = btn.dataset.fwqiTab === activeTab;
+        btn.className = isAct
+          ? "fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black bg-slate-900 text-white cursor-pointer"
+          : "fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer";
+      });
+      box.innerHTML = (portalData.districtNames || []).map(name => {
+        const isAct = activeTab === "dist:" + name;
+        const cls = isAct ? "bg-blue-600 text-white" : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100";
+        return `<button data-fwqi-tab="dist:${esc(name)}" class="fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black cursor-pointer ${cls}">${esc(name)}</button>`;
+      }).join("");
+      document.querySelectorAll(".fwqi-tab-btn").forEach(btn => {
+        btn.onclick = () => { activeTab = btn.dataset.fwqiTab; renderTabs(); renderActiveContent(); };
+      });
+    }
+  
+    function renderSummaryTable() {
+      const rollups = (portalData && portalData.districtRollups) || [];
+      const sumRows = (portalData && portalData.summaryRows) || [];
+  
+      const summaryRowsHtml = sumRows.length ? `
+        <div class="mb-6">
+          <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">FWQI Summary Tab Rows</h4>
+          <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+            <table class="w-full text-left border-collapse min-w-[820px]">
+              <thead>
+                <tr class="border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500 bg-slate-50">
+                  <th class="p-2.5">S.No</th><th class="p-2.5">District</th><th class="p-2.5">Project Type</th>
+                  <th class="p-2.5">Name of TKCs</th><th class="p-2.5">Type of Work</th><th class="p-2.5">Progress %</th>
+                  <th class="p-2.5">Eligibility</th><th class="p-2.5">Stage 1</th><th class="p-2.5">Stage 2</th><th class="p-2.5">Stage 3</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                ${sumRows.map(r => `
+                  <tr class="hover:bg-slate-50/80">
+                    <td class="p-2.5 font-mono font-bold text-slate-600">${esc(r.sno)}</td>
+                    <td class="p-2.5 font-black text-slate-900">${esc(r.district)}</td>
+                    <td class="p-2.5">${esc(r.projectType)}</td>
+                    <td class="p-2.5 font-bold">${esc(r.tkc)}</td>
+                    <td class="p-2.5">${esc(r.workType)}</td>
+                    <td class="p-2.5 font-black text-blue-700">${esc(r.progress)}</td>
+                    <td class="p-2.5 whitespace-pre-line font-bold text-[11px]">${esc(r.eligible)}</td>
+                    <td class="p-2.5 whitespace-pre-line text-[11px] max-w-[180px]">${esc(r.stage1)}</td>
+                    <td class="p-2.5 whitespace-pre-line text-[11px] max-w-[180px]">${esc(r.stage2)}</td>
+                    <td class="p-2.5 whitespace-pre-line text-[11px] max-w-[180px]">${esc(r.stage3)}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ` : `<div class="mb-6 p-4 text-center text-slate-500 text-xs font-bold border border-slate-200 rounded-2xl bg-slate-50">No rows entered in the <strong>FWQI Summary</strong> sheet yet.</div>`;
+  
+      const districtOverviewHtml = `
+        <div>
+          <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">All-Districts Status Summary</h4>
+          <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+            <table class="w-full text-left border-collapse min-w-[960px]">
+              <thead>
+                <tr class="border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500 bg-slate-50">
+                  <th class="p-2.5">District</th><th class="p-2.5">Feeders</th><th class="p-2.5">Locations</th>
+                  <th class="p-2.5">Docs (REC/Site)</th><th class="p-2.5">Site Data</th><th class="p-2.5">Report Team</th>
+                  <th class="p-2.5">NC Breakdown</th><th class="p-2.5">Overall Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                ${rollups.length ? rollups.map(r => `
+                  <tr class="hover:bg-slate-50/80">
+                    <td class="p-2.5"><button data-jump-dist="${esc(r.district)}" class="font-black text-blue-700 hover:underline cursor-pointer">${esc(r.district)}</button></td>
+                    <td class="p-2.5 font-bold">${esc(r.feederCount)}</td>
+                    <td class="p-2.5 font-bold">${esc(r.locationCount)}</td>
+                    <td class="p-2.5"><span class="font-mono text-[11px] mr-1.5">${esc((r.recChecked || 0) + (r.siteMainChecked || 0))}/${esc((r.recTotal || 0) + (r.siteMainTotal || 0))}</span>${statusBadge(r.docsStatus)}</td>
+                    <td class="p-2.5"><span class="font-mono text-[11px] mr-1.5">${esc(r.siteChecked || 0)}/${esc(r.siteTotal || 0)}</span>${statusBadge(r.siteStatus)}</td>
+                    <td class="p-2.5"><span class="font-mono text-[11px] mr-1.5">${esc(r.reportChecked || 0)}/${esc(r.reportTotal || 0)}</span>${statusBadge(r.reportStatus)}</td>
+                    <td class="p-2.5">${renderNcChips(r.ncBreakdown)}</td>
+                    <td class="p-2.5">${statusBadge(r.overallStatus)}</td>
+                  </tr>
+                `).join("") : `<tr><td colspan="8" class="p-6 text-center text-slate-400 font-bold">No district tabs found.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      return summaryRowsHtml + districtOverviewHtml;
+    }
+  
+    function renderDistrictView(distName) {
+      const d = portalData && portalData.districts && portalData.districts[distName];
+      if (!d) return `<div class="p-6 text-center text-slate-500 text-xs font-bold">District tab not found.</div>`;
+  
+      const headers = d.headers || [];
+      const showRecDocs = hasHeader(headers, ["main documents - rec", "rec office"]);
+      const showSiteMainDocs = hasHeader(headers, ["provided by site / prepared by report team", "main documents - site", "main documents - (deviation sheet"]);
+      const showSanction = hasHeader(headers, ["saction quantity", "sanction quantity"]);
+      const showToInspect = hasHeader(headers, ["to be inspected"]);
+      const showNc = hasHeader(headers, ["count of ncs", "ncs"]);
+      const showFeederDocs = hasHeader(headers, ["hoto", "charging permission"]);
+      const showBoq = hasHeader(headers, ["boq quantity"]);
+      const showInsp = hasHeader(headers, ["inspection quantity"]);
+      const showDev = hasHeader(headers, ["deviation (boq-insp)", "deviation"]);
+      const showSiteData = hasHeader(headers, ["garmin", "sld", "pole schedule", "abstract bill", "documents/ data from site"]);
+      const showReportData = hasHeader(headers, ["autocad", "deviation sheet-length", "deviation sheet-lenght", "data prepared by report team"]);
+  
+      const knownMatchers = [
+        k => ["s no", "sno", "sr no", "status type", "stage", "project type", "division", "name of tkc", "name of tkcs", "contractor", "type of work", "unit", "feeder", "location", "location inspected by", "boq quantity", "inspection quantity", "count of ncs", "ncs"].some(a => k === a || k.indexOf(a) === 0),
+        k => k.indexOf("main documents") === 0 || k.indexOf("documents/ data") === 0 || k.indexOf("data prepared") === 0 || k.indexOf("saction quantity") === 0 || k.indexOf("sanction quantity") === 0 || k.indexOf("to be inspected") === 0 || k.indexOf("deviation") === 0
+      ];
+      const extraCols = getExtraHeaders(headers, knownMatchers);
+  
+      const lc = d.levelCounts || { tkc: 0, work: 0, feeder: 0, location: 0 };
+      const levelStripHtml = `
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-5">
+          <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50/70"><div class="text-[10px] font-black uppercase text-slate-500">TKC Level Rows</div><div class="text-base font-black text-slate-900 mt-0.5">${esc(lc.tkc)}</div></div>
+          <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50/70"><div class="text-[10px] font-black uppercase text-slate-500">Type of Work Rows</div><div class="text-base font-black text-blue-700 mt-0.5">${esc(lc.work)}</div></div>
+          <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50/70"><div class="text-[10px] font-black uppercase text-slate-500">Feeder Level Rows</div><div class="text-base font-black text-indigo-700 mt-0.5">${esc(lc.feeder)}</div></div>
+          <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50/70"><div class="text-[10px] font-black uppercase text-slate-500">Location Level Rows</div><div class="text-base font-black text-emerald-700 mt-0.5">${esc(lc.location)}</div></div>
+        </div>
+      `;
+  
+      const tkcLevelHtml = (d.tkcDocs && d.tkcDocs.length) ? `
+        <div class="mb-6">
+          <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">${esc(distName)} — TKC Level Summary (Docs & Total NCs)</h4>
+          <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+            <table class="w-full text-left border-collapse min-w-[860px]">
+              <thead>
+                <tr class="border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500 bg-slate-50">
+                  <th class="p-2.5">Name of TKC</th>
+                  <th class="p-2.5">Division / Project</th>
+                  ${showRecDocs ? `<th class="p-2.5">Main Docs - REC Office</th>` : ""}
+                  ${showSiteMainDocs ? `<th class="p-2.5">Main Docs - Site / Report</th>` : ""}
+                  ${showNc ? `<th class="p-2.5">TKC Total NCs</th>` : ""}
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs align-top">
+                ${d.tkcDocs.map(td => {
+                  const ncRec = (d.tkcNcSummary || []).find(x => x.tkc === td.tkc);
+                  return `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="p-2.5 font-black text-slate-900">${esc(td.tkc)}</td>
+                      <td class="p-2.5 text-[11px] font-semibold text-slate-600">${esc([td.division, td.projectType].filter(Boolean).join(" • ") || "-")}</td>
+                      ${showRecDocs ? `<td class="p-2.5">${renderChecklistBadges(td.recDocs)}</td>` : ""}
+                      ${showSiteMainDocs ? `<td class="p-2.5">${renderChecklistBadges(td.siteMainDocs)}</td>` : ""}
+                      ${showNc ? `<td class="p-2.5">${ncRec ? `${renderNcChips(ncRec.ncBreakdown)}<div class="text-[10px] font-black text-slate-600 mt-1">Sum: ${esc(fmt3(ncRec.ncTotal))}</div>` : `<span class="text-slate-400">0</span>`}</td>` : ""}
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ` : "";
+  
+      const groups = d.tkcSummary || [];
+      const workLevelHtml = groups.length ? `
+        <div class="mb-6">
+          <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">${esc(distName)} — Type of Work Level Summary (Qty, Progress & Deviation)</h4>
+          <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+            <table class="w-full text-left border-collapse min-w-[1160px]">
+              <thead>
+                <tr class="border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500 bg-slate-50">
+                  <th class="p-2.5">TKC / Type of Work</th>
+                  <th class="p-2.5">Unit</th>
+                  ${showSanction ? `<th class="p-2.5">Sanction Qty</th>` : ""}
+                  ${showToInspect ? `<th class="p-2.5">To Inspect Qty</th>` : ""}
+                  ${(showBoq || showInsp) ? `<th class="p-2.5">Net BOQ / Net Insp.</th>` : ""}
+                  ${(showBoq || showInsp) ? `<th class="p-2.5">Progress % (vs To Inspect)</th>` : ""}
+                  ${showDev ? `<th class="p-2.5">Deviation (BOQ-Insp)</th>` : ""}
+                  <th class="p-2.5">Feeders / Locs</th>
+                  ${showNc ? `<th class="p-2.5">NCs (Work-Wise)</th>` : ""}
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs align-top">
+                ${groups.map(g => {
+                  const toInsp = Number(g.toInspectQty) || 0;
+                  const netBoq = Number(g.derivedBoqQty) || 0;
+                  const netInsp = Number(g.derivedInspQty) || 0;
+  
+                  const boqVsToInspPct = pctRatio(netBoq, toInsp);
+                  const inspVsToInspPct = pctRatio(netInsp, toInsp);
+  
+                  // Match SheetCode.gs: BOQ - Inspection (negative % when Insp > BOQ)
+                  const devQty = Math.round((netBoq - netInsp) * 1000) / 1000;
+                  const devPct = pctRatio(devQty, netBoq);
+                  const devCls = devQty < 0 ? "text-rose-700" : (devQty > 0 ? "text-amber-700" : "text-slate-600");
+  
+                  return `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="p-2.5"><div class="font-black text-slate-900">${esc(g.tkc)}</div><div class="text-[11px] font-bold text-blue-700">${esc(g.workType)}</div></td>
+                      <td class="p-2.5 font-semibold">${esc(g.unit || "-")}</td>
+                      ${showSanction ? `<td class="p-2.5 font-mono font-bold">${esc(fmt3(g.sanctionQty))}</td>` : ""}
+                      ${showToInspect ? `<td class="p-2.5 font-mono font-bold">${esc(fmt3(toInsp))}</td>` : ""}
+                      ${(showBoq || showInsp) ? `
+                        <td class="p-2.5 font-mono text-[11px]">
+                          ${showBoq ? `<div>BOQ: <strong class="text-slate-900">${esc(fmt3(netBoq))}</strong></div>` : ""}
+                          ${showInsp ? `<div>Insp: <strong class="text-emerald-700">${esc(fmt3(netInsp))}</strong></div>` : ""}
+                        </td>
+                      ` : ""}
+                      ${(showBoq || showInsp) ? `
+                        <td class="p-2.5">
+                          ${renderProgressBar("BOQ / To Insp", boqVsToInspPct)}
+                          ${renderProgressBar("Insp / To Insp", inspVsToInspPct)}
+                        </td>
+                      ` : ""}
+                      ${showDev ? `
+                        <td class="p-2.5 font-mono text-[11px] font-black ${devCls}">
+                          <div>${esc(fmtSigned3(devQty))} ${esc(g.unit || "")}</div>
+                          <div>(${esc(devPct === null ? "NA" : `${devPct.toFixed(2)}%`)})</div>
+                        </td>
+                      ` : ""}
+                      <td class="p-2.5 text-[11px] font-bold">${esc(g.feederCount)} feeders / ${esc(g.locationCount)} locs</td>
+                      ${showNc ? `<td class="p-2.5">${renderNcChips(g.ncBreakdown)}</td>` : ""}
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ` : "";
+  
+      const feeders = d.feederSummary || [];
+      const feederLevelHtml = feeders.length ? `
+        <div class="mb-6">
+          <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">${esc(distName)} — Feeder Level Summary</h4>
+          <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+            <table class="w-full text-left border-collapse min-w-[880px]">
+              <thead>
+                <tr class="border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500 bg-slate-50">
+                  <th class="p-2.5">Feeder</th><th class="p-2.5">TKC / Work</th><th class="p-2.5">Locations</th>
+                  ${showFeederDocs ? `<th class="p-2.5">HOTO / Charging</th>` : ""}
+                  <th class="p-2.5">Site Data ☑</th><th class="p-2.5">Report Team ☑</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs align-top">
+                ${feeders.map(f => `
+                  <tr class="hover:bg-slate-50/70">
+                    <td class="p-2.5 font-black text-slate-900">${esc(f.feeder)}</td>
+                    <td class="p-2.5 text-[11px]"><div class="font-bold">${esc(f.tkc)}</div><div class="text-blue-700">${esc(f.workType)}</div></td>
+                    <td class="p-2.5 font-bold">${esc(f.locationCount)}</td>
+                    ${showFeederDocs ? `<td class="p-2.5">${renderChecklistBadges(f.feederDocs)}</td>` : ""}
+                    <td class="p-2.5 font-black">${esc(f.siteChecked)}/${esc(f.siteTotal)}</td>
+                    <td class="p-2.5 font-black">${esc(f.reportChecked)}/${esc(f.reportTotal)}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ` : "";
+  
+      const rowsHtml = d.rows && d.rows.length ? `
+        <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">Location Level Summary (No NC Shown)</h4>
+        <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+          <table class="w-full text-left border-collapse min-w-[960px]">
+            <thead>
+              <tr class="border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500 bg-slate-50">
+                <th class="p-2.5">TKC / Work</th>
+                <th class="p-2.5">Stage / Inspected By</th>
+                <th class="p-2.5">Feeder / Location</th>
+                ${(showBoq || showInsp) ? `<th class="p-2.5">BOQ / Insp. Qty</th>` : ""}
+                ${showDev ? `<th class="p-2.5">Deviation (BOQ-Insp)</th>` : ""}
+                ${showSiteData ? `<th class="p-2.5">Site Data (GARMIN/SLD/Pole/Bill)</th>` : ""}
+                ${showReportData ? `<th class="p-2.5">Report Team (AutoCAD/Dev)</th>` : ""}
+                ${extraCols.map(h => `<th class="p-2.5">${esc(h)}</th>`).join("")}
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-xs align-top">
+              ${d.rows.map(r => {
+                const boq = Number(r.boqQty) || 0;
+                const insp = Number(r.inspQty) || 0;
+                const devNum = Math.round((boq - insp) * 1000) / 1000;
+                const extraMap = r.extraCols || {};
+                return `
+                  <tr class="hover:bg-slate-50/70">
+                    <td class="p-2.5"><div class="font-black text-slate-900">${esc(r.tkc)}</div><div class="text-[11px] text-blue-700 font-bold">${esc(r.workType)}</div></td>
+                    <td class="p-2.5 text-[11px]"><div class="font-bold text-slate-800">${esc(r.stage || "-")}</div><div class="text-slate-500">${esc(r.inspectedBy || "-")}</div></td>
+                    <td class="p-2.5"><div class="font-bold text-slate-800">${esc(r.feeder || "-")}</div><div class="text-[11px] text-slate-500">${esc(r.location || "-")}</div></td>
+                    ${(showBoq || showInsp) ? `
+                      <td class="p-2.5 text-[11px] font-mono font-semibold">
+                        ${showBoq ? `<div>BOQ: <strong>${esc(fmt3(boq))}</strong> ${esc(r.unit || "")}</div>` : ""}
+                        ${showInsp ? `<div>Insp: <strong class="text-emerald-700">${esc(fmt3(insp))}</strong></div>` : ""}
+                      </td>
+                    ` : ""}
+                    ${showDev ? `<td class="p-2.5 font-mono text-xs font-black text-slate-800">${esc(fmt3(devNum))}</td>` : ""}
+                    ${showSiteData ? `<td class="p-2.5 max-w-[260px]">${renderChecklistBadges(r.siteData)}</td>` : ""}
+                    ${showReportData ? `<td class="p-2.5 max-w-[260px]">${renderChecklistBadges(r.reportData)}</td>` : ""}
+                    ${extraCols.map(h => `<td class="p-2.5 text-[11px] text-slate-700">${esc(extraMap[h] || "-")}</td>`).join("")}
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      ` : `<div class="p-8 text-center text-slate-500 text-xs font-bold">No <strong>Location Level</strong> rows entered in the <strong>${esc(distName)}</strong> tab yet.</div>`;
+  
+      return levelStripHtml + tkcLevelHtml + workLevelHtml + feederLevelHtml + rowsHtml;
+    }
+  
+    function renderActiveContent() {
+      const area = document.getElementById("fwqi-content-area");
+      if (!area) return;
+      if (activeTab === "summary") {
+        area.innerHTML = renderSummaryTable();
+        area.querySelectorAll("[data-jump-dist]").forEach(btn => {
+          btn.onclick = () => { activeTab = "dist:" + btn.dataset.jumpDist; renderTabs(); renderActiveContent(); };
+        });
+      } else if (activeTab.startsWith("dist:")) {
+        area.innerHTML = renderDistrictView(activeTab.slice(5));
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+  
+    async function loadPortalData(sheetId, force) {
+      const api = getApiUrl();
+      const area = document.getElementById("fwqi-content-area");
+      if (!api) {
+        area.innerHTML = `<div class="p-6 bg-amber-50 border border-amber-200 rounded-2xl text-amber-900 text-xs font-bold">Set <code>FWQI_API_URL</code> in <code>index.html</code> to your deployed <code>FwqiPortalApi.gs</code> Web App URL.</div>`;
+        return;
+      }
+      document.getElementById("fwqi-sync-lbl").textContent = "Syncing...";
+      try {
+        const url = `${api}?action=getPortalData&sheetId=${encodeURIComponent(sheetId)}${force ? "&refresh=1" : ""}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || "Failed to load sheet.");
+        portalData = data;
+        currentSheetId = data.sheetId;
+        document.getElementById("fwqi-title").textContent = data.sheetTitle || "FWQI Dashboard";
+        document.getElementById("fwqi-sync-lbl").textContent = "Last synced: " + (data.lastSynced || "-");
+        document.getElementById("fwqi-open-link").href = data.sheetUrl || "#";
+        const sel = document.getElementById("fwqi-sheet-sel");
+        sel.innerHTML = (data.sheets || []).map(s => `<option value="${esc(s.sheetId)}" ${s.sheetId === currentSheetId ? "selected" : ""}>${esc(s.label)}</option>`).join("");
+        renderKpis(); renderTabs(); renderActiveContent();
+      } catch (e) {
+        document.getElementById("fwqi-sync-lbl").textContent = "Sync error";
+        area.innerHTML = `<div class="p-6 text-rose-700 text-xs font-bold">Error: ${esc(e.message)}</div>`;
+      }
+    }
+  
+    document.getElementById("fwqi-sheet-sel").onchange = (e) => { activeTab = "summary"; loadPortalData(e.target.value, false); };
+    document.getElementById("fwqi-refresh-btn").onclick = () => loadPortalData(currentSheetId, true);
+  
+    const modal = document.getElementById("fwqi-add-modal");
+    document.getElementById("fwqi-add-btn").onclick = () => { document.getElementById("fwqi-add-err").textContent = ""; modal.classList.remove("hidden"); };
+    document.getElementById("fwqi-add-cancel").onclick = () => modal.classList.add("hidden");
+    document.getElementById("fwqi-add-save").onclick = async () => {
+      const newId = document.getElementById("fwqi-new-id").value.trim();
+      const label = document.getElementById("fwqi-new-label").value.trim();
+      const errEl = document.getElementById("fwqi-add-err");
+      if (!newId) { errEl.textContent = "Enter a valid Google Sheet ID."; return; }
+      try {
+        const res = await fetch(getApiUrl(), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "addSheet", sheetId: newId, label }) });
+        const json = await res.json();
+        if (!json.success) throw new Error(json.error || "Could not add sheet.");
+        modal.classList.add("hidden");
+        document.getElementById("fwqi-new-id").value = "";
+        document.getElementById("fwqi-new-label").value = "";
+        activeTab = "summary";
+        loadPortalData(newId, true);
+      } catch (e) { errEl.textContent = e.message; }
+    };
+  
+    document.getElementById("fwqi-ai-btn").onclick = async () => {
+      const inp = document.getElementById("fwqi-ai-input");
+      const box = document.getElementById("fwqi-ai-answer");
+      const q = inp.value.trim();
+      if (!q) return;
+      box.classList.remove("hidden");
+      box.textContent = "Analyzing live sheet data...";
+      try {
+        const res = await fetch(getApiUrl(), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "askAi", sheetId: currentSheetId, query: q }) });
+        const json = await res.json();
+        if (!json.success) throw new Error(json.error || "AI query failed.");
+        box.textContent = json.answer;
+      } catch (e) { box.textContent = "Error: " + e.message; }
+    };
+  
+    loadPortalData(DEFAULT_ID, false);
+  })();
+  </script>
