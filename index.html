@@ -26,8 +26,8 @@
 
     <script>
         const API_URL = "https://script.google.com/macros/s/AKfycbzTsEsZah7LX5cmC14IdU6MFP1UQzrjhzaPlQjVmKKr6NWuhTbwrQgp8Wnajb6qtW55/exec";
-       const HIRING_API_URL = "https://script.google.com/macros/s/AKfycbxj23wlh4z5CgNUG6rZ4D6ShL9tmNjVGNzD15sroOw4LjVrNZtjNwafA2bfAPoYfL-H/exec";
-       
+        const HIRING_API_URL = "https://script.google.com/macros/s/AKfycbxj23wlh4z5CgNUG6rZ4D6ShL9tmNjVGNzD15sroOw4LjVrNZtjNwafA2bfAPoYfL-H/exec";
+        const FWQI_API_URL = "https://script.google.com/macros/s/AKfycbxtfzU79pCD4CrS5MUjHQaYxClgWtrYQv0YE0Br60OaLF5rxA1r7A6vMzugzD8zXRM/exec";
         let currentUser = null;
     </script>
 
@@ -284,6 +284,7 @@
             const isAccountManager = normalizedRoles.includes("ACCOUNTMANAGER") || normalizedRoles.includes("ACCOUNT_MANAGER") || isGlobalAdmin;
             const isHR = normalizedRoles.includes("HR");
             const isInterviewer = normalizedRoles.includes("INTERVIEWER");
+            const isFwqiTracker = isGlobalAdmin || normalizedRoles.includes("FWQITRACKER");
 
             let outputHtml = `
                 <div class="px-4 mb-2 mt-2"><span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">Main Navigation</span></div>
@@ -302,11 +303,19 @@
             `;
 
             outputHtml += `
-              <div class="px-4 mb-2 mt-4 border-t border-slate-800 pt-4"><span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">FWQI Progress Tracker</span></div>
+                <div class="px-4 mb-2 mt-4 border-t border-slate-800 pt-4"><span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">FWQI Progress Tracker</span></div>
                 <button onclick="loadTabModule('inspectionPortal.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
                     <i data-lucide="map" class="w-4 h-4 text-indigo-400 shrink-0"></i> Field Inspection Tracker
                 </button>
             `;
+
+            if (isFwqiTracker) {
+                outputHtml += `
+                    <button onclick="loadTabModule('fwqiPortal.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
+                        <i data-lucide="activity" class="w-4 h-4 text-emerald-400 shrink-0"></i> FWQI Live Dashboard & AI
+                    </button>
+                `;
+            }
 
             outputHtml += `
                 <div class="px-4 mb-2 mt-4 border-t border-slate-800 pt-4"><span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">Field Operations</span></div>
@@ -393,7 +402,7 @@
             <i data-lucide="users" class="w-4 h-4 text-sky-400 shrink-0"></i> Candidates Pipeline
         </button>
         <button onclick="loadTabModule('scheduledInterviews.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
-            <i data-lucide="calendar-check-2" class="w-4 h-4 text-violet-400 shrink-0"></i> Candidate Interview Status Console
+            <i data-lucide="calendar-check-2" class="w-4 h-4 text-violet-400 shrink-0"></i> Candidate Interview Console
         </button>
         <button onclick="loadTabModule('hiringInterviews.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
             <i data-lucide="clipboard-check" class="w-4 h-4 text-emerald-400 shrink-0"></i> Interviews Console
@@ -425,6 +434,7 @@
                     </button>
                 `;
             }
+
             nav.innerHTML = outputHtml;
             if (window.lucide) lucide.createIcons();
         }
@@ -451,8 +461,26 @@
             if (sidebar) sidebar.classList.add("sidebar-hidden");
 
             const view = document.getElementById("view-port");
-            view.innerHTML = `<div class="p-8 text-center text-slate-700 font-bold animate-pulse">Synchronizing workspace layer parameters...</div>`;
 
+            // 1. Read the logged-in user's roles and normalize them (uppercase, letters/numbers only)
+            const activeUser = window.currentUser || currentUser || {};
+            const roles = String(activeUser.role || "")
+                .split(",")
+                .map(r => r.trim().toUpperCase().replace(/[^A-Z0-9]/g, ""));
+
+            // 2. Allow ADMIN and FWQITRACKER; block everyone else from opening fwqiPortal.html
+            const isAdmin = roles.includes("ADMIN");
+            if (fileUrl === "fwqiPortal.html" && !isAdmin && !roles.includes("FWQITRACKER")) {
+                view.innerHTML = `
+            <div class="p-8 text-center max-w-md mx-auto bg-rose-50 border border-rose-200 rounded-3xl text-rose-900 mt-12">
+                <h4 class="font-black text-sm uppercase tracking-wider">Access Restricted</h4>
+                <p class="text-xs mt-1 font-medium">This module is available only to Admin and FWQItracker roles.</p>
+            </div>`;
+                return;
+            }
+
+            view.innerHTML = `<div class="p-8 text-center text-slate-700 font-bold animate-pulse">Synchronizing workspace layer parameters...</div>`;
+            // ...rest of loadTabModule stays unchanged
             document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("nav-btn-active"));
             if (targetElement) targetElement.classList.add("nav-btn-active");
 
