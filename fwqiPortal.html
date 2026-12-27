@@ -1,1178 +1,1464 @@
 <div class="w-full max-w-7xl mx-auto space-y-5 pb-10">
 
-    <!-- Header & Sheet Switcher -->
-    <div class="bg-slate-900 text-white rounded-3xl p-5 shadow-xl border border-slate-800">
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <div class="flex items-center gap-2">
-            <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-black uppercase tracking-wider">Live Tracker</span>
-            <span id="fwqi-sync-lbl" class="text-[11px] font-mono text-slate-400">Syncing...</span>
-          </div>
-          <h2 id="fwqi-title" class="text-xl font-black tracking-tight mt-1">FWQI Progress & District Dashboard</h2>
+  <!-- Header & Sheet Switcher -->
+  <div class="bg-slate-900 text-white rounded-3xl p-5 shadow-xl border border-slate-800">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-black uppercase tracking-wider">Live Tracker</span>
+          <span id="fwqi-sync-lbl" class="text-[11px] font-mono text-slate-400">Syncing...</span>
         </div>
-  
-        <div class="flex flex-wrap items-center gap-2">
-          <select id="fwqi-sheet-sel" class="bg-slate-800 border border-slate-700 text-white text-xs font-bold rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
-          <button id="fwqi-add-btn" class="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl transition flex items-center gap-1.5 cursor-pointer">
-            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Sheet ID
-          </button>
-          <button id="fwqi-refresh-btn" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-black rounded-xl transition flex items-center gap-1.5 cursor-pointer">
-            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh
-          </button>
-          <a id="fwqi-open-link" href="#" target="_blank" class="px-3 py-2 bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-300 text-xs font-black rounded-xl transition flex items-center gap-1.5">
-            <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Open Sheet
-          </a>
-        </div>
+        <h2 id="fwqi-title" class="text-xl font-black tracking-tight mt-1">FWQI Progress & District Dashboard</h2>
       </div>
-  
-      <div id="fwqi-kpi-grid" class="grid grid-cols-2 md:grid-cols-5 gap-3 mt-4"></div>
-    </div>
-  
-    <!-- AI Query Box -->
-    <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-sm">
-      <div class="flex items-center gap-2 mb-2">
-        <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600"></i>
-        <h3 class="text-xs font-black uppercase tracking-wider text-slate-800">AI Live Query Assistant</h3>
-        <span class="text-[10px] font-bold text-slate-400">(Ask about pending GARMIN/AutoCAD, HOTO, NCs, TKCs, or District status)</span>
-      </div>
-      <div class="flex flex-col sm:flex-row gap-2">
-        <input id="fwqi-ai-input" type="text" placeholder="e.g. Which TKCs are missing GARMIN or AutoCAD? Show NC totals by TKC."
-          class="flex-1 px-3.5 py-2.5 text-xs font-semibold border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500">
-        <button id="fwqi-ai-btn" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer shrink-0">
-          <i data-lucide="send" class="w-3.5 h-3.5"></i> Ask AI
-        </button>
-      </div>
-      <div id="fwqi-ai-answer" class="hidden mt-3 p-3.5 bg-indigo-50 border border-indigo-100 rounded-2xl text-xs font-medium text-slate-800 whitespace-pre-wrap leading-relaxed"></div>
-    </div>
-  
-    <!-- View Switcher Tabs -->
-    <div class="flex flex-wrap items-center justify-between gap-2">
+
       <div class="flex flex-wrap items-center gap-2">
-        <button data-fwqi-tab="summary" class="fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black bg-slate-900 text-white cursor-pointer">FWQI Summary</button>
-        <div id="fwqi-district-tabs" class="flex flex-wrap items-center gap-2"></div>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <button id="fwqi-mobile-mode-btn" type="button" class="md:hidden px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-black rounded-xl transition cursor-pointer">
-          View: Cards
+        <select id="fwqi-sheet-sel" class="bg-slate-800 border border-slate-700 text-white text-xs font-bold rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+        <button id="fwqi-refresh-btn" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-black rounded-xl transition flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh
         </button>
-        <button id="fwqi-shrink-all-btn" type="button" class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-black rounded-xl transition cursor-pointer" title="Decrease width of all columns in active view">
-          − All Cols
-        </button>
-        <button id="fwqi-grow-all-btn" type="button" class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-black rounded-xl transition cursor-pointer" title="Increase width of all columns in active view">
-          + All Cols
-        </button>
-        <button id="fwqi-reset-widths-btn" type="button" class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-black rounded-xl transition cursor-pointer">
-          Reset Column Widths
-        </button>
+        <a id="fwqi-open-link" href="#" target="_blank" class="px-3 py-2 bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-300 text-xs font-black rounded-xl transition flex items-center gap-1.5">
+          <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Open Sheet
+        </a>
       </div>
     </div>
-  
-    <!-- Content Area -->
-    <div id="fwqi-content-area" class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-sm">
-      <div class="p-8 text-center text-slate-400 font-bold text-xs animate-pulse">Loading FWQI live data...</div>
+
+    <div id="fwqi-kpi-grid" class="grid grid-cols-2 md:grid-cols-5 gap-3 mt-4"></div>
+  </div>
+
+  <!-- AI Query Box -->
+  <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-sm">
+    <div class="flex items-center gap-2 mb-2">
+      <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600"></i>
+      <h3 class="text-xs font-black uppercase tracking-wider text-slate-800">AI Live Query Assistant</h3>
+      <span class="text-[10px] font-bold text-slate-400">(Ask about pending GARMIN/AutoCAD, HOTO, NCs, TKCs, or District status)</span>
     </div>
-  
-    <!-- Add Sheet Modal -->
-    <div id="fwqi-add-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-      <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-200">
-        <h3 class="text-sm font-black uppercase tracking-wider text-slate-900 mb-3">Register Additional FWQI Sheet</h3>
-        <div class="space-y-3">
-          <div>
-            <label class="block text-[11px] font-black text-slate-600 mb-1">Google Sheet ID</label>
-            <input id="fwqi-new-id" type="text" class="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-xl">
-          </div>
-          <div>
-            <label class="block text-[11px] font-black text-slate-600 mb-1">Display Label (Optional)</label>
-            <input id="fwqi-new-label" type="text" class="w-full px-3 py-2 text-xs font-bold border border-slate-300 rounded-xl">
-          </div>
-        </div>
-        <div id="fwqi-add-err" class="text-xs font-bold text-rose-600 mt-2"></div>
-        <div class="flex gap-2 mt-4">
-          <button id="fwqi-add-cancel" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black rounded-xl cursor-pointer">Cancel</button>
-          <button id="fwqi-add-save" class="flex-1 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl cursor-pointer">Save Sheet</button>
-        </div>
-      </div>
+    <div class="flex flex-col sm:flex-row gap-2">
+      <input id="fwqi-ai-input" type="text" placeholder="e.g. Which TKCs are missing GARMIN or AutoCAD? Show NC totals by TKC."
+        class="flex-1 px-3.5 py-2.5 text-xs font-semibold border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500">
+      <button id="fwqi-ai-btn" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer shrink-0">
+        <i data-lucide="send" class="w-3.5 h-3.5"></i> Ask AI
+      </button>
+    </div>
+    <div id="fwqi-ai-answer" class="hidden mt-3 p-3.5 bg-indigo-50 border border-indigo-100 rounded-2xl text-xs font-medium text-slate-800 whitespace-pre-wrap leading-relaxed"></div>
+  </div>
+
+  <!-- View Switcher Tabs -->
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="flex flex-wrap items-center gap-2">
+      <button data-fwqi-tab="wip" class="fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black bg-white border border-slate-200 text-amber-800 hover:bg-amber-50 cursor-pointer">Work in Progress (All Sheets)</button>
+      <button data-fwqi-tab="summary" class="fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black bg-slate-900 text-white cursor-pointer">FWQI Summary</button>
+      <div id="fwqi-district-tabs" class="flex flex-wrap items-center gap-2"></div>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <button id="fwqi-mobile-mode-btn" type="button" class="md:hidden px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-black rounded-xl transition cursor-pointer">
+        View: Cards
+      </button>
+      <button id="fwqi-shrink-all-btn" type="button" class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-black rounded-xl transition cursor-pointer" title="Decrease width of all columns in active view">
+        − All Cols
+      </button>
+      <button id="fwqi-grow-all-btn" type="button" class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-black rounded-xl transition cursor-pointer" title="Increase width of all columns in active view">
+        + All Cols
+      </button>
+      <button id="fwqi-reset-widths-btn" type="button" class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-black rounded-xl transition cursor-pointer">
+        Reset Column Widths
+      </button>
     </div>
   </div>
-  
-  <style>
-    .fwqi-table-scroll {
-      overflow: auto;
-      max-height: 70vh;
-      border: 1.5px solid #94a3b8;
-      border-radius: 1rem;
-      position: relative;
-      background: #ffffff;
-    }
-    .fwqi-resizable-table {
-      table-layout: fixed;
-      max-width: none !important;
-      width: auto;
-      border-collapse: separate;
-      border-spacing: 0;
-    }
-    .fwqi-resizable-table thead th {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: #f1f5f9;
-      white-space: normal;
-      overflow-wrap: break-word;
-      word-break: break-word;
-      line-height: 1.25;
-      padding-right: 14px !important;
-      border-right: 1px solid #94a3b8;
-      border-bottom: 2px solid #64748b;
-      box-shadow: inset 0 1px 0 #94a3b8;
-    }
-    .fwqi-resizable-table tbody td {
-      white-space: normal;
-      overflow-wrap: break-word;
-      word-break: break-word;
-      vertical-align: top;
-      background: #ffffff;
-      border-right: 1px solid #cbd5e1;
-      border-bottom: 1px solid #cbd5e1;
-    }
-    .fwqi-resizable-table tbody tr:hover td {
-      background: #f8fafc;
-    }
-    .fwqi-resizable-table th.fwqi-frozen-col {
-      position: sticky;
-      z-index: 35 !important;
-      background: #e2e8f0;
-      box-shadow: 2px 0 0 #64748b, inset 0 1px 0 #94a3b8;
-    }
-    .fwqi-resizable-table td.fwqi-frozen-col {
-      position: sticky;
-      z-index: 15 !important;
-      background: #f8fafc;
-      box-shadow: 2px 0 0 #94a3b8;
-    }
-    .fwqi-resizable-table tbody tr:hover td.fwqi-frozen-col {
-      background: #eff6ff;
-    }
-    .fwqi-resizable-table th.fwqi-pinned-col {
-      position: sticky;
-      left: 0;
-      z-index: 36 !important;
-      background: #dbeafe;
-      box-shadow: 2px 0 0 #2563eb, -2px 0 0 #2563eb, inset 0 1px 0 #94a3b8;
-    }
-    .fwqi-resizable-table td.fwqi-pinned-col {
-      position: sticky;
-      left: 0;
-      z-index: 16 !important;
-      background: #eff6ff;
-      box-shadow: 2px 0 0 #2563eb, -2px 0 0 #2563eb;
-    }
-    .fwqi-resizable-table tbody tr:hover td.fwqi-pinned-col {
-      background: #dbeafe;
-    }
-    .fwqi-col-tools {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 6px;
-      min-width: 0;
-    }
-    .fwqi-col-title {
-      flex: 1 1 auto;
-      min-width: 0;
-      white-space: normal;
-      overflow-wrap: break-word;
-      word-break: break-word;
-    }
-    .fwqi-pin-btn {
-      width: 20px;
-      height: 20px;
-      border-radius: 5px;
-      border: 1px solid #94a3b8;
-      background: #ffffff;
-      color: #0f172a;
-      font-size: 10px;
-      line-height: 1;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-    .fwqi-pin-btn:hover {
-      background: #dbeafe;
-      border-color: #2563eb;
-    }
-    .fwqi-pin-btn.is-pinned {
-      background: #2563eb;
-      border-color: #1d4ed8;
-      color: #ffffff;
-    }
-    .fwqi-col-resizer {
-      position: absolute;
-      top: 0;
-      right: -4px;
-      width: 9px;
-      height: 100%;
-      cursor: col-resize;
-      user-select: none;
-      touch-action: none;
-      z-index: 10;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .fwqi-col-resizer::after {
-      content: "";
-      width: 2px;
-      height: 60%;
-      background: #94a3b8;
-      border-radius: 2px;
-      transition: background-color 0.15s ease, height 0.15s ease, width 0.15s ease;
-    }
-    .fwqi-col-resizer:hover::after,
-    .fwqi-col-resizer.is-resizing::after {
-      width: 3px;
-      height: 100%;
-      background: #2563eb;
-    }
-    body.fwqi-col-resizing,
-    body.fwqi-col-resizing * {
-      cursor: col-resize !important;
-      user-select: none !important;
-    }
-  </style>
-  
-  <script>
-  (function () {
-    const DEFAULT_ID = "12e86M8AC9gfLJB6N7tUwCbWVXeUdW7pNsMP8CdpvLGU";
-    const STATE_STORAGE_PREFIX = "fwqi_table_state_v4_";
-    const MIN_COL_WIDTH = 95;
-    const WIDTH_STEP = 35;
-    let currentSheetId = DEFAULT_ID;
-    let portalData = null;
-    let activeTab = "summary";
-    let mobileViewMode = "cards"; // "cards" | "table"
-  
-    const getApiUrl = () => (typeof FWQI_API_URL !== "undefined" && FWQI_API_URL && !FWQI_API_URL.includes("YOUR_DEPLOYED"))
-      ? FWQI_API_URL : "";
-  
-    function esc(s) {
-      return String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-    }
-  
-    function normKey(s) {
-      return String(s || "").toLowerCase().replace(/\r?\n+/g, " ").replace(/\s+/g, " ").trim();
-    }
-  
-    function fmt3(v) {
-      const n = Number(v);
-      if (isNaN(n)) return "-";
-      return (Math.round(n * 1000) / 1000).toFixed(3).replace(/\.?0+$/, "");
-    }
-  
-    function pctRatio(num, den) {
-      const n = Number(num);
-      const d = Number(den);
-      if (isNaN(n) || isNaN(d) || d === 0) return null;
-      return Math.round((n / d) * 10000) / 100;
-    }
-  
-    function fmtSigned3(v) {
-      const n = Number(v);
-      if (isNaN(n)) return "-";
-      const r = fmt3(Math.abs(n));
-      if (n > 0) return `+${r}`;
-      if (n < 0) return `-${r}`;
-      return "0";
-    }
-  
-    function getStateStorageKey() {
-      return STATE_STORAGE_PREFIX + currentSheetId + "_" + activeTab;
-    }
-  
-    function loadTableState() {
-      try {
-        const raw = localStorage.getItem(getStateStorageKey());
-        return raw ? JSON.parse(raw) : {};
-      } catch (e) {
-        return {};
+
+  <!-- Content Area -->
+  <div id="fwqi-content-area" class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-sm">
+    <div class="p-8 text-center text-slate-400 font-bold text-xs animate-pulse">Loading FWQI live data...</div>
+  </div>
+</div>
+
+<style>
+  .fwqi-table-scroll {
+    overflow: auto;
+    max-height: 70vh;
+    border: 1.5px solid #94a3b8;
+    border-radius: 1rem;
+    position: relative;
+    background: #ffffff;
+  }
+  .fwqi-resizable-table {
+    table-layout: fixed;
+    max-width: none !important;
+    width: auto;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  .fwqi-resizable-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: #f1f5f9;
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: break-word;
+    line-height: 1.25;
+    padding-right: 14px !important;
+    border-right: 1px solid #94a3b8;
+    border-bottom: 2px solid #64748b;
+    box-shadow: inset 0 1px 0 #94a3b8;
+  }
+  .fwqi-resizable-table tbody td {
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: break-word;
+    vertical-align: top;
+    background: #ffffff;
+    border-right: 1px solid #cbd5e1;
+    border-bottom: 1px solid #cbd5e1;
+  }
+  .fwqi-resizable-table tbody tr:hover td {
+    background: #f8fafc;
+  }
+  .fwqi-resizable-table th.fwqi-frozen-col {
+    position: sticky;
+    z-index: 35 !important;
+    background: #e2e8f0;
+    box-shadow: 2px 0 0 #64748b, inset 0 1px 0 #94a3b8;
+  }
+  .fwqi-resizable-table td.fwqi-frozen-col {
+    position: sticky;
+    z-index: 15 !important;
+    background: #f8fafc;
+    box-shadow: 2px 0 0 #94a3b8;
+  }
+  .fwqi-resizable-table tbody tr:hover td.fwqi-frozen-col {
+    background: #eff6ff;
+  }
+  .fwqi-resizable-table th.fwqi-pinned-col {
+    position: sticky;
+    left: 0;
+    z-index: 36 !important;
+    background: #dbeafe;
+    box-shadow: 2px 0 0 #2563eb, -2px 0 0 #2563eb, inset 0 1px 0 #94a3b8;
+  }
+  .fwqi-resizable-table td.fwqi-pinned-col {
+    position: sticky;
+    left: 0;
+    z-index: 16 !important;
+    background: #eff6ff;
+    box-shadow: 2px 0 0 #2563eb, -2px 0 0 #2563eb;
+  }
+  .fwqi-resizable-table tbody tr:hover td.fwqi-pinned-col {
+    background: #dbeafe;
+  }
+  .fwqi-col-tools {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
+  }
+  .fwqi-col-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: break-word;
+  }
+  .fwqi-pin-btn {
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+    border: 1px solid #94a3b8;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 10px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .fwqi-pin-btn:hover {
+    background: #dbeafe;
+    border-color: #2563eb;
+  }
+  .fwqi-pin-btn.is-pinned {
+    background: #2563eb;
+    border-color: #1d4ed8;
+    color: #ffffff;
+  }
+  .fwqi-col-resizer {
+    position: absolute;
+    top: 0;
+    right: -4px;
+    width: 9px;
+    height: 100%;
+    cursor: col-resize;
+    user-select: none;
+    touch-action: none;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .fwqi-col-resizer::after {
+    content: "";
+    width: 2px;
+    height: 60%;
+    background: #94a3b8;
+    border-radius: 2px;
+    transition: background-color 0.15s ease, height 0.15s ease, width 0.15s ease;
+  }
+  .fwqi-col-resizer:hover::after,
+  .fwqi-col-resizer.is-resizing::after {
+    width: 3px;
+    height: 100%;
+    background: #2563eb;
+  }
+  body.fwqi-col-resizing,
+  body.fwqi-col-resizing * {
+    cursor: col-resize !important;
+    user-select: none !important;
+  }
+</style>
+
+<script>
+(function () {
+  const DEFAULT_ID = "12e86M8AC9gfLJB6N7tUwCbWVXeUdW7pNsMP8CdpvLGU";
+  const STATE_STORAGE_PREFIX = "fwqi_table_state_v7_";
+  const MIN_COL_WIDTH = 95;
+  const WIDTH_STEP = 35;
+  let currentSheetId = DEFAULT_ID;
+  let portalData = null;
+  let allSheetsCache = {};
+  let wipLoading = false;
+  let activeTab = "summary";
+  let mobileViewMode = "cards"; // "cards" | "table"
+
+  const getApiUrl = () => (typeof FWQI_API_URL !== "undefined" && FWQI_API_URL && !FWQI_API_URL.includes("YOUR_DEPLOYED"))
+    ? FWQI_API_URL : "";
+
+  function esc(s) {
+    return String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+  }
+
+  function highlightRedDatesHtml(text) {
+    const safe = esc(String(text ?? ""));
+    return safe
+      .replace(/(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/g, `<span class="text-rose-700 font-black">$1</span>`)
+      .replace(/(\b(?:over|overdue|delayed|missed)\b)/gi, `<span class="text-rose-700 font-black">$1</span>`);
+  }
+
+  function normKey(s) {
+    return String(s || "").toLowerCase().replace(/\r?\n+/g, " ").replace(/\s+/g, " ").trim();
+  }
+
+  function fmt3(v) {
+    const n = Number(v);
+    if (isNaN(n)) return "-";
+    return (Math.round(n * 1000) / 1000).toFixed(3).replace(/\.?0+$/, "");
+  }
+
+  function pctRatio(num, den) {
+    const n = Number(num);
+    const d = Number(den);
+    if (isNaN(n) || isNaN(d) || d === 0) return null;
+    return Math.round((n / d) * 10000) / 100;
+  }
+
+  function fmtSigned3(v) {
+    const n = Number(v);
+    if (isNaN(n)) return "-";
+    const r = fmt3(Math.abs(n));
+    if (n > 0) return `+${r}`;
+    if (n < 0) return `-${r}`;
+    return "0";
+  }
+
+  function parseIndianDate(str) {
+    if (!str) return null;
+    const m = String(str).match(/(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})/);
+    if (!m) return null;
+    const d = parseInt(m[1], 10);
+    const mo = parseInt(m[2], 10) - 1;
+    const y = parseInt(m[3], 10);
+    const dt = new Date(y, mo, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== mo || dt.getDate() !== d) return null;
+    dt.setHours(0, 0, 0, 0);
+    return dt;
+  }
+
+  function formatDateDDMMYYYY(dt) {
+    if (!dt) return "-";
+    const dd = String(dt.getDate()).padStart(2, "0");
+    const mm = String(dt.getMonth() + 1).padStart(2, "0");
+    const yyyy = dt.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+  }
+
+  function daysBetween(fromDt, toDt) {
+    return Math.round((toDt.getTime() - fromDt.getTime()) / (1000 * 60 * 60 * 24));
+  }
+
+  function extractInspectionCallDate(stageText) {
+    const raw = String(stageText || "");
+    if (!raw) return null;
+    const patterns = [
+      /1\.\s*rec\s*letter[^0-9]*?(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
+      /1\.\s*inspection\s*call[^0-9]*?(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
+      /inspection\s*call[\s\S]{0,120}?(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
+      /1\.\s*[\s\S]{0,160}?(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i
+    ];
+    for (let i = 0; i < patterns.length; i++) {
+      const m = raw.match(patterns[i]);
+      if (m) {
+        const dt = parseIndianDate(m[1]);
+        if (dt) return dt;
       }
     }
-  
-    function saveTableWidths(tableKey, widths) {
-      try {
-        const all = loadTableState();
-        all[tableKey] = Object.assign({}, all[tableKey], { widths });
-        localStorage.setItem(getStateStorageKey(), JSON.stringify(all));
-      } catch (e) {}
-    }
-  
-    function saveTableFreezeState(tableKey, patch) {
-      try {
-        const all = loadTableState();
-        all[tableKey] = Object.assign({}, all[tableKey], patch);
-        localStorage.setItem(getStateStorageKey(), JSON.stringify(all));
-      } catch (e) {}
-    }
-  
-    function clearSavedWidths() {
-      try {
-        localStorage.removeItem(getStateStorageKey());
-      } catch (e) {}
-    }
-  
-    function getDefaultColWidth(headerText) {
-      const h = normKey(headerText);
-      if (h === "s.no" || h === "sno" || h === "sr no" || h === "unit") return 115;
-      if (h === "district" || h === "division" || h === "project type") return 185;
-      if (h.includes("progress") || h.includes("feeders") || h.includes("locations")) return 180;
-      if (h.includes("deadlines") || h.includes("deadline")) return 430;
-      if (h.includes("stage 1") || h.includes("stage 2") || h.includes("stage 3")) return 310;
-      if (h.includes("site data") || h.includes("report team") || h.includes("main docs") || h.includes("hoto")) return 330;
-      if (h.includes("submission target")) return 240;
-      if (h.includes("eligible")) return 240;
-      if (h.includes("name of tkc") || h.includes("tkc /") || h.includes("type of work") || h.includes("feeder / location")) return 270;
-      if (h.includes("deviation") || h.includes("nc breakdown") || h.includes("ncs")) return 230;
-      if (h.includes("comment") || h.includes("response") || h.includes("remark") || h.includes("note")) return 290;
-      return Math.max(180, Math.min(350, headerText.length * 10 + 76));
-    }
-  
-    function applyFreezeLayout(table, cols, frozenCount, pinnedColIdx) {
-      const ths = Array.from(table.querySelectorAll("thead th"));
-      const trs = Array.from(table.querySelectorAll("tbody tr"));
-      let leftOffset = 0;
+    return null;
+  }
 
-      ths.forEach((th, idx) => {
-        th.classList.remove("fwqi-frozen-col", "fwqi-pinned-col");
-        th.style.left = "";
-        const btn = th.querySelector("[data-pin-col]");
-        if (btn) btn.classList.toggle("is-pinned", idx === pinnedColIdx);
+  function extractRecSubmissionDate(stageText) {
+    const raw = String(stageText || "");
+    if (!raw) return null;
+    const patterns = [
+      /6\.\s*rec\s*report\s*submission[\s\S]{0,160}?date\s+of\s+submission[^0-9]*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
+      /6\.\s*rec\s*report\s*submission[\s\S]{0,160}?(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
+      /date\s+of\s+submission[^0-9]*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
+      /report\s+submitt(?:ed|ion)\s+date[^0-9]*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i
+    ];
+    for (let i = 0; i < patterns.length; i++) {
+      const m = raw.match(patterns[i]);
+      if (m) {
+        const dt = parseIndianDate(m[1]);
+        if (dt) return dt;
+      }
+    }
+    return null;
+  }
+
+  function analyzeStageStatus(stageText) {
+    const callDt = extractInspectionCallDate(stageText);
+    const subDt = extractRecSubmissionDate(stageText);
+    if (!callDt) return { hasCall: false, callDt: null, subDt, isWip: false, daysLapsed: null };
+    if (subDt) {
+      return {
+        hasCall: true,
+        callDt,
+        subDt,
+        isWip: false,
+        daysLapsed: Math.max(0, daysBetween(callDt, subDt))
+      };
+    }
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return {
+      hasCall: true,
+      callDt,
+      subDt: null,
+      isWip: true,
+      daysLapsed: Math.max(0, daysBetween(callDt, today))
+    };
+  }
+
+  function formatStageTextBoldHtml(text) {
+    const raw = String(text || "").trim();
+    if (!raw) return `<span class="text-slate-400">-</span>`;
+    return raw.split(/\r?\n/).map(line => {
+      const l = line.trim();
+      if (!l) return `<div class="h-1"></div>`;
+      if (/^\[[^\]]+\]$/.test(l)) {
+        return `<div class="font-black text-slate-900 text-[11px] mt-1.5 first:mt-0">${esc(l)}</div>`;
+      }
+      const colonIdx = l.indexOf(":");
+      if (colonIdx > 0 && colonIdx < 40) {
+        const label = l.slice(0, colonIdx + 1);
+        const rest = l.slice(colonIdx + 1);
+        return `<div class="text-[11px] leading-snug text-slate-800"><strong class="font-black text-slate-900">${esc(label)}</strong>${highlightRedDatesHtml(rest)}</div>`;
+      }
+      return `<div class="text-[11px] leading-snug text-slate-800">${highlightRedDatesHtml(l)}</div>`;
+    }).join("");
+  }
+
+  function formatStageCellHtml(text) {
+      const raw = String(text || "").trim();
+      if (!raw) return `<span class="text-slate-400">-</span>`;
+      return formatStageTextBoldHtml(raw);
+    }
+
+  function getStateStorageKey() {
+    return STATE_STORAGE_PREFIX + currentSheetId + "_" + activeTab;
+  }
+
+  function loadTableState() {
+    try {
+      const raw = localStorage.getItem(getStateStorageKey());
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveTableWidths(tableKey, widths) {
+    try {
+      const all = loadTableState();
+      all[tableKey] = Object.assign({}, all[tableKey], { widths });
+      localStorage.setItem(getStateStorageKey(), JSON.stringify(all));
+    } catch (e) {}
+  }
+
+  function saveTableFreezeState(tableKey, patch) {
+    try {
+      const all = loadTableState();
+      all[tableKey] = Object.assign({}, all[tableKey], patch);
+      localStorage.setItem(getStateStorageKey(), JSON.stringify(all));
+    } catch (e) {}
+  }
+
+  function clearSavedWidths() {
+    try {
+      localStorage.removeItem(getStateStorageKey());
+    } catch (e) {}
+  }
+
+  function getDefaultColWidth(headerText) {
+    const h = normKey(headerText);
+    if (h === "s.no" || h === "sno" || h === "sr no" || h === "unit") return 115;
+    if (h === "district" || h === "division" || h === "project type") return 185;
+    if (h.includes("progress") || h.includes("feeders") || h.includes("locations")) return 180;
+    if (h.includes("deadlines") || h.includes("deadline")) return 430;
+    if (h.includes("stage 1") || h.includes("stage 2") || h.includes("stage 3") || h === "stage") return 340;
+    if (h.includes("site data") || h.includes("report team") || h.includes("main docs") || h.includes("hoto")) return 330;
+    if (h.includes("submission target")) return 240;
+    if (h.includes("eligible")) return 240;
+    if (h.includes("name of tkc") || h.includes("tkc /") || h.includes("type of work") || h.includes("feeder / location")) return 270;
+    if (h.includes("deviation") || h.includes("nc breakdown") || h.includes("ncs")) return 230;
+    if (h.includes("comment") || h.includes("response") || h.includes("remark") || h.includes("note")) return 290;
+    return Math.max(180, Math.min(350, headerText.length * 10 + 76));
+  }
+
+  function applyFreezeLayout(table, cols, frozenCount, pinnedColIdx) {
+    const ths = Array.from(table.querySelectorAll("thead th"));
+    const trs = Array.from(table.querySelectorAll("tbody tr"));
+    let leftOffset = 0;
+
+    ths.forEach((th, idx) => {
+      th.classList.remove("fwqi-frozen-col", "fwqi-pinned-col");
+      th.style.left = "";
+      const btn = th.querySelector("[data-pin-col]");
+      if (btn) btn.classList.toggle("is-pinned", idx === pinnedColIdx);
+    });
+
+    trs.forEach(tr => {
+      Array.from(tr.children).forEach(td => {
+        td.classList.remove("fwqi-frozen-col", "fwqi-pinned-col");
+        td.style.left = "";
       });
+    });
 
-      trs.forEach(tr => {
-        Array.from(tr.children).forEach(td => {
-          td.classList.remove("fwqi-frozen-col", "fwqi-pinned-col");
-          td.style.left = "";
-        });
-      });
+    if (frozenCount > 0) {
+      for (let i = 0; i < frozenCount && i < ths.length; i++) {
+        const w = parseFloat(cols[i].style.width) || MIN_COL_WIDTH;
+        const th = ths[i];
+        th.classList.add("fwqi-frozen-col");
+        th.style.left = leftOffset + "px";
 
-      if (frozenCount > 0) {
-        for (let i = 0; i < frozenCount && i < ths.length; i++) {
-          const w = parseFloat(cols[i].style.width) || MIN_COL_WIDTH;
-          const th = ths[i];
-          th.classList.add("fwqi-frozen-col");
-          th.style.left = leftOffset + "px";
-
-          trs.forEach(tr => {
-            const td = tr.children[i];
-            if (td) {
-              td.classList.add("fwqi-frozen-col");
-              td.style.left = leftOffset + "px";
-            }
-          });
-          leftOffset += w;
-        }
-      } else if (pinnedColIdx >= 0 && pinnedColIdx < ths.length) {
-        ths[pinnedColIdx].classList.add("fwqi-pinned-col");
         trs.forEach(tr => {
-          const td = tr.children[pinnedColIdx];
-          if (td) td.classList.add("fwqi-pinned-col");
+          const td = tr.children[i];
+          if (td) {
+            td.classList.add("fwqi-frozen-col");
+            td.style.left = leftOffset + "px";
+          }
         });
+        leftOffset += w;
       }
-    }
-
-    function adjustAllTableWidths(delta) {
-      const area = document.getElementById("fwqi-content-area");
-      if (!area) return;
-      const stateByTable = loadTableState();
-      const tables = area.querySelectorAll("table[data-resize-key]");
-
-      tables.forEach(table => {
-        const tableKey = table.dataset.resizeKey;
-        const cols = Array.from(table.querySelectorAll("colgroup col"));
-        if (!cols.length) return;
-        const nextWidths = cols.map(col => {
-          const curW = parseFloat(col.style.width) || MIN_COL_WIDTH;
-          const nextW = Math.max(MIN_COL_WIDTH, Math.round(curW + delta));
-          col.style.width = nextW + "px";
-          return nextW;
-        });
-        saveTableWidths(tableKey, nextWidths);
-        const total = nextWidths.reduce((sum, w) => sum + w, 0);
-        table.style.width = Math.round(total) + "px";
-        const tState = stateByTable[tableKey] || {};
-        const frozenCount = Math.max(0, Math.min(cols.length, Number(tState.frozenCount) || 0));
-        const pinnedIdx = (typeof tState.pinnedColIdx === "number") ? tState.pinnedColIdx : -1;
-        applyFreezeLayout(table, cols, frozenCount, pinnedIdx);
+    } else if (pinnedColIdx >= 0 && pinnedColIdx < ths.length) {
+      ths[pinnedColIdx].classList.add("fwqi-pinned-col");
+      trs.forEach(tr => {
+        const td = tr.children[pinnedColIdx];
+        if (td) td.classList.add("fwqi-pinned-col");
       });
     }
+  }
 
-    function initResizableTables(container) {
-      if (!container) return;
-      const stateByTable = loadTableState();
-      const tables = container.querySelectorAll("table[data-resize-key]");
-  
-      tables.forEach(table => {
-        const tableKey = table.dataset.resizeKey;
-        const ths = Array.from(table.querySelectorAll("thead th"));
-        if (!ths.length) return;
+  function adjustAllTableWidths(delta) {
+    const area = document.getElementById("fwqi-content-area");
+    if (!area) return;
+    const stateByTable = loadTableState();
+    const tables = area.querySelectorAll("table[data-resize-key]");
 
-        const scrollWrap = table.closest(".fwqi-table-scroll");
-        const tState = stateByTable[tableKey] || {};
-        let frozenCount = Math.max(0, Math.min(ths.length, Number(tState.frozenCount) || 0));
-        let pinnedColIdx = (typeof tState.pinnedColIdx === "number") ? tState.pinnedColIdx : -1;
+    tables.forEach(table => {
+      const tableKey = table.dataset.resizeKey;
+      const cols = Array.from(table.querySelectorAll("colgroup col"));
+      if (!cols.length) return;
+      const nextWidths = cols.map(col => {
+        const curW = parseFloat(col.style.width) || MIN_COL_WIDTH;
+        const nextW = Math.max(MIN_COL_WIDTH, Math.round(curW + delta));
+        col.style.width = nextW + "px";
+        return nextW;
+      });
+      saveTableWidths(tableKey, nextWidths);
+      const total = nextWidths.reduce((sum, w) => sum + w, 0);
+      table.style.width = Math.round(total) + "px";
+      const tState = stateByTable[tableKey] || {};
+      const frozenCount = Math.max(0, Math.min(cols.length, Number(tState.frozenCount) || 0));
+      const pinnedIdx = (typeof tState.pinnedColIdx === "number") ? tState.pinnedColIdx : -1;
+      applyFreezeLayout(table, cols, frozenCount, pinnedIdx);
+    });
+  }
 
-        const headerLabels = ths.map((th, idx) => {
-          const rawTitle = th.querySelector(".fwqi-col-title")?.textContent || th.textContent || "";
-          return rawTitle.replace(/Drag to resize column/gi, "").trim() || ("Col " + (idx + 1));
-        });
+  function initResizableTables(container) {
+    if (!container) return;
+    const stateByTable = loadTableState();
+    const tables = container.querySelectorAll("table[data-resize-key]");
 
-        if (scrollWrap && !scrollWrap.previousElementSibling?.classList?.contains("fwqi-table-toolbar")) {
-          const toolbar = document.createElement("div");
-          toolbar.className = "fwqi-table-toolbar flex flex-wrap items-center justify-between gap-2 mb-2 px-1 text-[11px]";
-          toolbar.innerHTML = `
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-black uppercase tracking-wider text-slate-500 text-[10px]">Freeze Left Columns:</span>
-              <select data-freeze-select="${esc(tableKey)}" class="px-2.5 py-1 border border-slate-300 rounded-lg bg-white font-bold text-slate-800 text-[11px]">
-                <option value="0" ${frozenCount === 0 ? "selected" : ""}>None (Select column)</option>
-                ${headerLabels.map((lbl, i) => {
-                  const count = i + 1;
-                  return `<option value="${count}" ${frozenCount === count ? "selected" : ""}>Up to #${count} (${esc(lbl)})</option>`;
-                }).join("")}
-              </select>
-              <button type="button" data-freeze-clear="${esc(tableKey)}" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black rounded-lg text-[10px] cursor-pointer">
-                Unfreeze All
-              </button>
+    tables.forEach(table => {
+      const tableKey = table.dataset.resizeKey;
+      const ths = Array.from(table.querySelectorAll("thead th"));
+      if (!ths.length) return;
+
+      const scrollWrap = table.closest(".fwqi-table-scroll");
+      const tState = stateByTable[tableKey] || {};
+      let frozenCount = Math.max(0, Math.min(ths.length, Number(tState.frozenCount) || 0));
+      let pinnedColIdx = (typeof tState.pinnedColIdx === "number") ? tState.pinnedColIdx : -1;
+
+      const headerLabels = ths.map((th, idx) => {
+        const rawTitle = th.querySelector(".fwqi-col-title")?.textContent || th.textContent || "";
+        return rawTitle.replace(/Drag to resize column/gi, "").trim() || ("Col " + (idx + 1));
+      });
+
+      if (scrollWrap && !scrollWrap.previousElementSibling?.classList?.contains("fwqi-table-toolbar")) {
+        const toolbar = document.createElement("div");
+        toolbar.className = "fwqi-table-toolbar flex flex-wrap items-center justify-between gap-2 mb-2 px-1 text-[11px]";
+        toolbar.innerHTML = `
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-black uppercase tracking-wider text-slate-500 text-[10px]">Freeze Left Columns:</span>
+            <select data-freeze-select="${esc(tableKey)}" class="px-2.5 py-1 border border-slate-300 rounded-lg bg-white font-bold text-slate-800 text-[11px]">
+              <option value="0" ${frozenCount === 0 ? "selected" : ""}>None (Select column)</option>
+              ${headerLabels.map((lbl, i) => {
+                const count = i + 1;
+                return `<option value="${count}" ${frozenCount === count ? "selected" : ""}>Up to #${count} (${esc(lbl)})</option>`;
+              }).join("")}
+            </select>
+            <button type="button" data-freeze-clear="${esc(tableKey)}" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black rounded-lg text-[10px] cursor-pointer">
+              Unfreeze All
+            </button>
+          </div>
+          <div class="text-[10px] font-bold text-slate-400">Headers wrap when narrowed · Pin 📌 only that column · Drag edge or use − / + All Cols</div>
+        `;
+        scrollWrap.parentNode.insertBefore(toolbar, scrollWrap);
+      }
+
+      table.classList.add("fwqi-resizable-table");
+      table.style.minWidth = "0";
+      table.style.maxWidth = "none";
+
+      let colgroup = table.querySelector("colgroup");
+      if (!colgroup) {
+        colgroup = document.createElement("colgroup");
+        table.insertBefore(colgroup, table.firstChild);
+      }
+      colgroup.innerHTML = "";
+
+      const savedWidths = Array.isArray(tState.widths) ? tState.widths : [];
+
+      const cols = ths.map((th, idx) => {
+        const col = document.createElement("col");
+        const headerLabel = headerLabels[idx];
+        const defaultWidth = getDefaultColWidth(headerLabel);
+        const width = Math.max(MIN_COL_WIDTH, Number(savedWidths[idx]) || defaultWidth);
+        col.style.width = width + "px";
+        colgroup.appendChild(col);
+
+        if (!th.querySelector(".fwqi-col-tools")) {
+          th.innerHTML = `
+            <div class="fwqi-col-tools">
+              <span class="fwqi-col-title" title="${esc(headerLabel)}">${esc(headerLabel)}</span>
+              <button type="button" class="fwqi-pin-btn ${idx === pinnedColIdx ? "is-pinned" : ""}" data-pin-col="${idx}" title="Pin / unpin only this column">📌</button>
             </div>
-            <div class="text-[10px] font-bold text-slate-400">Headers wrap when narrowed · Pin 📌 only that column · Drag edge or use − / + All Cols</div>
           `;
-          scrollWrap.parentNode.insertBefore(toolbar, scrollWrap);
         }
-  
-        table.classList.add("fwqi-resizable-table");
-        table.style.minWidth = "0";
-        table.style.maxWidth = "none";
-  
-        let colgroup = table.querySelector("colgroup");
-        if (!colgroup) {
-          colgroup = document.createElement("colgroup");
-          table.insertBefore(colgroup, table.firstChild);
-        }
-        colgroup.innerHTML = "";
-  
-        const savedWidths = Array.isArray(tState.widths) ? tState.widths : [];
 
-        const cols = ths.map((th, idx) => {
-          const col = document.createElement("col");
-          const headerLabel = headerLabels[idx];
-          const defaultWidth = getDefaultColWidth(headerLabel);
-          const width = Math.max(MIN_COL_WIDTH, Number(savedWidths[idx]) || defaultWidth);
-          col.style.width = width + "px";
-          colgroup.appendChild(col);
-
-          if (!th.querySelector(".fwqi-col-tools")) {
-            th.innerHTML = `
-              <div class="fwqi-col-tools">
-                <span class="fwqi-col-title" title="${esc(headerLabel)}">${esc(headerLabel)}</span>
-                <button type="button" class="fwqi-pin-btn ${idx === pinnedColIdx ? "is-pinned" : ""}" data-pin-col="${idx}" title="Pin / unpin only this column">📌</button>
-              </div>
-            `;
-          }
-
-          const syncTotal = () => {
-            const total = cols.reduce((sum, c) => sum + (parseFloat(c.style.width) || MIN_COL_WIDTH), 0);
-            table.style.width = Math.round(total) + "px";
-            applyFreezeLayout(table, cols, frozenCount, pinnedColIdx);
-          };
-
-          const freezeSel = scrollWrap?.parentNode?.querySelector(`[data-freeze-select="${tableKey}"]`);
-          const pinBtn = th.querySelector("[data-pin-col]");
-          if (pinBtn) {
-            pinBtn.onclick = (e) => {
-              e.stopPropagation();
-              frozenCount = 0;
-              pinnedColIdx = (pinnedColIdx === idx) ? -1 : idx;
-              saveTableFreezeState(tableKey, { frozenCount: 0, pinnedColIdx });
-              if (freezeSel) freezeSel.value = "0";
-              applyFreezeLayout(table, cols, frozenCount, pinnedColIdx);
-            };
-          }
-  
-          const existingHandle = th.querySelector(".fwqi-col-resizer");
-          if (existingHandle) existingHandle.remove();
-  
-          const handle = document.createElement("div");
-          handle.className = "fwqi-col-resizer";
-          handle.title = "Drag to resize column";
-  
-          handle.addEventListener("mousedown", (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-  
-            const startX = e.clientX;
-            const startWidth = parseFloat(col.style.width) || col.getBoundingClientRect().width || MIN_COL_WIDTH;
-            handle.classList.add("is-resizing");
-            document.body.classList.add("fwqi-col-resizing");
-  
-            const onMouseMove = (moveEvent) => {
-              const nextWidth = Math.max(MIN_COL_WIDTH, Math.round(startWidth + (moveEvent.clientX - startX)));
-              col.style.width = nextWidth + "px";
-              syncTotal();
-            };
-  
-            const onMouseUp = () => {
-              document.removeEventListener("mousemove", onMouseMove);
-              document.removeEventListener("mouseup", onMouseUp);
-              handle.classList.remove("is-resizing");
-              document.body.classList.remove("fwqi-col-resizing");
-              const finalWidths = cols.map(c => Math.max(MIN_COL_WIDTH, Math.round(parseFloat(c.style.width) || MIN_COL_WIDTH)));
-              saveTableWidths(tableKey, finalWidths);
-              syncTotal();
-            };
-  
-            document.addEventListener("mousemove", onMouseMove);
-            document.addEventListener("mouseup", onMouseUp);
-          });
-  
-          th.appendChild(handle);
-          return col;
-        });
+        const syncTotal = () => {
+          const total = cols.reduce((sum, c) => sum + (parseFloat(c.style.width) || MIN_COL_WIDTH), 0);
+          table.style.width = Math.round(total) + "px";
+          applyFreezeLayout(table, cols, frozenCount, pinnedColIdx);
+        };
 
         const freezeSel = scrollWrap?.parentNode?.querySelector(`[data-freeze-select="${tableKey}"]`);
-        const clearBtn = scrollWrap?.parentNode?.querySelector(`[data-freeze-clear="${tableKey}"]`);
-        if (freezeSel) {
-          freezeSel.onchange = () => {
-            frozenCount = Math.max(0, Math.min(ths.length, Number(freezeSel.value) || 0));
-            pinnedColIdx = -1;
-            saveTableFreezeState(tableKey, { frozenCount, pinnedColIdx: -1 });
-            applyFreezeLayout(table, cols, frozenCount, pinnedColIdx);
-          };
-        }
-        if (clearBtn) {
-          clearBtn.onclick = () => {
+        const pinBtn = th.querySelector("[data-pin-col]");
+        if (pinBtn) {
+          pinBtn.onclick = (e) => {
+            e.stopPropagation();
             frozenCount = 0;
-            pinnedColIdx = -1;
-            saveTableFreezeState(tableKey, { frozenCount: 0, pinnedColIdx: -1 });
+            pinnedColIdx = (pinnedColIdx === idx) ? -1 : idx;
+            saveTableFreezeState(tableKey, { frozenCount: 0, pinnedColIdx });
             if (freezeSel) freezeSel.value = "0";
             applyFreezeLayout(table, cols, frozenCount, pinnedColIdx);
           };
         }
-  
-        const total = cols.reduce((sum, c) => sum + (parseFloat(c.style.width) || MIN_COL_WIDTH), 0);
-        table.style.width = Math.round(total) + "px";
-        applyFreezeLayout(table, cols, frozenCount, pinnedColIdx);
+
+        const existingHandle = th.querySelector(".fwqi-col-resizer");
+        if (existingHandle) existingHandle.remove();
+
+        const handle = document.createElement("div");
+        handle.className = "fwqi-col-resizer";
+        handle.title = "Drag to resize column";
+
+        handle.addEventListener("mousedown", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+
+          const startX = e.clientX;
+          const startWidth = parseFloat(col.style.width) || col.getBoundingClientRect().width || MIN_COL_WIDTH;
+          handle.classList.add("is-resizing");
+          document.body.classList.add("fwqi-col-resizing");
+
+          const onMouseMove = (moveEvent) => {
+            const nextWidth = Math.max(MIN_COL_WIDTH, Math.round(startWidth + (moveEvent.clientX - startX)));
+            col.style.width = nextWidth + "px";
+            syncTotal();
+          };
+
+          const onMouseUp = () => {
+            document.removeEventListener("mousemove", onMouseMove);
+            document.removeEventListener("mouseup", onMouseUp);
+            handle.classList.remove("is-resizing");
+            document.body.classList.remove("fwqi-col-resizing");
+            const finalWidths = cols.map(c => Math.max(MIN_COL_WIDTH, Math.round(parseFloat(c.style.width) || MIN_COL_WIDTH)));
+            saveTableWidths(tableKey, finalWidths);
+            syncTotal();
+          };
+
+          document.addEventListener("mousemove", onMouseMove);
+          document.addEventListener("mouseup", onMouseUp);
+        });
+
+        th.appendChild(handle);
+        return col;
       });
-    }
-  
-    function formatTargetsHtml(text) {
-      const raw = String(text || "").trim();
-      if (!raw) return `<span class="text-slate-400">-</span>`;
-      return raw.split(/\r?\n/).map(line => {
-        const l = line.trim();
-        if (!l) return "";
-        let cls = "text-slate-800";
-        if (/^stage\s*1/i.test(l)) cls = "text-amber-800";
-        else if (/^stage\s*2/i.test(l)) cls = "text-blue-800";
-        else if (/^stage\s*3/i.test(l)) cls = "text-emerald-800";
-        const parts = l.split(":");
-        if (parts.length >= 2) {
-          return `<div class="leading-snug"><span class="font-black ${cls}">${esc(parts[0])}:</span> <span class="font-mono font-semibold text-slate-900">${esc(parts.slice(1).join(":").trim())}</span></div>`;
-        }
-        return `<div class="font-bold ${cls}">${esc(l)}</div>`;
-      }).join("");
-    }
-  
-    function formatDeadlinesHtml(text) {
-      const raw = String(text || "").trim();
-      if (!raw) return `<span class="text-slate-400">-</span>`;
-      return raw.split(/\r?\n/).map(line => {
-        const l = line.trim();
-        if (!l) return `<div class="h-1.5"></div>`;
-        if (/^\[stage\s*1\]/i.test(l)) return `<div class="font-black text-amber-800 text-[11px] mt-1 first:mt-0">${esc(l)}</div>`;
-        if (/^\[stage\s*2\]/i.test(l)) return `<div class="font-black text-blue-800 text-[11px] mt-1 first:mt-0">${esc(l)}</div>`;
-        if (/^\[stage\s*3\]/i.test(l)) return `<div class="font-black text-emerald-800 text-[11px] mt-1 first:mt-0">${esc(l)}</div>`;
-        const isOverdue = /over\)|overdue|delayed|missed/i.test(l);
-        const isOnTime = /on time/i.test(l);
-        const colorCls = isOverdue ? "text-rose-700 font-bold" : (isOnTime ? "text-emerald-700 font-bold" : "text-slate-700");
-        return `<div class="text-[11px] leading-snug ${colorCls}">${esc(l)}</div>`;
-      }).join("");
-    }
-  
-    function renderProgressBar(label, pct) {
-      const isValid = pct !== null && pct !== undefined && !isNaN(Number(pct));
-      const width = isValid ? Math.max(0, Math.min(100, Number(pct))) : 0;
-      const text = isValid ? `${Number(pct).toFixed(2)}%` : "-";
-      return `
-        <div class="mb-1.5 last:mb-0">
-          <div class="flex items-center justify-between gap-2 text-[10px] font-bold text-slate-700 mb-0.5">
-            <span>${esc(label)}</span>
-            <span class="font-mono font-black text-emerald-700">${esc(text)}</span>
-          </div>
-          <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
-            <div class="h-full bg-emerald-500 rounded-full transition-all" style="width:${width}%"></div>
-          </div>
-        </div>
-      `;
-    }
-  
-    function hasHeader(headers, aliases) {
-      if (!Array.isArray(headers) || !headers.length) return true;
-      return headers.some(h => {
-        const k = normKey(h);
-        return aliases.some(a => k === a || k.indexOf(a) !== -1);
-      });
-    }
-  
-    function getExtraHeaders(headers, knownMatchers) {
-      if (!Array.isArray(headers) || !headers.length) return [];
-      return headers.filter(h => {
-        const k = normKey(h);
-        if (!k) return false;
-        return !knownMatchers.some(fn => fn(k));
-      });
-    }
-  
-    function renderNcChips(ncMap) {
-      const keys = Object.keys(ncMap || {});
-      if (!keys.length) return `<span class="text-slate-400 text-[11px]">0</span>`;
-      return `<div class="flex flex-wrap gap-1">` + keys.map(k =>
-        `<span class="px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-800 text-[10px] font-black">${esc(k)}: ${esc(fmt3(ncMap[k]))}</span>`
-      ).join("") + `</div>`;
-    }
-  
-    function statusBadge(label) {
-      const t = String(label || "Pending");
-      if (t === "All Received" || t === "All Prepared" || t === "Complete") {
-        return `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">${esc(t)}</span>`;
+
+      const freezeSel = scrollWrap?.parentNode?.querySelector(`[data-freeze-select="${tableKey}"]`);
+      const clearBtn = scrollWrap?.parentNode?.querySelector(`[data-freeze-clear="${tableKey}"]`);
+      if (freezeSel) {
+        freezeSel.onchange = () => {
+          frozenCount = Math.max(0, Math.min(ths.length, Number(freezeSel.value) || 0));
+          pinnedColIdx = -1;
+          saveTableFreezeState(tableKey, { frozenCount, pinnedColIdx: -1 });
+          applyFreezeLayout(table, cols, frozenCount, pinnedColIdx);
+        };
       }
-      if (t === "Working in Progress") {
-        return `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">${esc(t)}</span>`;
+      if (clearBtn) {
+        clearBtn.onclick = () => {
+          frozenCount = 0;
+          pinnedColIdx = -1;
+          saveTableFreezeState(tableKey, { frozenCount: 0, pinnedColIdx: -1 });
+          if (freezeSel) freezeSel.value = "0";
+          applyFreezeLayout(table, cols, frozenCount, pinnedColIdx);
+        };
       }
-      return `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-black">${esc(t)}</span>`;
-    }
-  
-    function renderChecklistBadges(obj) {
-      if (!obj || !obj.items || !obj.items.length) return `<span class="text-slate-400 text-[11px]">-</span>`;
-      return `<div class="flex flex-wrap gap-1">` + obj.items.map(it => {
-        const cls = it.checked
-          ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-          : "bg-slate-100 text-slate-500 border-slate-200";
-        const meta = [it.date, it.by ? "By: " + it.by : ""].filter(Boolean).join(" • ");
-        return `<span title="${esc(meta)}" class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${cls}">${it.checked ? "☑" : "☐"} ${esc(it.name)}${it.date ? ` <span class="opacity-70">(${esc(it.date)})</span>` : ""}</span>`;
-      }).join("") + `</div>`;
-    }
-  
-    function renderKpis() {
-      const grid = document.getElementById("fwqi-kpi-grid");
-      if (!grid || !portalData) return;
-      const rollups = portalData.districtRollups || [];
-      let totalFeeders = 0, totalLocations = 0, totalNCs = 0, completeDistricts = 0;
-      rollups.forEach(r => {
-        totalFeeders += r.feederCount || 0;
-        totalLocations += r.locationCount || 0;
-        totalNCs += r.totalNCs || 0;
-        if (r.overallStatus === "Complete") completeDistricts++;
-      });
-      const cards = [
-        { label: "District Tabs", val: rollups.length, color: "text-indigo-300" },
-        { label: "Complete Districts", val: `${completeDistricts}/${rollups.length}`, color: "text-emerald-300" },
-        { label: "Unique Feeders", val: totalFeeders, color: "text-sky-300" },
-        { label: "Locations", val: totalLocations, color: "text-blue-300" },
-        { label: "Total NCs", val: fmt3(totalNCs), color: totalNCs > 0 ? "text-amber-300" : "text-slate-300" }
-      ];
-      grid.innerHTML = cards.map(c => `
-        <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3">
-          <div class="text-[10px] font-black uppercase tracking-wider text-slate-400">${c.label}</div>
-          <div class="text-xl font-black mt-0.5 ${c.color}">${esc(c.val)}</div>
+
+      const total = cols.reduce((sum, c) => sum + (parseFloat(c.style.width) || MIN_COL_WIDTH), 0);
+      table.style.width = Math.round(total) + "px";
+      applyFreezeLayout(table, cols, frozenCount, pinnedColIdx);
+    });
+  }
+
+  function formatTargetsHtml(text) {
+    const raw = String(text || "").trim();
+    if (!raw) return `<span class="text-slate-400">-</span>`;
+    return raw.split(/\r?\n/).map(line => {
+      const l = line.trim();
+      if (!l) return "";
+      let cls = "text-slate-800";
+      if (/^stage\s*1/i.test(l)) cls = "text-amber-800";
+      else if (/^stage\s*2/i.test(l)) cls = "text-blue-800";
+      else if (/^stage\s*3/i.test(l)) cls = "text-emerald-800";
+      const parts = l.split(":");
+      if (parts.length >= 2) {
+        return `<div class="leading-snug"><strong class="font-black ${cls}">${esc(parts[0])}:</strong> <span class="font-mono font-semibold text-slate-900">${highlightRedDatesHtml(parts.slice(1).join(":").trim())}</span></div>`;
+      }
+      return `<div class="font-bold ${cls}">${highlightRedDatesHtml(l)}</div>`;
+    }).join("");
+  }
+
+  function formatDeadlinesHtml(text) {
+    const raw = String(text || "").trim();
+    if (!raw) return `<span class="text-slate-400">-</span>`;
+    return raw.split(/\r?\n/).map(line => {
+      const l = line.trim();
+      if (!l) return `<div class="h-1.5"></div>`;
+      if (/^\[stage\s*1\]/i.test(l)) return `<div class="font-black text-amber-800 text-[11px] mt-1 first:mt-0">${esc(l)}</div>`;
+      if (/^\[stage\s*2\]/i.test(l)) return `<div class="font-black text-blue-800 text-[11px] mt-1 first:mt-0">${esc(l)}</div>`;
+      if (/^\[stage\s*3\]/i.test(l)) return `<div class="font-black text-emerald-800 text-[11px] mt-1 first:mt-0">${esc(l)}</div>`;
+      const colonIdx = l.indexOf(":");
+      if (colonIdx > 0 && colonIdx < 32) {
+        const label = l.slice(0, colonIdx + 1);
+        const rest = l.slice(colonIdx + 1);
+        const isOnTime = /on time/i.test(rest);
+        const restHtml = isOnTime
+          ? `<span class="text-emerald-700 font-bold">${esc(rest)}</span>`
+          : highlightRedDatesHtml(rest);
+        return `<div class="text-[11px] leading-snug text-slate-800"><strong class="font-black text-slate-900">${esc(label)}</strong>${restHtml}</div>`;
+      }
+      const isOverdue = /over\)|overdue|delayed|missed/i.test(l);
+      const isOnTime = /on time/i.test(l);
+      const colorCls = isOverdue ? "text-rose-700 font-bold" : (isOnTime ? "text-emerald-700 font-bold" : "text-slate-700");
+      return `<div class="text-[11px] leading-snug ${colorCls}">${highlightRedDatesHtml(l)}</div>`;
+    }).join("");
+  }
+
+  function renderProgressBar(label, pct) {
+    const isValid = pct !== null && pct !== undefined && !isNaN(Number(pct));
+    const width = isValid ? Math.max(0, Math.min(100, Number(pct))) : 0;
+    const text = isValid ? `${Number(pct).toFixed(2)}%` : "-";
+    return `
+      <div class="mb-1.5 last:mb-0">
+        <div class="flex items-center justify-between gap-2 text-[10px] font-bold text-slate-700 mb-0.5">
+          <span>${esc(label)}</span>
+          <span class="font-mono font-black text-emerald-700">${esc(text)}</span>
         </div>
-      `).join("");
+        <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+          <div class="h-full bg-emerald-500 rounded-full transition-all" style="width:${width}%"></div>
+        </div>
+      </div>
+    `;
+  }
+
+  function hasHeader(headers, aliases) {
+    if (!Array.isArray(headers) || !headers.length) return true;
+    return headers.some(h => {
+      const k = normKey(h);
+      return aliases.some(a => k === a || k.indexOf(a) !== -1);
+    });
+  }
+
+  function getExtraHeaders(headers, knownMatchers) {
+    if (!Array.isArray(headers) || !headers.length) return [];
+    return headers.filter(h => {
+      const k = normKey(h);
+      if (!k) return false;
+      return !knownMatchers.some(fn => fn(k));
+    });
+  }
+
+  function renderNcChips(ncMap) {
+    const keys = Object.keys(ncMap || {});
+    if (!keys.length) return `<span class="text-slate-400 text-[11px]">0</span>`;
+    return `<div class="flex flex-wrap gap-1">` + keys.map(k =>
+      `<span class="px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-800 text-[10px] font-black">${esc(k)}: ${esc(fmt3(ncMap[k]))}</span>`
+    ).join("") + `</div>`;
+  }
+
+  function statusBadge(label) {
+    const t = String(label || "Pending");
+    if (t === "All Received" || t === "All Prepared" || t === "Complete") {
+      return `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">${esc(t)}</span>`;
     }
-  
-    function renderTabs() {
-      const box = document.getElementById("fwqi-district-tabs");
-      if (!box || !portalData) return;
-      document.querySelectorAll(".fwqi-tab-btn").forEach(btn => {
-        const isAct = btn.dataset.fwqiTab === activeTab;
+    if (t === "Working in Progress") {
+      return `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">${esc(t)}</span>`;
+    }
+    return `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-black">${esc(t)}</span>`;
+  }
+
+  function renderChecklistBadges(obj) {
+    if (!obj || !obj.items || !obj.items.length) return `<span class="text-slate-400 text-[11px]">-</span>`;
+    return `<div class="flex flex-wrap gap-1">` + obj.items.map(it => {
+      const cls = it.checked
+        ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+        : "bg-slate-100 text-slate-500 border-slate-200";
+      const meta = [it.date, it.by ? "By: " + it.by : ""].filter(Boolean).join(" • ");
+      return `<span title="${esc(meta)}" class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${cls}">${it.checked ? "☑" : "☐"} ${esc(it.name)}${it.date ? ` <span class="opacity-70">(${esc(it.date)})</span>` : ""}</span>`;
+    }).join("") + `</div>`;
+  }
+
+  function renderKpis() {
+    const grid = document.getElementById("fwqi-kpi-grid");
+    if (!grid || !portalData) return;
+    const rollups = portalData.districtRollups || [];
+    let totalFeeders = 0, totalLocations = 0, totalNCs = 0, completeDistricts = 0;
+    rollups.forEach(r => {
+      totalFeeders += r.feederCount || 0;
+      totalLocations += r.locationCount || 0;
+      totalNCs += r.totalNCs || 0;
+      if (r.overallStatus === "Complete") completeDistricts++;
+    });
+    const cards = [
+      { label: "District Tabs", val: rollups.length, color: "text-indigo-300" },
+      { label: "Complete Districts", val: `${completeDistricts}/${rollups.length}`, color: "text-emerald-300" },
+      { label: "Unique Feeders", val: totalFeeders, color: "text-sky-300" },
+      { label: "Locations", val: totalLocations, color: "text-blue-300" },
+      { label: "Total NCs", val: fmt3(totalNCs), color: totalNCs > 0 ? "text-amber-300" : "text-slate-300" }
+    ];
+    grid.innerHTML = cards.map(c => `
+      <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3">
+        <div class="text-[10px] font-black uppercase tracking-wider text-slate-400">${c.label}</div>
+        <div class="text-xl font-black mt-0.5 ${c.color}">${esc(c.val)}</div>
+      </div>
+    `).join("");
+  }
+
+  function renderTabs() {
+    const box = document.getElementById("fwqi-district-tabs");
+    if (!box || !portalData) return;
+    document.querySelectorAll(".fwqi-tab-btn").forEach(btn => {
+      const key = btn.dataset.fwqiTab;
+      const isAct = key === activeTab;
+      if (key === "wip") {
+        btn.className = isAct
+          ? "fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black bg-amber-600 text-white cursor-pointer"
+          : "fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black bg-amber-50 border border-amber-300 text-amber-800 hover:bg-amber-100 cursor-pointer";
+      } else {
         btn.className = isAct
           ? "fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black bg-slate-900 text-white cursor-pointer"
           : "fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer";
+      }
+    });
+    box.innerHTML = (portalData.districtNames || []).map(name => {
+      const isAct = activeTab === "dist:" + name;
+      const cls = isAct ? "bg-blue-600 text-white" : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100";
+      return `<button data-fwqi-tab="dist:${esc(name)}" class="fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black cursor-pointer ${cls}">${esc(name)}</button>`;
+    }).join("");
+    document.querySelectorAll(".fwqi-tab-btn").forEach(btn => {
+      btn.onclick = () => {
+        activeTab = btn.dataset.fwqiTab;
+        renderTabs();
+        if (activeTab === "wip") {
+          loadAllSheetsForWip(false);
+        } else {
+          renderActiveContent();
+        }
+      };
+    });
+  }
+
+  function navigateToDistrict(targetSheetId, districtName) {
+    const cleanDist = String(districtName || "").trim();
+    const targetTab = cleanDist && cleanDist !== "-" ? "dist:" + cleanDist : "summary";
+    if (targetSheetId && targetSheetId !== currentSheetId) {
+      activeTab = targetTab;
+      loadPortalData(targetSheetId, false);
+    } else {
+      activeTab = targetTab;
+      renderTabs();
+      renderActiveContent();
+    }
+  }
+
+  async function loadAllSheetsForWip(forceRefresh) {
+    const api = getApiUrl();
+    if (!api || !portalData) {
+      renderActiveContent();
+      return;
+    }
+    const sheets = portalData.sheets || [];
+    const toFetch = sheets.filter(s => forceRefresh || !allSheetsCache[s.sheetId]);
+    if (!toFetch.length) {
+      renderActiveContent();
+      return;
+    }
+    wipLoading = true;
+    renderActiveContent();
+    try {
+      await Promise.all(toFetch.map(async (s) => {
+        try {
+          const url = `${api}?action=getPortalData&sheetId=${encodeURIComponent(s.sheetId)}${forceRefresh ? "&refresh=1" : ""}`;
+          const res = await fetch(url);
+          const data = await res.json();
+          if (data && data.success) {
+            allSheetsCache[s.sheetId] = data;
+          }
+        } catch (e) {}
+      }));
+    } finally {
+      wipLoading = false;
+      if (activeTab === "wip") renderActiveContent();
+    }
+  }
+
+  function getSummaryHeadersDynamic(sumRows, sourceData) {
+    const dataObj = sourceData || portalData;
+    const raw = (dataObj && Array.isArray(dataObj.summaryHeaders)) ? dataObj.summaryHeaders : [];
+    const cleaned = raw.filter(h => String(h || "").trim() !== "");
+    if (cleaned.length) return cleaned;
+
+    const fallback = [
+      "SNo", "District", "Division", "Project Type", "Name of TKCs", "Type of Work",
+      "Work Progress %", "Eligible for Stage Inspection", "Stage 1", "Stage 2", "Stage 3",
+      "Submission Traget(s)", "DeadLines"
+    ];
+    const extraSet = new Set();
+    (sumRows || []).forEach(r => {
+      Object.keys((r && r.extraCols) || {}).forEach(k => {
+        if (String(k || "").trim()) extraSet.add(k);
       });
-      box.innerHTML = (portalData.districtNames || []).map(name => {
-        const isAct = activeTab === "dist:" + name;
-        const cls = isAct ? "bg-blue-600 text-white" : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100";
-        return `<button data-fwqi-tab="dist:${esc(name)}" class="fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black cursor-pointer ${cls}">${esc(name)}</button>`;
-      }).join("");
-      document.querySelectorAll(".fwqi-tab-btn").forEach(btn => {
-        btn.onclick = () => { activeTab = btn.dataset.fwqiTab; renderTabs(); renderActiveContent(); };
+    });
+    return fallback.concat(Array.from(extraSet));
+  }
+
+  function getSummaryCellValue(row, header) {
+    const k = normKey(header);
+    if (k === "sno" || k === "s no" || k === "sr no" || k === "s.no") return row.sno ?? "";
+    if (k === "district") return row.district ?? "";
+    if (k === "division") return row.division ?? "";
+    if (k === "project type" || k === "projecttype") return row.projectType ?? "";
+    if (k === "name of tkcs" || k === "name of tkc" || k === "contractor") return row.tkc ?? "";
+    if (k === "type of work" || k === "work type") return row.workType ?? "";
+    if (k === "work progress %" || k === "work progress" || k === "progress %") return row.progress ?? "";
+    if (k.indexOf("eligible") === 0) return row.eligible ?? "";
+    if (k === "stage 1" || k === "stage1") return row.stage1 ?? "";
+    if (k === "stage 2" || k === "stage2") return row.stage2 ?? "";
+    if (k === "stage 3" || k === "stage3") return row.stage3 ?? "";
+    if (k.indexOf("submission target") === 0 || k.indexOf("submission traget") === 0) return row.targets ?? "";
+    if (k === "deadlines" || k === "deadline") return row.deadlines ?? "";
+
+    const extra = row.extraCols || {};
+    if (Object.prototype.hasOwnProperty.call(extra, header)) return extra[header];
+    const matchedKey = Object.keys(extra).find(ek => normKey(ek) === k);
+    return matchedKey ? extra[matchedKey] : "";
+  }
+
+  function renderSummaryCellHtml(header, val, sheetIdForLink) {
+    const k = normKey(header);
+    const s = String(val ?? "");
+    if (k === "sno" || k === "s no" || k === "sr no" || k === "s.no") {
+      return `<td class="p-2.5 font-mono font-bold text-slate-600">${esc(s)}</td>`;
+    }
+    if (k === "district") {
+      const cleanDist = s.trim();
+      if (cleanDist && cleanDist !== "-") {
+        return `<td class="p-2.5"><button data-jump-sheet="${esc(sheetIdForLink || currentSheetId)}" data-jump-dist="${esc(cleanDist)}" class="font-black text-blue-700 hover:underline cursor-pointer text-left">${esc(cleanDist)}</button></td>`;
+      }
+      return `<td class="p-2.5 font-black text-slate-900">${esc(s || "-")}</td>`;
+    }
+    if (k === "name of tkcs" || k === "name of tkc" || k === "contractor") {
+      return `<td class="p-2.5 font-bold">${esc(s)}</td>`;
+    }
+    if (k === "work progress %" || k === "work progress" || k === "progress %") {
+      return `<td class="p-2.5 font-black text-blue-700">${esc(s)}</td>`;
+    }
+    if (k.indexOf("eligible") === 0) {
+      return `<td class="p-2.5 whitespace-pre-line font-bold text-[11px]">${esc(s)}</td>`;
+    }
+    if (k === "stage 1" || k === "stage 2" || k === "stage 3" || k === "stage1" || k === "stage2" || k === "stage3") {
+      return `<td class="p-2.5">${formatStageCellHtml(s)}</td>`;
+    }
+    if (k.indexOf("submission target") === 0 || k.indexOf("submission traget") === 0) {
+      return `<td class="p-2.5 text-xs">${formatTargetsHtml(s)}</td>`;
+    }
+    if (k === "deadlines" || k === "deadline") {
+      return `<td class="p-2.5">${formatDeadlinesHtml(s)}</td>`;
+    }
+    return `<td class="p-2.5 whitespace-pre-wrap text-[11px] text-slate-800">${esc(s || "-")}</td>`;
+  }
+
+  function renderWipAllSheetsView() {
+    if (wipLoading) {
+      return `<div class="p-8 text-center text-amber-700 font-bold text-xs animate-pulse">Scanning all registered sheets for Work in Progress districts...</div>`;
+    }
+    const sheets = (portalData && portalData.sheets) || [];
+    const tableWrapCls = mobileViewMode === "cards" ? "hidden md:block fwqi-table-scroll" : "fwqi-table-scroll";
+    const mobileCardsCls = mobileViewMode === "cards" ? "md:hidden space-y-2.5" : "hidden";
+
+    const sections = [];
+    let totalWipRows = 0;
+
+    sheets.forEach(s => {
+      const sData = allSheetsCache[s.sheetId];
+      if (!sData || !Array.isArray(sData.summaryRows)) return;
+
+      const wipRows = [];
+      sData.summaryRows.forEach(r => {
+        const stages = [
+          { stage: "Stage 1", info: analyzeStageStatus(r.stage1) },
+          { stage: "Stage 2", info: analyzeStageStatus(r.stage2) },
+          { stage: "Stage 3", info: analyzeStageStatus(r.stage3) }
+        ].filter(x => x.info.isWip);
+
+        if (!stages.length) return;
+        const maxDays = Math.max.apply(null, stages.map(x => x.info.daysLapsed || 0));
+        wipRows.push({ row: r, stages, maxDays });
       });
-    }
 
-    function getSummaryHeadersDynamic(sumRows) {
-      const raw = (portalData && Array.isArray(portalData.summaryHeaders)) ? portalData.summaryHeaders : [];
-      const cleaned = raw.filter(h => String(h || "").trim() !== "");
-      if (cleaned.length) return cleaned;
+      if (!wipRows.length) return;
+      totalWipRows += wipRows.length;
+      wipRows.sort((a, b) => b.maxDays - a.maxDays);
 
-      const fallback = [
-        "SNo", "District", "Division", "Project Type", "Name of TKCs", "Type of Work",
-        "Work Progress %", "Eligible for Stage Inspection", "Stage 1", "Stage 2", "Stage 3",
-        "Submission Traget(s)", "DeadLines"
-      ];
-      const extraSet = new Set();
-      (sumRows || []).forEach(r => {
-        Object.keys((r && r.extraCols) || {}).forEach(k => {
-          if (String(k || "").trim()) extraSet.add(k);
-        });
-      });
-      return fallback.concat(Array.from(extraSet));
-    }
+      const headers = getSummaryHeadersDynamic(wipRows.map(x => x.row), sData);
+      const tKey = "wip_" + s.sheetId.replace(/[^a-zA-Z0-9]/g, "").slice(0, 12);
 
-    function getSummaryCellValue(row, header) {
-      const k = normKey(header);
-      if (k === "sno" || k === "s no" || k === "sr no" || k === "s.no") return row.sno ?? "";
-      if (k === "district") return row.district ?? "";
-      if (k === "division") return row.division ?? "";
-      if (k === "project type" || k === "projecttype") return row.projectType ?? "";
-      if (k === "name of tkcs" || k === "name of tkc" || k === "contractor") return row.tkc ?? "";
-      if (k === "type of work" || k === "work type") return row.workType ?? "";
-      if (k === "work progress %" || k === "work progress" || k === "progress %") return row.progress ?? "";
-      if (k.indexOf("eligible") === 0) return row.eligible ?? "";
-      if (k === "stage 1" || k === "stage1") return row.stage1 ?? "";
-      if (k === "stage 2" || k === "stage2") return row.stage2 ?? "";
-      if (k === "stage 3" || k === "stage3") return row.stage3 ?? "";
-      if (k.indexOf("submission target") === 0 || k.indexOf("submission traget") === 0) return row.targets ?? "";
-      if (k === "deadlines" || k === "deadline") return row.deadlines ?? "";
-
-      const extra = row.extraCols || {};
-      if (Object.prototype.hasOwnProperty.call(extra, header)) return extra[header];
-      const matchedKey = Object.keys(extra).find(ek => normKey(ek) === k);
-      return matchedKey ? extra[matchedKey] : "";
-    }
-
-    function renderSummaryCellHtml(header, val) {
-      const k = normKey(header);
-      const s = String(val ?? "");
-      if (k === "sno" || k === "s no" || k === "sr no" || k === "s.no") {
-        return `<td class="p-2.5 font-mono font-bold text-slate-600">${esc(s)}</td>`;
-      }
-      if (k === "district") {
-        return `<td class="p-2.5 font-black text-slate-900">${esc(s)}</td>`;
-      }
-      if (k === "name of tkcs" || k === "name of tkc" || k === "contractor") {
-        return `<td class="p-2.5 font-bold">${esc(s)}</td>`;
-      }
-      if (k === "work progress %" || k === "work progress" || k === "progress %") {
-        return `<td class="p-2.5 font-black text-blue-700">${esc(s)}</td>`;
-      }
-      if (k.indexOf("eligible") === 0) {
-        return `<td class="p-2.5 whitespace-pre-line font-bold text-[11px]">${esc(s)}</td>`;
-      }
-      if (k === "stage 1" || k === "stage 2" || k === "stage 3" || k === "stage1" || k === "stage2" || k === "stage3") {
-        return `<td class="p-2.5 whitespace-pre-line text-[11px]">${esc(s)}</td>`;
-      }
-      if (k.indexOf("submission target") === 0 || k.indexOf("submission traget") === 0) {
-        return `<td class="p-2.5 text-xs">${formatTargetsHtml(s)}</td>`;
-      }
-      if (k === "deadlines" || k === "deadline") {
-        return `<td class="p-2.5">${formatDeadlinesHtml(s)}</td>`;
-      }
-      return `<td class="p-2.5 whitespace-pre-wrap text-[11px] text-slate-800">${esc(s || "-")}</td>`;
-    }
-  
-    function renderSummaryTable() {
-      const rollups = (portalData && portalData.districtRollups) || [];
-      const sumRows = (portalData && portalData.summaryRows) || [];
-      const headers = getSummaryHeadersDynamic(sumRows);
-      const tableWrapCls = mobileViewMode === "cards" ? "hidden md:block fwqi-table-scroll" : "fwqi-table-scroll";
-      const mobileCardsCls = mobileViewMode === "cards" ? "md:hidden space-y-2.5 mb-6" : "hidden";
-  
-      const summaryMobileHtml = sumRows.length ? `
+      const mobileHtml = `
         <div class="${mobileCardsCls}">
-          ${sumRows.map((r, i) => `
-            <details class="border border-slate-300 rounded-2xl bg-slate-50/70 p-3" ${i === 0 ? "open" : ""}>
-              <summary class="cursor-pointer list-none flex items-center justify-between gap-2 text-xs font-black text-slate-900">
-                <span>#${esc(r.sno || i + 1)} · ${esc(r.district || "-")} — ${esc(r.tkc || "-")}</span>
-                <span class="text-blue-700 font-mono">${esc(r.progress || "-")}</span>
-              </summary>
-              <div class="mt-2.5 pt-2 border-t border-slate-200 space-y-1.5 text-[11px]">
-                ${headers.map(h => `<div><span class="font-black text-slate-500">${esc(h)}:</span> <span class="text-slate-900">${esc(String(getSummaryCellValue(r, h) || "-"))}</span></div>`).join("")}
-              </div>
-            </details>
-          `).join("")}
+          ${wipRows.map((entry, i) => {
+            const r = entry.row;
+            const tone = entry.maxDays > 60
+              ? "bg-rose-50 text-rose-800 border-rose-300"
+              : (entry.maxDays > 30 ? "bg-amber-50 text-amber-800 border-amber-300" : "bg-blue-50 text-blue-800 border-blue-200");
+            return `
+              <details class="border border-slate-300 rounded-2xl bg-slate-50/70 p-3" ${i === 0 ? "open" : ""}>
+                <summary class="cursor-pointer list-none flex items-center justify-between gap-2 text-xs font-black text-slate-900">
+                  <span>#${esc(r.sno || i + 1)} · ${esc(r.district || "-")} — ${esc(r.tkc || "-")}</span>
+                  <span class="px-2 py-0.5 rounded-full border text-[10px] font-black ${tone}">${entry.stages.map(x => `${x.stage}: ${x.info.daysLapsed}d`).join(" · ")}</span>
+                </summary>
+                <div class="mt-2.5 pt-2 border-t border-slate-200 space-y-1.5 text-[11px]">
+                  ${headers.map(h => {
+                    const val = getSummaryCellValue(r, h);
+                    const hk = normKey(h);
+                    if (hk === "district") {
+                      return `<div><strong class="text-slate-600">${esc(h)}:</strong> <button data-jump-sheet="${esc(s.sheetId)}" data-jump-dist="${esc(val || "")}" class="font-black text-blue-700 hover:underline cursor-pointer">${esc(String(val || "-"))}</button></div>`;
+                    }
+                    const isStage = hk === "stage 1" || hk === "stage 2" || hk === "stage 3" || hk === "stage1" || hk === "stage2" || hk === "stage3";
+                    return `<div><strong class="text-slate-600">${esc(h)}:</strong> ${isStage ? `<div class="mt-1">${formatStageCellHtml(val)}</div>` : `<span class="text-slate-900">${esc(String(val || "-"))}</span>`}</div>`;
+                  }).join("")}
+                </div>
+              </details>
+            `;
+          }).join("")}
         </div>
-      ` : "";
+      `;
 
-      const summaryRowsHtml = sumRows.length ? `
-        <div class="mb-6">
-          <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">FWQI Summary Tab Rows</h4>
-          ${summaryMobileHtml}
+      sections.push(`
+        <div class="mb-6 last:mb-0">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h4 class="text-sm font-black text-slate-900">${esc(s.label || sData.sheetTitle)}</h4>
+            <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-black">${wipRows.length} WIP District Row(s)</span>
+          </div>
+          ${mobileHtml}
           <div class="${tableWrapCls}">
-            <table data-resize-key="summary_rows" class="text-left">
+            <table data-resize-key="${esc(tKey)}" class="text-left">
               <thead>
                 <tr class="text-[10px] font-black uppercase tracking-wider text-slate-600">
                   ${headers.map(h => `<th class="p-2.5">${esc(h)}</th>`).join("")}
                 </tr>
               </thead>
               <tbody class="text-xs align-top">
-                ${sumRows.map(r => `
-                  <tr>
-                    ${headers.map(h => renderSummaryCellHtml(h, getSummaryCellValue(r, h))).join("")}
-                  </tr>
-                `).join("")}
+                ${wipRows.map(entry => {
+                  const r = entry.row;
+                  return `
+                    <tr>
+                      ${headers.map(h => renderSummaryCellHtml(h, getSummaryCellValue(r, h), s.sheetId)).join("")}
+                    </tr>
+                  `;
+                }).join("")}
               </tbody>
             </table>
           </div>
         </div>
-      ` : `<div class="mb-6 p-4 text-center text-slate-500 text-xs font-bold border border-slate-200 rounded-2xl bg-slate-50">No rows entered in the <strong>FWQI Summary</strong> sheet yet.</div>`;
+      `);
+    });
 
-      const districtOverviewMobileHtml = rollups.length ? `
-        <div class="${mobileCardsCls}">
-          ${rollups.map(r => `
-            <div class="border border-slate-300 rounded-2xl bg-slate-50/70 p-3 space-y-1.5 text-xs">
-              <div class="flex items-center justify-between gap-2">
-                <button data-jump-dist="${esc(r.district)}" class="font-black text-blue-700 hover:underline cursor-pointer">${esc(r.district)}</button>
-                ${statusBadge(r.overallStatus)}
-              </div>
-              <div class="text-[11px] text-slate-700">Feeders: <strong>${esc(r.feederCount)}</strong> · Locations: <strong>${esc(r.locationCount)}</strong> · NCs: <strong>${esc(fmt3(r.totalNCs))}</strong></div>
-              <div>${renderNcChips(r.ncBreakdown)}</div>
-            </div>
-          `).join("")}
-        </div>
-      ` : "";
-  
-      const districtOverviewHtml = `
+    const headerStrip = `
+      <div class="mb-5 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">All-Districts Status Summary</h4>
-          ${districtOverviewMobileHtml}
-          <div class="${tableWrapCls}">
-            <table data-resize-key="district_overview" class="text-left">
-              <thead>
-                <tr class="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                  <th class="p-2.5">District</th><th class="p-2.5">Feeders</th><th class="p-2.5">Locations</th>
-                  <th class="p-2.5">Docs (REC/Site)</th><th class="p-2.5">Site Data</th><th class="p-2.5">Report Team</th>
-                  <th class="p-2.5">NC Breakdown</th><th class="p-2.5">Overall Status</th>
-                </tr>
-              </thead>
-              <tbody class="text-xs">
-                ${rollups.length ? rollups.map(r => `
-                  <tr>
-                    <td class="p-2.5"><button data-jump-dist="${esc(r.district)}" class="font-black text-blue-700 hover:underline cursor-pointer">${esc(r.district)}</button></td>
-                    <td class="p-2.5 font-bold">${esc(r.feederCount)}</td>
-                    <td class="p-2.5 font-bold">${esc(r.locationCount)}</td>
-                    <td class="p-2.5"><span class="font-mono text-[11px] mr-1.5">${esc((r.recChecked || 0) + (r.siteMainChecked || 0))}/${esc((r.recTotal || 0) + (r.siteMainTotal || 0))}</span>${statusBadge(r.docsStatus)}</td>
-                    <td class="p-2.5"><span class="font-mono text-[11px] mr-1.5">${esc(r.siteChecked || 0)}/${esc(r.siteTotal || 0)}</span>${statusBadge(r.siteStatus)}</td>
-                    <td class="p-2.5"><span class="font-mono text-[11px] mr-1.5">${esc(r.reportChecked || 0)}/${esc(r.reportTotal || 0)}</span>${statusBadge(r.reportStatus)}</td>
-                    <td class="p-2.5">${renderNcChips(r.ncBreakdown)}</td>
-                    <td class="p-2.5">${statusBadge(r.overallStatus)}</td>
-                  </tr>
-                `).join("") : `<tr><td colspan="8" class="p-6 text-center text-slate-400 font-bold">No district tabs found.</td></tr>`}
-              </tbody>
-            </table>
-          </div>
+          <div class="text-xs font-black text-amber-900 uppercase tracking-wider">Work in Progress — All Registered Sheets</div>
+          <div class="text-[11px] font-medium text-amber-800">Showing districts where REC Inspection Call (Section 1) is issued but REC Report Submission (Section 6) is still pending. Click any District to open its tab.</div>
         </div>
-      `;
-      return summaryRowsHtml + districtOverviewHtml;
-    }
-  
-    function renderDistrictView(distName) {
-      const d = portalData && portalData.districts && portalData.districts[distName];
-      if (!d) return `<div class="p-6 text-center text-slate-500 text-xs font-bold">District tab not found.</div>`;
-  
-      const headers = d.headers || [];
-      const tableWrapCls = mobileViewMode === "cards" ? "hidden md:block fwqi-table-scroll" : "fwqi-table-scroll";
-      const showRecDocs = hasHeader(headers, ["main documents - rec", "rec office"]);
-      const showSiteMainDocs = hasHeader(headers, ["provided by site / prepared by report team", "main documents - site", "main documents - (deviation sheet"]);
-      const showSanction = hasHeader(headers, ["saction quantity", "sanction quantity"]);
-      const showToInspect = hasHeader(headers, ["to be inspected"]);
-      const showNc = hasHeader(headers, ["count of ncs", "ncs"]);
-      const showFeederDocs = hasHeader(headers, ["hoto", "charging permission"]);
-      const showBoq = hasHeader(headers, ["boq quantity"]);
-      const showInsp = hasHeader(headers, ["inspection quantity"]);
-      const showDev = hasHeader(headers, ["deviation (boq-insp)", "deviation"]);
-      const showSiteData = hasHeader(headers, ["garmin", "sld", "pole schedule", "abstract bill", "documents/ data from site"]);
-      const showReportData = hasHeader(headers, ["autocad", "deviation sheet-length", "deviation sheet-lenght", "data prepared by report team"]);
-  
-      const knownMatchers = [
-        k => ["s no", "sno", "sr no", "status type", "stage", "project type", "division", "name of tkc", "name of tkcs", "contractor", "type of work", "unit", "feeder", "location", "location inspected by", "boq quantity", "inspection quantity", "count of ncs", "ncs"].some(a => k === a || k.indexOf(a) === 0),
-        k => k.indexOf("main documents") === 0 || k.indexOf("documents/ data") === 0 || k.indexOf("data prepared") === 0 || k.indexOf("saction quantity") === 0 || k.indexOf("sanction quantity") === 0 || k.indexOf("to be inspected") === 0 || k.indexOf("deviation") === 0
-      ];
-      const extraCols = getExtraHeaders(headers, knownMatchers);
-  
-      const lc = d.levelCounts || { tkc: 0, work: 0, feeder: 0, location: 0 };
-      const levelStripHtml = `
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-5">
-          <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50/70"><div class="text-[10px] font-black uppercase text-slate-500">TKC Level Rows</div><div class="text-base font-black text-slate-900 mt-0.5">${esc(lc.tkc)}</div></div>
-          <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50/70"><div class="text-[10px] font-black uppercase text-slate-500">Type of Work Rows</div><div class="text-base font-black text-blue-700 mt-0.5">${esc(lc.work)}</div></div>
-          <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50/70"><div class="text-[10px] font-black uppercase text-slate-500">Feeder Level Rows</div><div class="text-base font-black text-indigo-700 mt-0.5">${esc(lc.feeder)}</div></div>
-          <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50/70"><div class="text-[10px] font-black uppercase text-slate-500">Location Level Rows</div><div class="text-base font-black text-emerald-700 mt-0.5">${esc(lc.location)}</div></div>
-        </div>
-      `;
-  
-      const tkcLevelHtml = (d.tkcDocs && d.tkcDocs.length) ? `
-        <div class="mb-6">
-          <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">${esc(distName)} — TKC Level Summary (Docs & Total NCs)</h4>
-          <div class="${tableWrapCls}">
-            <table data-resize-key="tkc_level" class="text-left">
-              <thead>
-                <tr class="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                  <th class="p-2.5">Name of TKC</th>
-                  <th class="p-2.5">Division / Project</th>
-                  ${showRecDocs ? `<th class="p-2.5">Main Docs - REC Office</th>` : ""}
-                  ${showSiteMainDocs ? `<th class="p-2.5">Main Docs - Site / Report</th>` : ""}
-                  ${showNc ? `<th class="p-2.5">TKC Total NCs</th>` : ""}
-                </tr>
-              </thead>
-              <tbody class="text-xs align-top">
-                ${d.tkcDocs.map(td => {
-                  const ncRec = (d.tkcNcSummary || []).find(x => x.tkc === td.tkc);
-                  return `
-                    <tr>
-                      <td class="p-2.5 font-black text-slate-900">${esc(td.tkc)}</td>
-                      <td class="p-2.5 text-[11px] font-semibold text-slate-600">${esc([td.division, td.projectType].filter(Boolean).join(" • ") || "-")}</td>
-                      ${showRecDocs ? `<td class="p-2.5">${renderChecklistBadges(td.recDocs)}</td>` : ""}
-                      ${showSiteMainDocs ? `<td class="p-2.5">${renderChecklistBadges(td.siteMainDocs)}</td>` : ""}
-                      ${showNc ? `<td class="p-2.5">${ncRec ? `${renderNcChips(ncRec.ncBreakdown)}<div class="text-[10px] font-black text-slate-600 mt-1">Sum: ${esc(fmt3(ncRec.ncTotal))}</div>` : `<span class="text-slate-400">0</span>`}</td>` : ""}
-                    </tr>
-                  `;
-                }).join("")}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ` : "";
-  
-      const groups = d.tkcSummary || [];
-      const workLevelHtml = groups.length ? `
-        <div class="mb-6">
-          <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">${esc(distName)} — Type of Work Level Summary (Qty, Progress & Deviation)</h4>
-          <div class="${tableWrapCls}">
-            <table data-resize-key="work_level" class="text-left">
-              <thead>
-                <tr class="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                  <th class="p-2.5">TKC / Type of Work</th>
-                  <th class="p-2.5">Unit</th>
-                  ${showSanction ? `<th class="p-2.5">Sanction Qty</th>` : ""}
-                  ${showToInspect ? `<th class="p-2.5">To Inspect Qty</th>` : ""}
-                  ${(showBoq || showInsp) ? `<th class="p-2.5">Net BOQ / Net Insp.</th>` : ""}
-                  ${(showBoq || showInsp) ? `<th class="p-2.5">Progress % (vs To Inspect)</th>` : ""}
-                  ${showDev ? `<th class="p-2.5">Deviation (BOQ-Insp)</th>` : ""}
-                  <th class="p-2.5">Feeders / Locs</th>
-                  ${showNc ? `<th class="p-2.5">NCs (Work-Wise)</th>` : ""}
-                </tr>
-              </thead>
-              <tbody class="text-xs align-top">
-                ${groups.map(g => {
-                  const toInsp = Number(g.toInspectQty) || 0;
-                  const netBoq = Number(g.derivedBoqQty) || 0;
-                  const netInsp = Number(g.derivedInspQty) || 0;
-  
-                  const boqVsToInspPct = pctRatio(netBoq, toInsp);
-                  const inspVsToInspPct = pctRatio(netInsp, toInsp);
-  
-                  const devQty = Math.round((netBoq - netInsp) * 1000) / 1000;
-                  const devPct = pctRatio(devQty, netBoq);
-                  const devCls = devQty < 0 ? "text-rose-700" : (devQty > 0 ? "text-amber-700" : "text-slate-600");
-  
-                  return `
-                    <tr>
-                      <td class="p-2.5"><div class="font-black text-slate-900">${esc(g.tkc)}</div><div class="text-[11px] font-bold text-blue-700">${esc(g.workType)}</div></td>
-                      <td class="p-2.5 font-semibold">${esc(g.unit || "-")}</td>
-                      ${showSanction ? `<td class="p-2.5 font-mono font-bold">${esc(fmt3(g.sanctionQty))}</td>` : ""}
-                      ${showToInspect ? `<td class="p-2.5 font-mono font-bold">${esc(fmt3(toInsp))}</td>` : ""}
-                      ${(showBoq || showInsp) ? `
-                        <td class="p-2.5 font-mono text-[11px]">
-                          ${showBoq ? `<div>BOQ: <strong class="text-slate-900">${esc(fmt3(netBoq))}</strong></div>` : ""}
-                          ${showInsp ? `<div>Insp: <strong class="text-emerald-700">${esc(fmt3(netInsp))}</strong></div>` : ""}
-                        </td>
-                      ` : ""}
-                      ${(showBoq || showInsp) ? `
-                        <td class="p-2.5">
-                          ${renderProgressBar("BOQ / To Insp", boqVsToInspPct)}
-                          ${renderProgressBar("Insp / To Insp", inspVsToInspPct)}
-                        </td>
-                      ` : ""}
-                      ${showDev ? `
-                        <td class="p-2.5 font-mono text-[11px] font-black ${devCls}">
-                          <div>${esc(fmtSigned3(devQty))} ${esc(g.unit || "")}</div>
-                          <div>(${esc(devPct === null ? "NA" : `${devPct.toFixed(2)}%`)})</div>
-                        </td>
-                      ` : ""}
-                      <td class="p-2.5 text-[11px] font-bold">${esc(g.feederCount)} feeders / ${esc(g.locationCount)} locs</td>
-                      ${showNc ? `<td class="p-2.5">${renderNcChips(g.ncBreakdown)}</td>` : ""}
-                    </tr>
-                  `;
-                }).join("")}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ` : "";
-  
-      const feeders = d.feederSummary || [];
-      const feederLevelHtml = feeders.length ? `
-        <div class="mb-6">
-          <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">${esc(distName)} — Feeder Level Summary</h4>
-          <div class="${tableWrapCls}">
-            <table data-resize-key="feeder_level" class="text-left">
-              <thead>
-                <tr class="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                  <th class="p-2.5">Feeder</th><th class="p-2.5">TKC / Work</th><th class="p-2.5">Locations</th>
-                  ${showFeederDocs ? `<th class="p-2.5">HOTO / Charging</th>` : ""}
-                  <th class="p-2.5">Site Data ☑</th><th class="p-2.5">Report Team ☑</th>
-                </tr>
-              </thead>
-              <tbody class="text-xs align-top">
-                ${feeders.map(f => `
-                  <tr>
-                    <td class="p-2.5 font-black text-slate-900">${esc(f.feeder)}</td>
-                    <td class="p-2.5 text-[11px]"><div class="font-bold">${esc(f.tkc)}</div><div class="text-blue-700">${esc(f.workType)}</div></td>
-                    <td class="p-2.5 font-bold">${esc(f.locationCount)}</td>
-                    ${showFeederDocs ? `<td class="p-2.5">${renderChecklistBadges(f.feederDocs)}</td>` : ""}
-                    <td class="p-2.5 font-black">${esc(f.siteChecked)}/${esc(f.siteTotal)}</td>
-                    <td class="p-2.5 font-black">${esc(f.reportChecked)}/${esc(f.reportTotal)}</td>
-                  </tr>
-                `).join("")}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ` : "";
-  
-      const rowsHtml = d.rows && d.rows.length ? `
-        <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">Location Level Summary</h4>
+        <div class="px-3 py-1 rounded-xl bg-amber-600 text-white text-xs font-black">${totalWipRows} WIP Row(s)</div>
+      </div>
+    `;
+
+    return headerStrip + (sections.length ? sections.join("") : `<div class="p-8 text-center text-slate-500 text-xs font-bold border border-slate-200 rounded-2xl bg-slate-50">No Work in Progress stages found across registered sheets.</div>`);
+  }
+
+  function renderSummaryTable() {
+    const rollups = (portalData && portalData.districtRollups) || [];
+    const sumRows = (portalData && portalData.summaryRows) || [];
+    const headers = getSummaryHeadersDynamic(sumRows, portalData);
+    const tableWrapCls = mobileViewMode === "cards" ? "hidden md:block fwqi-table-scroll" : "fwqi-table-scroll";
+    const mobileCardsCls = mobileViewMode === "cards" ? "md:hidden space-y-2.5 mb-6" : "hidden";
+
+    const summaryMobileHtml = sumRows.length ? `
+      <div class="${mobileCardsCls}">
+        ${sumRows.map((r, i) => `
+          <details class="border border-slate-300 rounded-2xl bg-slate-50/70 p-3" ${i === 0 ? "open" : ""}>
+            <summary class="cursor-pointer list-none flex items-center justify-between gap-2 text-xs font-black text-slate-900">
+              <span>#${esc(r.sno || i + 1)} · ${esc(r.district || "-")} — ${esc(r.tkc || "-")}</span>
+              <span class="text-blue-700 font-mono">${esc(r.progress || "-")}</span>
+            </summary>
+            <div class="mt-2.5 pt-2 border-t border-slate-200 space-y-1.5 text-[11px]">
+              ${headers.map(h => {
+                const val = getSummaryCellValue(r, h);
+                const hk = normKey(h);
+                if (hk === "district") {
+                  return `<div><strong class="text-slate-600">${esc(h)}:</strong> <button data-jump-sheet="${esc(currentSheetId)}" data-jump-dist="${esc(val || "")}" class="font-black text-blue-700 hover:underline cursor-pointer">${esc(String(val || "-"))}</button></div>`;
+                }
+                const isStage = hk === "stage 1" || hk === "stage 2" || hk === "stage 3" || hk === "stage1" || hk === "stage2" || hk === "stage3";
+                return `<div><strong class="text-slate-600">${esc(h)}:</strong> ${isStage ? `<div class="mt-1">${formatStageCellHtml(val)}</div>` : `<span class="text-slate-900">${esc(String(val || "-"))}</span>`}</div>`;
+              }).join("")}
+            </div>
+          </details>
+        `).join("")}
+      </div>
+    ` : "";
+
+    const summaryRowsHtml = sumRows.length ? `
+      <div class="mb-6">
+        <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">FWQI Summary Tab Rows</h4>
+        ${summaryMobileHtml}
         <div class="${tableWrapCls}">
-          <table data-resize-key="location_level" class="text-left">
+          <table data-resize-key="summary_rows" class="text-left">
             <thead>
               <tr class="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                <th class="p-2.5">TKC / Work</th>
-                <th class="p-2.5">Stage / Inspected By</th>
-                <th class="p-2.5">Feeder / Location</th>
-                ${(showBoq || showInsp) ? `<th class="p-2.5">BOQ / Insp. Qty</th>` : ""}
-                ${showDev ? `<th class="p-2.5">Deviation (BOQ-Insp)</th>` : ""}
-                ${showSiteData ? `<th class="p-2.5">Site Data (GARMIN/SLD/Pole/Bill)</th>` : ""}
-                ${showReportData ? `<th class="p-2.5">Report Team (AutoCAD/Dev)</th>` : ""}
-                ${extraCols.map(h => `<th class="p-2.5">${esc(h)}</th>`).join("")}
+                ${headers.map(h => `<th class="p-2.5">${esc(h)}</th>`).join("")}
               </tr>
             </thead>
             <tbody class="text-xs align-top">
-              ${d.rows.map(r => {
-                const boq = Number(r.boqQty) || 0;
-                const insp = Number(r.inspQty) || 0;
-                const devNum = Math.round((boq - insp) * 1000) / 1000;
-                const extraMap = r.extraCols || {};
+              ${sumRows.map(r => `
+                <tr>
+                  ${headers.map(h => renderSummaryCellHtml(h, getSummaryCellValue(r, h), currentSheetId)).join("")}
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    ` : `<div class="mb-6 p-4 text-center text-slate-500 text-xs font-bold border border-slate-200 rounded-2xl bg-slate-50">No rows entered in the <strong>FWQI Summary</strong> sheet yet.</div>`;
+
+    const districtOverviewMobileHtml = rollups.length ? `
+      <div class="${mobileCardsCls}">
+        ${rollups.map(r => `
+          <div class="border border-slate-300 rounded-2xl bg-slate-50/70 p-3 space-y-1.5 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <button data-jump-sheet="${esc(currentSheetId)}" data-jump-dist="${esc(r.district)}" class="font-black text-blue-700 hover:underline cursor-pointer">${esc(r.district)}</button>
+              ${statusBadge(r.overallStatus)}
+            </div>
+            <div class="text-[11px] text-slate-700">Feeders: <strong>${esc(r.feederCount)}</strong> · Locations: <strong>${esc(r.locationCount)}</strong> · NCs: <strong>${esc(fmt3(r.totalNCs))}</strong></div>
+            <div>${renderNcChips(r.ncBreakdown)}</div>
+          </div>
+        `).join("")}
+      </div>
+    ` : "";
+
+    const districtOverviewHtml = `
+      <div>
+        <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">All-Districts Status Summary</h4>
+        ${districtOverviewMobileHtml}
+        <div class="${tableWrapCls}">
+          <table data-resize-key="district_overview" class="text-left">
+            <thead>
+              <tr class="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                <th class="p-2.5">District</th><th class="p-2.5">Feeders</th><th class="p-2.5">Locations</th>
+                <th class="p-2.5">Docs (REC/Site)</th><th class="p-2.5">Site Data</th><th class="p-2.5">Report Team</th>
+                <th class="p-2.5">NC Breakdown</th><th class="p-2.5">Overall Status</th>
+              </tr>
+            </thead>
+            <tbody class="text-xs">
+              ${rollups.length ? rollups.map(r => `
+                <tr>
+                  <td class="p-2.5"><button data-jump-sheet="${esc(currentSheetId)}" data-jump-dist="${esc(r.district)}" class="font-black text-blue-700 hover:underline cursor-pointer">${esc(r.district)}</button></td>
+                  <td class="p-2.5 font-bold">${esc(r.feederCount)}</td>
+                  <td class="p-2.5 font-bold">${esc(r.locationCount)}</td>
+                  <td class="p-2.5"><span class="font-mono text-[11px] mr-1.5">${esc((r.recChecked || 0) + (r.siteMainChecked || 0))}/${esc((r.recTotal || 0) + (r.siteMainTotal || 0))}</span>${statusBadge(r.docsStatus)}</td>
+                  <td class="p-2.5"><span class="font-mono text-[11px] mr-1.5">${esc(r.siteChecked || 0)}/${esc(r.siteTotal || 0)}</span>${statusBadge(r.siteStatus)}</td>
+                  <td class="p-2.5"><span class="font-mono text-[11px] mr-1.5">${esc(r.reportChecked || 0)}/${esc(r.reportTotal || 0)}</span>${statusBadge(r.reportStatus)}</td>
+                  <td class="p-2.5">${renderNcChips(r.ncBreakdown)}</td>
+                  <td class="p-2.5">${statusBadge(r.overallStatus)}</td>
+                </tr>
+              `).join("") : `<tr><td colspan="8" class="p-6 text-center text-slate-400 font-bold">No district tabs found.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    return summaryRowsHtml + districtOverviewHtml;
+  }
+
+  function renderDistrictView(distName) {
+    const d = portalData && portalData.districts && portalData.districts[distName];
+    if (!d) return `<div class="p-6 text-center text-slate-500 text-xs font-bold">District tab not found.</div>`;
+
+    const headers = d.headers || [];
+    const tableWrapCls = mobileViewMode === "cards" ? "hidden md:block fwqi-table-scroll" : "fwqi-table-scroll";
+    const showRecDocs = hasHeader(headers, ["main documents - rec", "rec office"]);
+    const showSiteMainDocs = hasHeader(headers, ["provided by site / prepared by report team", "main documents - site", "main documents - (deviation sheet"]);
+    const showSanction = hasHeader(headers, ["saction quantity", "sanction quantity"]);
+    const showToInspect = hasHeader(headers, ["to be inspected"]);
+    const showNc = hasHeader(headers, ["count of ncs", "ncs"]);
+    const showFeederDocs = hasHeader(headers, ["hoto", "charging permission"]);
+    const showBoq = hasHeader(headers, ["boq quantity"]);
+    const showInsp = hasHeader(headers, ["inspection quantity"]);
+    const showDev = hasHeader(headers, ["deviation (boq-insp)", "deviation"]);
+    const showSiteData = hasHeader(headers, ["garmin", "sld", "pole schedule", "abstract bill", "documents/ data from site"]);
+    const showReportData = hasHeader(headers, ["autocad", "deviation sheet-length", "deviation sheet-lenght", "data prepared by report team"]);
+
+    const knownMatchers = [
+      k => ["s no", "sno", "sr no", "status type", "stage", "project type", "division", "name of tkc", "name of tkcs", "contractor", "type of work", "unit", "feeder", "location", "location inspected by", "boq quantity", "inspection quantity", "count of ncs", "ncs"].some(a => k === a || k.indexOf(a) === 0),
+      k => k.indexOf("main documents") === 0 || k.indexOf("documents/ data") === 0 || k.indexOf("data prepared") === 0 || k.indexOf("saction quantity") === 0 || k.indexOf("sanction quantity") === 0 || k.indexOf("to be inspected") === 0 || k.indexOf("deviation") === 0
+    ];
+    const extraCols = getExtraHeaders(headers, knownMatchers);
+
+    const lc = d.levelCounts || { tkc: 0, work: 0, feeder: 0, location: 0 };
+    const levelStripHtml = `
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-5">
+        <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50/70"><div class="text-[10px] font-black uppercase text-slate-500">TKC Level Rows</div><div class="text-base font-black text-slate-900 mt-0.5">${esc(lc.tkc)}</div></div>
+        <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50/70"><div class="text-[10px] font-black uppercase text-slate-500">Type of Work Rows</div><div class="text-base font-black text-blue-700 mt-0.5">${esc(lc.work)}</div></div>
+        <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50/70"><div class="text-[10px] font-black uppercase text-slate-500">Feeder Level Rows</div><div class="text-base font-black text-indigo-700 mt-0.5">${esc(lc.feeder)}</div></div>
+        <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50/70"><div class="text-[10px] font-black uppercase text-slate-500">Location Level Rows</div><div class="text-base font-black text-emerald-700 mt-0.5">${esc(lc.location)}</div></div>
+      </div>
+    `;
+
+    const tkcLevelHtml = (d.tkcDocs && d.tkcDocs.length) ? `
+      <div class="mb-6">
+        <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">${esc(distName)} — TKC Level Summary (Docs & Total NCs)</h4>
+        <div class="${tableWrapCls}">
+          <table data-resize-key="tkc_level" class="text-left">
+            <thead>
+              <tr class="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                <th class="p-2.5">Name of TKC</th>
+                <th class="p-2.5">Division / Project</th>
+                ${showRecDocs ? `<th class="p-2.5">Main Docs - REC Office</th>` : ""}
+                ${showSiteMainDocs ? `<th class="p-2.5">Main Docs - Site / Report</th>` : ""}
+                ${showNc ? `<th class="p-2.5">TKC Total NCs</th>` : ""}
+              </tr>
+            </thead>
+            <tbody class="text-xs align-top">
+              ${d.tkcDocs.map(td => {
+                const ncRec = (d.tkcNcSummary || []).find(x => x.tkc === td.tkc);
                 return `
                   <tr>
-                    <td class="p-2.5"><div class="font-black text-slate-900">${esc(r.tkc)}</div><div class="text-[11px] text-blue-700 font-bold">${esc(r.workType)}</div></td>
-                    <td class="p-2.5 text-[11px]"><div class="font-bold text-slate-800">${esc(r.stage || "-")}</div><div class="text-slate-500">${esc(r.inspectedBy || "-")}</div></td>
-                    <td class="p-2.5"><div class="font-bold text-slate-800">${esc(r.feeder || "-")}</div><div class="text-[11px] text-slate-500">${esc(r.location || "-")}</div></td>
-                    ${(showBoq || showInsp) ? `
-                      <td class="p-2.5 text-[11px] font-mono font-semibold">
-                        ${showBoq ? `<div>BOQ: <strong>${esc(fmt3(boq))}</strong> ${esc(r.unit || "")}</div>` : ""}
-                        ${showInsp ? `<div>Insp: <strong class="text-emerald-700">${esc(fmt3(insp))}</strong></div>` : ""}
-                      </td>
-                    ` : ""}
-                    ${showDev ? `<td class="p-2.5 font-mono text-xs font-black text-slate-800">${esc(fmt3(devNum))}</td>` : ""}
-                    ${showSiteData ? `<td class="p-2.5">${renderChecklistBadges(r.siteData)}</td>` : ""}
-                    ${showReportData ? `<td class="p-2.5">${renderChecklistBadges(r.reportData)}</td>` : ""}
-                    ${extraCols.map(h => `<td class="p-2.5 text-[11px] text-slate-700">${esc(extraMap[h] || "-")}</td>`).join("")}
+                    <td class="p-2.5 font-black text-slate-900">${esc(td.tkc)}</td>
+                    <td class="p-2.5 text-[11px] font-semibold text-slate-600">${esc([td.division, td.projectType].filter(Boolean).join(" • ") || "-")}</td>
+                    ${showRecDocs ? `<td class="p-2.5">${renderChecklistBadges(td.recDocs)}</td>` : ""}
+                    ${showSiteMainDocs ? `<td class="p-2.5">${renderChecklistBadges(td.siteMainDocs)}</td>` : ""}
+                    ${showNc ? `<td class="p-2.5">${ncRec ? `${renderNcChips(ncRec.ncBreakdown)}<div class="text-[10px] font-black text-slate-600 mt-1">Sum: ${esc(fmt3(ncRec.ncTotal))}</div>` : `<span class="text-slate-400">0</span>`}</td>` : ""}
                   </tr>
                 `;
               }).join("")}
             </tbody>
           </table>
         </div>
-      ` : `<div class="p-8 text-center text-slate-500 text-xs font-bold">No <strong>Location Level</strong> rows entered in the <strong>${esc(distName)}</strong> tab yet.</div>`;
-  
-      return levelStripHtml + tkcLevelHtml + workLevelHtml + feederLevelHtml + rowsHtml;
+      </div>
+    ` : "";
+
+    const groups = d.tkcSummary || [];
+    const workLevelHtml = groups.length ? `
+      <div class="mb-6">
+        <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">${esc(distName)} — Type of Work Level Summary (Qty, Progress & Deviation)</h4>
+        <div class="${tableWrapCls}">
+          <table data-resize-key="work_level" class="text-left">
+            <thead>
+              <tr class="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                <th class="p-2.5">TKC / Type of Work</th>
+                <th class="p-2.5">Unit</th>
+                ${showSanction ? `<th class="p-2.5">Sanction Qty</th>` : ""}
+                ${showToInspect ? `<th class="p-2.5">To Inspect Qty</th>` : ""}
+                ${(showBoq || showInsp) ? `<th class="p-2.5">Net BOQ / Net Insp.</th>` : ""}
+                ${(showBoq || showInsp) ? `<th class="p-2.5">Progress % (vs To Inspect)</th>` : ""}
+                ${showDev ? `<th class="p-2.5">Deviation (BOQ-Insp)</th>` : ""}
+                <th class="p-2.5">Feeders / Locs</th>
+                ${showNc ? `<th class="p-2.5">NCs (Work-Wise)</th>` : ""}
+              </tr>
+            </thead>
+            <tbody class="text-xs align-top">
+              ${groups.map(g => {
+                const toInsp = Number(g.toInspectQty) || 0;
+                const netBoq = Number(g.derivedBoqQty) || 0;
+                const netInsp = Number(g.derivedInspQty) || 0;
+
+                const boqVsToInspPct = pctRatio(netBoq, toInsp);
+                const inspVsToInspPct = pctRatio(netInsp, toInsp);
+
+                const devQty = Math.round((netBoq - netInsp) * 1000) / 1000;
+                const devPct = pctRatio(devQty, netBoq);
+                const devCls = devQty < 0 ? "text-rose-700" : (devQty > 0 ? "text-amber-700" : "text-slate-600");
+
+                return `
+                  <tr>
+                    <td class="p-2.5"><div class="font-black text-slate-900">${esc(g.tkc)}</div><div class="text-[11px] font-bold text-blue-700">${esc(g.workType)}</div></td>
+                    <td class="p-2.5 font-semibold">${esc(g.unit || "-")}</td>
+                    ${showSanction ? `<td class="p-2.5 font-mono font-bold">${esc(fmt3(g.sanctionQty))}</td>` : ""}
+                    ${showToInspect ? `<td class="p-2.5 font-mono font-bold">${esc(fmt3(toInsp))}</td>` : ""}
+                    ${(showBoq || showInsp) ? `
+                      <td class="p-2.5 font-mono text-[11px]">
+                        ${showBoq ? `<div>BOQ: <strong class="text-slate-900">${esc(fmt3(netBoq))}</strong></div>` : ""}
+                        ${showInsp ? `<div>Insp: <strong class="text-emerald-700">${esc(fmt3(netInsp))}</strong></div>` : ""}
+                      </td>
+                    ` : ""}
+                    ${(showBoq || showInsp) ? `
+                      <td class="p-2.5">
+                        ${renderProgressBar("BOQ / To Insp", boqVsToInspPct)}
+                        ${renderProgressBar("Insp / To Insp", inspVsToInspPct)}
+                      </td>
+                    ` : ""}
+                    ${showDev ? `
+                      <td class="p-2.5 font-mono text-[11px] font-black ${devCls}">
+                        <div>${esc(fmtSigned3(devQty))} ${esc(g.unit || "")}</div>
+                        <div>(${esc(devPct === null ? "NA" : `${devPct.toFixed(2)}%`)})</div>
+                      </td>
+                    ` : ""}
+                    <td class="p-2.5 text-[11px] font-bold">${esc(g.feederCount)} feeders / ${esc(g.locationCount)} locs</td>
+                    ${showNc ? `<td class="p-2.5">${renderNcChips(g.ncBreakdown)}</td>` : ""}
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    ` : "";
+
+    const feeders = d.feederSummary || [];
+    const feederLevelHtml = feeders.length ? `
+      <div class="mb-6">
+        <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">${esc(distName)} — Feeder Level Summary</h4>
+        <div class="${tableWrapCls}">
+          <table data-resize-key="feeder_level" class="text-left">
+            <thead>
+              <tr class="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                <th class="p-2.5">Feeder</th><th class="p-2.5">TKC / Work</th><th class="p-2.5">Locations</th>
+                ${showFeederDocs ? `<th class="p-2.5">HOTO / Charging</th>` : ""}
+                <th class="p-2.5">Site Data ☑</th><th class="p-2.5">Report Team ☑</th>
+              </tr>
+            </thead>
+            <tbody class="text-xs align-top">
+              ${feeders.map(f => `
+                <tr>
+                  <td class="p-2.5 font-black text-slate-900">${esc(f.feeder)}</td>
+                  <td class="p-2.5 text-[11px]"><div class="font-bold">${esc(f.tkc)}</div><div class="text-blue-700">${esc(f.workType)}</div></td>
+                  <td class="p-2.5 font-bold">${esc(f.locationCount)}</td>
+                  ${showFeederDocs ? `<td class="p-2.5">${renderChecklistBadges(f.feederDocs)}</td>` : ""}
+                  <td class="p-2.5 font-black">${esc(f.siteChecked)}/${esc(f.siteTotal)}</td>
+                  <td class="p-2.5 font-black">${esc(f.reportChecked)}/${esc(f.reportTotal)}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    ` : "";
+
+    const rowsHtml = d.rows && d.rows.length ? `
+      <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">Location Level Summary</h4>
+      <div class="${tableWrapCls}">
+        <table data-resize-key="location_level" class="text-left">
+          <thead>
+            <tr class="text-[10px] font-black uppercase tracking-wider text-slate-600">
+              <th class="p-2.5">TKC / Work</th>
+              <th class="p-2.5">Stage / Inspected By</th>
+              <th class="p-2.5">Feeder / Location</th>
+              ${(showBoq || showInsp) ? `<th class="p-2.5">BOQ / Insp. Qty</th>` : ""}
+              ${showDev ? `<th class="p-2.5">Deviation (BOQ-Insp)</th>` : ""}
+              ${showSiteData ? `<th class="p-2.5">Site Data (GARMIN/SLD/Pole/Bill)</th>` : ""}
+              ${showReportData ? `<th class="p-2.5">Report Team (AutoCAD/Dev)</th>` : ""}
+              ${extraCols.map(h => `<th class="p-2.5">${esc(h)}</th>`).join("")}
+            </tr>
+          </thead>
+          <tbody class="text-xs align-top">
+            ${d.rows.map(r => {
+              const boq = Number(r.boqQty) || 0;
+              const insp = Number(r.inspQty) || 0;
+              const devNum = Math.round((boq - insp) * 1000) / 1000;
+              const extraMap = r.extraCols || {};
+              return `
+                <tr>
+                  <td class="p-2.5"><div class="font-black text-slate-900">${esc(r.tkc)}</div><div class="text-[11px] text-blue-700 font-bold">${esc(r.workType)}</div></td>
+                  <td class="p-2.5 text-[11px]"><div class="font-bold text-slate-800">${esc(r.stage || "-")}</div><div class="text-slate-500">${esc(r.inspectedBy || "-")}</div></td>
+                  <td class="p-2.5"><div class="font-bold text-slate-800">${esc(r.feeder || "-")}</div><div class="text-[11px] text-slate-500">${esc(r.location || "-")}</div></td>
+                  ${(showBoq || showInsp) ? `
+                    <td class="p-2.5 text-[11px] font-mono font-semibold">
+                      ${showBoq ? `<div>BOQ: <strong>${esc(fmt3(boq))}</strong> ${esc(r.unit || "")}</div>` : ""}
+                      ${showInsp ? `<div>Insp: <strong class="text-emerald-700">${esc(fmt3(insp))}</strong></div>` : ""}
+                    </td>
+                  ` : ""}
+                  ${showDev ? `<td class="p-2.5 font-mono text-xs font-black text-slate-800">${esc(fmt3(devNum))}</td>` : ""}
+                  ${showSiteData ? `<td class="p-2.5">${renderChecklistBadges(r.siteData)}</td>` : ""}
+                  ${showReportData ? `<td class="p-2.5">${renderChecklistBadges(r.reportData)}</td>` : ""}
+                  ${extraCols.map(h => `<td class="p-2.5 text-[11px] text-slate-700">${esc(extraMap[h] || "-")}</td>`).join("")}
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    ` : `<div class="p-8 text-center text-slate-500 text-xs font-bold">No <strong>Location Level</strong> rows entered in the <strong>${esc(distName)}</strong> tab yet.</div>`;
+
+    return levelStripHtml + tkcLevelHtml + workLevelHtml + feederLevelHtml + rowsHtml;
+  }
+
+  function bindDistrictJumpLinks(container) {
+    if (!container) return;
+    container.querySelectorAll("[data-jump-dist]").forEach(btn => {
+      btn.onclick = (e) => {
+        e.preventDefault();
+        navigateToDistrict(btn.dataset.jumpSheet || currentSheetId, btn.dataset.jumpDist);
+      };
+    });
+  }
+
+  function renderActiveContent() {
+    const area = document.getElementById("fwqi-content-area");
+    if (!area) return;
+    if (activeTab === "wip") {
+      area.innerHTML = renderWipAllSheetsView();
+      bindDistrictJumpLinks(area);
+    } else if (activeTab === "summary") {
+      area.innerHTML = renderSummaryTable();
+      bindDistrictJumpLinks(area);
+    } else if (activeTab.startsWith("dist:")) {
+      area.innerHTML = renderDistrictView(activeTab.slice(5));
     }
-  
-    function renderActiveContent() {
-      const area = document.getElementById("fwqi-content-area");
-      if (!area) return;
-      if (activeTab === "summary") {
-        area.innerHTML = renderSummaryTable();
-        area.querySelectorAll("[data-jump-dist]").forEach(btn => {
-          btn.onclick = () => { activeTab = "dist:" + btn.dataset.jumpDist; renderTabs(); renderActiveContent(); };
-        });
-      } else if (activeTab.startsWith("dist:")) {
-        area.innerHTML = renderDistrictView(activeTab.slice(5));
-      }
-      initResizableTables(area);
-      if (window.lucide) lucide.createIcons();
+    initResizableTables(area);
+    if (window.lucide) lucide.createIcons();
+  }
+
+  async function loadPortalData(sheetId, force) {
+    const api = getApiUrl();
+    const area = document.getElementById("fwqi-content-area");
+    if (!api) {
+      area.innerHTML = `<div class="p-6 bg-amber-50 border border-amber-200 rounded-2xl text-amber-900 text-xs font-bold">Set <code>FWQI_API_URL</code> in <code>index.html</code> to your deployed <code>FwqiPortalApi.gs</code> Web App URL.</div>`;
+      return;
     }
-  
-    async function loadPortalData(sheetId, force) {
-      const api = getApiUrl();
-      const area = document.getElementById("fwqi-content-area");
-      if (!api) {
-        area.innerHTML = `<div class="p-6 bg-amber-50 border border-amber-200 rounded-2xl text-amber-900 text-xs font-bold">Set <code>FWQI_API_URL</code> in <code>index.html</code> to your deployed <code>FwqiPortalApi.gs</code> Web App URL.</div>`;
-        return;
-      }
-      document.getElementById("fwqi-sync-lbl").textContent = "Syncing...";
-      try {
-        const url = `${api}?action=getPortalData&sheetId=${encodeURIComponent(sheetId)}${force ? "&refresh=1" : ""}`;
-        const res = await fetch(url);
-        const data = await res.json();
-        if (!data.success) throw new Error(data.error || "Failed to load sheet.");
-        portalData = data;
-        currentSheetId = data.sheetId;
-        document.getElementById("fwqi-title").textContent = data.sheetTitle || "FWQI Dashboard";
-        document.getElementById("fwqi-sync-lbl").textContent = "Last synced: " + (data.lastSynced || "-");
-        document.getElementById("fwqi-open-link").href = data.sheetUrl || "#";
-        const sel = document.getElementById("fwqi-sheet-sel");
-        sel.innerHTML = (data.sheets || []).map(s => `<option value="${esc(s.sheetId)}" ${s.sheetId === currentSheetId ? "selected" : ""}>${esc(s.label)}</option>`).join("");
-        renderKpis(); renderTabs(); renderActiveContent();
-      } catch (e) {
-        document.getElementById("fwqi-sync-lbl").textContent = "Sync error";
-        area.innerHTML = `<div class="p-6 text-rose-700 text-xs font-bold">Error: ${esc(e.message)}</div>`;
-      }
+    document.getElementById("fwqi-sync-lbl").textContent = "Syncing...";
+    try {
+      const url = `${api}?action=getPortalData&sheetId=${encodeURIComponent(sheetId)}${force ? "&refresh=1" : ""}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || "Failed to load sheet.");
+      portalData = data;
+      currentSheetId = data.sheetId;
+      allSheetsCache[currentSheetId] = data;
+      document.getElementById("fwqi-title").textContent = data.sheetTitle || "FWQI Dashboard";
+      document.getElementById("fwqi-sync-lbl").textContent = "Last synced: " + (data.lastSynced || "-");
+      document.getElementById("fwqi-open-link").href = data.sheetUrl || "#";
+      const sel = document.getElementById("fwqi-sheet-sel");
+      sel.innerHTML = (data.sheets || []).map(s => `<option value="${esc(s.sheetId)}" ${s.sheetId === currentSheetId ? "selected" : ""}>${esc(s.label)}</option>`).join("");
+      renderKpis(); renderTabs(); renderActiveContent();
+    } catch (e) {
+      document.getElementById("fwqi-sync-lbl").textContent = "Sync error";
+      area.innerHTML = `<div class="p-6 text-rose-700 text-xs font-bold">Error: ${esc(e.message)}</div>`;
     }
-  
-    document.getElementById("fwqi-sheet-sel").onchange = (e) => { activeTab = "summary"; loadPortalData(e.target.value, false); };
-    document.getElementById("fwqi-refresh-btn").onclick = () => loadPortalData(currentSheetId, true);
-    document.getElementById("fwqi-shrink-all-btn").onclick = () => adjustAllTableWidths(-WIDTH_STEP);
-    document.getElementById("fwqi-grow-all-btn").onclick = () => adjustAllTableWidths(WIDTH_STEP);
-    document.getElementById("fwqi-reset-widths-btn").onclick = () => { clearSavedWidths(); renderActiveContent(); };
-    document.getElementById("fwqi-mobile-mode-btn").onclick = (e) => {
-      mobileViewMode = mobileViewMode === "cards" ? "table" : "cards";
-      e.currentTarget.textContent = mobileViewMode === "cards" ? "View: Cards" : "View: Table";
-      renderActiveContent();
-    };
-  
-    const modal = document.getElementById("fwqi-add-modal");
-    document.getElementById("fwqi-add-btn").onclick = () => { document.getElementById("fwqi-add-err").textContent = ""; modal.classList.remove("hidden"); };
-    document.getElementById("fwqi-add-cancel").onclick = () => modal.classList.add("hidden");
-    document.getElementById("fwqi-add-save").onclick = async () => {
-      const newId = document.getElementById("fwqi-new-id").value.trim();
-      const label = document.getElementById("fwqi-new-label").value.trim();
-      const errEl = document.getElementById("fwqi-add-err");
-      if (!newId) { errEl.textContent = "Enter a valid Google Sheet ID."; return; }
-      try {
-        const res = await fetch(getApiUrl(), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "addSheet", sheetId: newId, label }) });
-        const json = await res.json();
-        if (!json.success) throw new Error(json.error || "Could not add sheet.");
-        modal.classList.add("hidden");
-        document.getElementById("fwqi-new-id").value = "";
-        document.getElementById("fwqi-new-label").value = "";
-        activeTab = "summary";
-        loadPortalData(newId, true);
-      } catch (e) { errEl.textContent = e.message; }
-    };
-  
-    document.getElementById("fwqi-ai-btn").onclick = async () => {
-      const inp = document.getElementById("fwqi-ai-input");
-      const box = document.getElementById("fwqi-ai-answer");
-      const q = inp.value.trim();
-      if (!q) return;
-      box.classList.remove("hidden");
-      box.textContent = "Analyzing live sheet data...";
-      try {
-        const res = await fetch(getApiUrl(), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "askAi", sheetId: currentSheetId, query: q }) });
-        const json = await res.json();
-        if (!json.success) throw new Error(json.error || "AI query failed.");
-        box.textContent = json.answer;
-      } catch (e) { box.textContent = "Error: " + e.message; }
-    };
-  
-    loadPortalData(DEFAULT_ID, false);
-  })();
-  </script>
+  }
+
+  document.getElementById("fwqi-sheet-sel").onchange = (e) => { activeTab = "summary"; loadPortalData(e.target.value, false); };
+  document.getElementById("fwqi-refresh-btn").onclick = () => {
+    if (activeTab === "wip") {
+      allSheetsCache = {};
+      loadAllSheetsForWip(true);
+    } else {
+      loadPortalData(currentSheetId, true);
+    }
+  };
+  document.getElementById("fwqi-shrink-all-btn").onclick = () => adjustAllTableWidths(-WIDTH_STEP);
+  document.getElementById("fwqi-grow-all-btn").onclick = () => adjustAllTableWidths(WIDTH_STEP);
+  document.getElementById("fwqi-reset-widths-btn").onclick = () => { clearSavedWidths(); renderActiveContent(); };
+  document.getElementById("fwqi-mobile-mode-btn").onclick = (e) => {
+    mobileViewMode = mobileViewMode === "cards" ? "table" : "cards";
+    e.currentTarget.textContent = mobileViewMode === "cards" ? "View: Cards" : "View: Table";
+    renderActiveContent();
+  };
+
+  document.getElementById("fwqi-ai-btn").onclick = async () => {
+    const inp = document.getElementById("fwqi-ai-input");
+    const box = document.getElementById("fwqi-ai-answer");
+    const q = inp.value.trim();
+    if (!q) return;
+    box.classList.remove("hidden");
+    box.textContent = "Analyzing live sheet data...";
+    try {
+      const res = await fetch(getApiUrl(), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "askAi", sheetId: currentSheetId, query: q }) });
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error || "AI query failed.");
+      box.textContent = json.answer;
+    } catch (e) { box.textContent = "Error: " + e.message; }
+  };
+
+  loadPortalData(DEFAULT_ID, false);
+})();
+</script>
