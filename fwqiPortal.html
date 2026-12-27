@@ -46,9 +46,14 @@
     </div>
   
     <!-- View Switcher Tabs -->
-    <div class="flex flex-wrap items-center gap-2">
-      <button data-fwqi-tab="summary" class="fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black bg-slate-900 text-white cursor-pointer">FWQI Summary</button>
-      <div id="fwqi-district-tabs" class="flex flex-wrap items-center gap-2"></div>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <button data-fwqi-tab="summary" class="fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black bg-slate-900 text-white cursor-pointer">FWQI Summary</button>
+        <div id="fwqi-district-tabs" class="flex flex-wrap items-center gap-2"></div>
+      </div>
+      <button id="fwqi-reset-widths-btn" class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-black rounded-xl transition cursor-pointer">
+        Reset Column Widths
+      </button>
     </div>
   
     <!-- Content Area -->
@@ -79,9 +84,68 @@
     </div>
   </div>
   
+  <style>
+    .fwqi-resizable-table {
+      table-layout: fixed;
+      max-width: none !important;
+      width: auto;
+    }
+    .fwqi-resizable-table th {
+      position: relative;
+      white-space: normal;
+      line-height: 1.25;
+      padding-right: 14px !important;
+      border-right: 1px solid #cbd5e1;
+    }
+    .fwqi-resizable-table th:last-child {
+      border-right: none;
+    }
+    .fwqi-resizable-table td {
+      white-space: normal;
+      overflow-wrap: break-word;
+      word-break: break-word;
+      vertical-align: top;
+    }
+    .fwqi-col-resizer {
+      position: absolute;
+      top: 0;
+      right: -4px;
+      width: 9px;
+      height: 100%;
+      cursor: col-resize;
+      user-select: none;
+      touch-action: none;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .fwqi-col-resizer::after {
+      content: "";
+      width: 2px;
+      height: 60%;
+      background: #94a3b8;
+      border-radius: 2px;
+      transition: background-color 0.15s ease, height 0.15s ease, width 0.15s ease;
+    }
+    .fwqi-col-resizer:hover::after,
+    .fwqi-col-resizer.is-resizing::after {
+      width: 3px;
+      height: 100%;
+      background: #2563eb;
+    }
+    body.fwqi-col-resizing,
+    body.fwqi-col-resizing * {
+      cursor: col-resize !important;
+      user-select: none !important;
+    }
+  </style>
+  
   <script>
   (function () {
     const DEFAULT_ID = "12e86M8AC9gfLJB6N7tUwCbWVXeUdW7pNsMP8CdpvLGU";
+    const WIDTH_STORAGE_PREFIX = "fwqi_col_widths_v1_";
+    const MIN_COL_WIDTH = 70;
     let currentSheetId = DEFAULT_ID;
     let portalData = null;
     let activeTab = "summary";
@@ -107,12 +171,7 @@
       const n = Number(num);
       const d = Number(den);
       if (isNaN(n) || isNaN(d) || d === 0) return null;
-      return Math.round((n / d) * 10000) / 100; // 2 decimal %
-    }
-  
-    function fmtPct(v) {
-      if (v === null || v === undefined || isNaN(Number(v))) return "-";
-      return `${Number(v).toFixed(2)}%`;
+      return Math.round((n / d) * 10000) / 100;
     }
   
     function fmtSigned3(v) {
@@ -124,12 +183,165 @@
       return "0";
     }
   
+    function getWidthStorageKey() {
+      return WIDTH_STORAGE_PREFIX + currentSheetId + "_" + activeTab;
+    }
+  
+    function loadSavedWidths() {
+      try {
+        const raw = localStorage.getItem(getWidthStorageKey());
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        return {};
+      }
+    }
+  
+    function saveTableWidths(tableKey, widths) {
+      try {
+        const all = loadSavedWidths();
+        all[tableKey] = widths;
+        localStorage.setItem(getWidthStorageKey(), JSON.stringify(all));
+      } catch (e) {}
+    }
+  
+    function clearSavedWidths() {
+      try {
+        localStorage.removeItem(getWidthStorageKey());
+      } catch (e) {}
+    }
+  
+    function getDefaultColWidth(headerText) {
+      const h = normKey(headerText);
+      if (h === "s.no" || h === "sno" || h === "unit") return 85;
+      if (h.includes("progress") || h.includes("feeders") || h.includes("locations")) return 130;
+      if (h.includes("deadlines") || h.includes("deadline")) return 340;
+      if (h.includes("stage 1") || h.includes("stage 2") || h.includes("stage 3")) return 240;
+      if (h.includes("site data") || h.includes("report team") || h.includes("main docs") || h.includes("hoto")) return 260;
+      if (h.includes("submission target")) return 175;
+      if (h.includes("name of tkc") || h.includes("tkc /") || h.includes("type of work") || h.includes("feeder / location")) return 210;
+      if (h.includes("deviation") || h.includes("eligibility") || h.includes("nc breakdown") || h.includes("ncs")) return 170;
+      return 150;
+    }
+  
+    function initResizableTables(container) {
+      if (!container) return;
+      const savedByTable = loadSavedWidths();
+      const tables = container.querySelectorAll("table[data-resize-key]");
+  
+      tables.forEach(table => {
+        const tableKey = table.dataset.resizeKey;
+        const ths = Array.from(table.querySelectorAll("thead th"));
+        if (!ths.length) return;
+  
+        table.classList.add("fwqi-resizable-table");
+        table.style.minWidth = "0";
+        table.style.maxWidth = "none";
+  
+        let colgroup = table.querySelector("colgroup");
+        if (!colgroup) {
+          colgroup = document.createElement("colgroup");
+          table.insertBefore(colgroup, table.firstChild);
+        }
+        colgroup.innerHTML = "";
+  
+        const savedWidths = Array.isArray(savedByTable[tableKey]) ? savedByTable[tableKey] : [];
+        const cols = ths.map((th, idx) => {
+          const col = document.createElement("col");
+          const headerLabel = th.textContent.replace(/Drag to resize column/gi, "").trim();
+          const defaultWidth = getDefaultColWidth(headerLabel);
+          const width = Math.max(MIN_COL_WIDTH, Number(savedWidths[idx]) || defaultWidth);
+          col.style.width = width + "px";
+          colgroup.appendChild(col);
+  
+          const existingHandle = th.querySelector(".fwqi-col-resizer");
+          if (existingHandle) existingHandle.remove();
+  
+          const handle = document.createElement("div");
+          handle.className = "fwqi-col-resizer";
+          handle.title = "Drag to resize column";
+  
+          handle.addEventListener("mousedown", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+  
+            const startX = e.clientX;
+            const startWidth = parseFloat(col.style.width) || col.getBoundingClientRect().width || MIN_COL_WIDTH;
+            handle.classList.add("is-resizing");
+            document.body.classList.add("fwqi-col-resizing");
+  
+            const onMouseMove = (moveEvent) => {
+              const nextWidth = Math.max(MIN_COL_WIDTH, Math.round(startWidth + (moveEvent.clientX - startX)));
+              col.style.width = nextWidth + "px";
+              syncTotalTableWidth();
+            };
+  
+            const onMouseUp = () => {
+              document.removeEventListener("mousemove", onMouseMove);
+              document.removeEventListener("mouseup", onMouseUp);
+              handle.classList.remove("is-resizing");
+              document.body.classList.remove("fwqi-col-resizing");
+              const finalWidths = cols.map(c => Math.max(MIN_COL_WIDTH, Math.round(parseFloat(c.style.width) || MIN_COL_WIDTH)));
+              saveTableWidths(tableKey, finalWidths);
+              syncTotalTableWidth();
+            };
+  
+            document.addEventListener("mousemove", onMouseMove);
+            document.addEventListener("mouseup", onMouseUp);
+          });
+  
+          th.appendChild(handle);
+          return col;
+        });
+  
+        function syncTotalTableWidth() {
+          const total = cols.reduce((sum, c) => sum + (parseFloat(c.style.width) || MIN_COL_WIDTH), 0);
+          table.style.width = Math.round(total) + "px";
+        }
+  
+        syncTotalTableWidth();
+      });
+    }
+  
+    function formatTargetsHtml(text) {
+      const raw = String(text || "").trim();
+      if (!raw) return `<span class="text-slate-400">-</span>`;
+      return raw.split(/\r?\n/).map(line => {
+        const l = line.trim();
+        if (!l) return "";
+        let cls = "text-slate-800";
+        if (/^stage\s*1/i.test(l)) cls = "text-amber-800";
+        else if (/^stage\s*2/i.test(l)) cls = "text-blue-800";
+        else if (/^stage\s*3/i.test(l)) cls = "text-emerald-800";
+        const parts = l.split(":");
+        if (parts.length >= 2) {
+          return `<div class="leading-snug"><span class="font-black ${cls}">${esc(parts[0])}:</span> <span class="font-mono font-semibold text-slate-900">${esc(parts.slice(1).join(":").trim())}</span></div>`;
+        }
+        return `<div class="font-bold ${cls}">${esc(l)}</div>`;
+      }).join("");
+    }
+  
+    function formatDeadlinesHtml(text) {
+      const raw = String(text || "").trim();
+      if (!raw) return `<span class="text-slate-400">-</span>`;
+      return raw.split(/\r?\n/).map(line => {
+        const l = line.trim();
+        if (!l) return `<div class="h-1.5"></div>`;
+        if (/^\[stage\s*1\]/i.test(l)) return `<div class="font-black text-amber-800 text-[11px] mt-1 first:mt-0">${esc(l)}</div>`;
+        if (/^\[stage\s*2\]/i.test(l)) return `<div class="font-black text-blue-800 text-[11px] mt-1 first:mt-0">${esc(l)}</div>`;
+        if (/^\[stage\s*3\]/i.test(l)) return `<div class="font-black text-emerald-800 text-[11px] mt-1 first:mt-0">${esc(l)}</div>`;
+        const isOverdue = /over\)|overdue|delayed|missed/i.test(l);
+        const isOnTime = /on time/i.test(l);
+        const colorCls = isOverdue ? "text-rose-700 font-bold" : (isOnTime ? "text-emerald-700 font-bold" : "text-slate-700");
+        return `<div class="text-[11px] leading-snug ${colorCls}">${esc(l)}</div>`;
+      }).join("");
+    }
+  
     function renderProgressBar(label, pct) {
       const isValid = pct !== null && pct !== undefined && !isNaN(Number(pct));
       const width = isValid ? Math.max(0, Math.min(100, Number(pct))) : 0;
       const text = isValid ? `${Number(pct).toFixed(2)}%` : "-";
       return `
-        <div class="mb-1.5 last:mb-0 min-w-[140px]">
+        <div class="mb-1.5 last:mb-0">
           <div class="flex items-center justify-between gap-2 text-[10px] font-bold text-slate-700 mb-0.5">
             <span>${esc(label)}</span>
             <span class="font-mono font-black text-emerald-700">${esc(text)}</span>
@@ -142,7 +354,7 @@
     }
   
     function hasHeader(headers, aliases) {
-      if (!Array.isArray(headers) || !headers.length) return true; // fallback when API omits headers
+      if (!Array.isArray(headers) || !headers.length) return true;
       return headers.some(h => {
         const k = normKey(h);
         return aliases.some(a => k === a || k.indexOf(a) !== -1);
@@ -186,14 +398,6 @@
         const meta = [it.date, it.by ? "By: " + it.by : ""].filter(Boolean).join(" • ");
         return `<span title="${esc(meta)}" class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${cls}">${it.checked ? "☑" : "☐"} ${esc(it.name)}${it.date ? ` <span class="opacity-70">(${esc(it.date)})</span>` : ""}</span>`;
       }).join("") + `</div>`;
-    }
-  
-    function renderSummaryCounts(obj) {
-      if (!obj || !obj.total) return `<span class="text-slate-400 text-[11px]">-</span>`;
-      const title = (obj.items || [])
-        .map(it => `${it.checked ? "☑" : "☐"} ${it.name}${it.date ? ` (${it.date})` : ""}${it.by ? ` By: ${it.by}` : ""}`)
-        .join("\n");
-      return `<span title="${esc(title)}" class="px-2 py-0.5 rounded-lg border text-[11px] font-black ${obj.checked === obj.total ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-amber-50 text-amber-800 border-amber-200"}">${obj.checked}/${obj.total} ☑</span>`;
     }
   
     function renderKpis() {
@@ -249,15 +453,16 @@
         <div class="mb-6">
           <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">FWQI Summary Tab Rows</h4>
           <div class="overflow-x-auto border border-slate-200 rounded-2xl">
-            <table class="w-full text-left border-collapse min-w-[820px]">
+            <table data-resize-key="summary_rows" class="text-left border-collapse">
               <thead>
                 <tr class="border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500 bg-slate-50">
                   <th class="p-2.5">S.No</th><th class="p-2.5">District</th><th class="p-2.5">Project Type</th>
                   <th class="p-2.5">Name of TKCs</th><th class="p-2.5">Type of Work</th><th class="p-2.5">Progress %</th>
                   <th class="p-2.5">Eligibility</th><th class="p-2.5">Stage 1</th><th class="p-2.5">Stage 2</th><th class="p-2.5">Stage 3</th>
+                  <th class="p-2.5">Submission Target(s)</th><th class="p-2.5">DeadLines</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-100 text-xs">
+              <tbody class="divide-y divide-slate-100 text-xs align-top">
                 ${sumRows.map(r => `
                   <tr class="hover:bg-slate-50/80">
                     <td class="p-2.5 font-mono font-bold text-slate-600">${esc(r.sno)}</td>
@@ -267,9 +472,11 @@
                     <td class="p-2.5">${esc(r.workType)}</td>
                     <td class="p-2.5 font-black text-blue-700">${esc(r.progress)}</td>
                     <td class="p-2.5 whitespace-pre-line font-bold text-[11px]">${esc(r.eligible)}</td>
-                    <td class="p-2.5 whitespace-pre-line text-[11px] max-w-[180px]">${esc(r.stage1)}</td>
-                    <td class="p-2.5 whitespace-pre-line text-[11px] max-w-[180px]">${esc(r.stage2)}</td>
-                    <td class="p-2.5 whitespace-pre-line text-[11px] max-w-[180px]">${esc(r.stage3)}</td>
+                    <td class="p-2.5 whitespace-pre-line text-[11px]">${esc(r.stage1)}</td>
+                    <td class="p-2.5 whitespace-pre-line text-[11px]">${esc(r.stage2)}</td>
+                    <td class="p-2.5 whitespace-pre-line text-[11px]">${esc(r.stage3)}</td>
+                    <td class="p-2.5 text-xs">${formatTargetsHtml(r.targets)}</td>
+                    <td class="p-2.5">${formatDeadlinesHtml(r.deadlines)}</td>
                   </tr>
                 `).join("")}
               </tbody>
@@ -282,7 +489,7 @@
         <div>
           <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">All-Districts Status Summary</h4>
           <div class="overflow-x-auto border border-slate-200 rounded-2xl">
-            <table class="w-full text-left border-collapse min-w-[960px]">
+            <table data-resize-key="district_overview" class="text-left border-collapse">
               <thead>
                 <tr class="border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500 bg-slate-50">
                   <th class="p-2.5">District</th><th class="p-2.5">Feeders</th><th class="p-2.5">Locations</th>
@@ -348,7 +555,7 @@
         <div class="mb-6">
           <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">${esc(distName)} — TKC Level Summary (Docs & Total NCs)</h4>
           <div class="overflow-x-auto border border-slate-200 rounded-2xl">
-            <table class="w-full text-left border-collapse min-w-[860px]">
+            <table data-resize-key="tkc_level" class="text-left border-collapse">
               <thead>
                 <tr class="border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500 bg-slate-50">
                   <th class="p-2.5">Name of TKC</th>
@@ -382,7 +589,7 @@
         <div class="mb-6">
           <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">${esc(distName)} — Type of Work Level Summary (Qty, Progress & Deviation)</h4>
           <div class="overflow-x-auto border border-slate-200 rounded-2xl">
-            <table class="w-full text-left border-collapse min-w-[1160px]">
+            <table data-resize-key="work_level" class="text-left border-collapse">
               <thead>
                 <tr class="border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500 bg-slate-50">
                   <th class="p-2.5">TKC / Type of Work</th>
@@ -405,7 +612,6 @@
                   const boqVsToInspPct = pctRatio(netBoq, toInsp);
                   const inspVsToInspPct = pctRatio(netInsp, toInsp);
   
-                  // Match SheetCode.gs: BOQ - Inspection (negative % when Insp > BOQ)
                   const devQty = Math.round((netBoq - netInsp) * 1000) / 1000;
                   const devPct = pctRatio(devQty, netBoq);
                   const devCls = devQty < 0 ? "text-rose-700" : (devQty > 0 ? "text-amber-700" : "text-slate-600");
@@ -450,7 +656,7 @@
         <div class="mb-6">
           <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">${esc(distName)} — Feeder Level Summary</h4>
           <div class="overflow-x-auto border border-slate-200 rounded-2xl">
-            <table class="w-full text-left border-collapse min-w-[880px]">
+            <table data-resize-key="feeder_level" class="text-left border-collapse">
               <thead>
                 <tr class="border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500 bg-slate-50">
                   <th class="p-2.5">Feeder</th><th class="p-2.5">TKC / Work</th><th class="p-2.5">Locations</th>
@@ -476,9 +682,9 @@
       ` : "";
   
       const rowsHtml = d.rows && d.rows.length ? `
-        <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">Location Level Summary (No NC Shown)</h4>
+        <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">Location Level Summary</h4>
         <div class="overflow-x-auto border border-slate-200 rounded-2xl">
-          <table class="w-full text-left border-collapse min-w-[960px]">
+          <table data-resize-key="location_level" class="text-left border-collapse">
             <thead>
               <tr class="border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500 bg-slate-50">
                 <th class="p-2.5">TKC / Work</th>
@@ -509,8 +715,8 @@
                       </td>
                     ` : ""}
                     ${showDev ? `<td class="p-2.5 font-mono text-xs font-black text-slate-800">${esc(fmt3(devNum))}</td>` : ""}
-                    ${showSiteData ? `<td class="p-2.5 max-w-[260px]">${renderChecklistBadges(r.siteData)}</td>` : ""}
-                    ${showReportData ? `<td class="p-2.5 max-w-[260px]">${renderChecklistBadges(r.reportData)}</td>` : ""}
+                    ${showSiteData ? `<td class="p-2.5">${renderChecklistBadges(r.siteData)}</td>` : ""}
+                    ${showReportData ? `<td class="p-2.5">${renderChecklistBadges(r.reportData)}</td>` : ""}
                     ${extraCols.map(h => `<td class="p-2.5 text-[11px] text-slate-700">${esc(extraMap[h] || "-")}</td>`).join("")}
                   </tr>
                 `;
@@ -534,6 +740,7 @@
       } else if (activeTab.startsWith("dist:")) {
         area.innerHTML = renderDistrictView(activeTab.slice(5));
       }
+      initResizableTables(area);
       if (window.lucide) lucide.createIcons();
     }
   
@@ -566,6 +773,7 @@
   
     document.getElementById("fwqi-sheet-sel").onchange = (e) => { activeTab = "summary"; loadPortalData(e.target.value, false); };
     document.getElementById("fwqi-refresh-btn").onclick = () => loadPortalData(currentSheetId, true);
+    document.getElementById("fwqi-reset-widths-btn").onclick = () => { clearSavedWidths(); renderActiveContent(); };
   
     const modal = document.getElementById("fwqi-add-modal");
     document.getElementById("fwqi-add-btn").onclick = () => { document.getElementById("fwqi-add-err").textContent = ""; modal.classList.remove("hidden"); };
