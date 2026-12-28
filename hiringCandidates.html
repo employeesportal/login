@@ -300,7 +300,7 @@
             "Candidate ID", "Req ID", "Candidate Name", "Phone", "Email",
             "Qualification with Passing Year", "Total Experience", "Upload Resume", "Resume URL",
             "Source or Reference", "Interview Status", "Interview Date", "Interview Time",
-            "Mode of Inteview", "Final Verdict Remark", "Updated By", "Updated At"
+            "Mode of Interview", "Final Verdict Remark", "Updated By", "Updated At"
         ];
 
         const FALLBACK_STATUSES = [
@@ -320,9 +320,9 @@
         const KEY_ALIASES = {
             "source or reference": ["source or reference", "source", "reference"],
             "source": ["source or reference", "source", "reference"],
-            "mode of inteview": ["mode of inteview", "mode of interview", "mode"],
-            "interview status": ["interview status", "shortlisting status", "overall status", "status"],
-            "shortlisting status": ["interview status", "shortlisting status", "overall status", "status"],
+            "mode of interview": ["mode of interview", "mode of inteview", "mode"],
+            "mode of inteview": ["mode of interview", "mode of inteview", "mode"],
+            "interview status": ["interview status"],
             "qualification": ["qualification with passing year", "qualification"]
         };
 
@@ -870,7 +870,7 @@
 
         function resolveOptionsFallback(lookups, headerName, fallback) {
             if (typeof window.resolveLookupOptions === "function") return window.resolveLookupOptions(lookups, headerName, fallback);
-            const list = lookups && lookups.lists && (lookups.lists[headerName] || lookups.lists["Shortlisting Status"] || lookups.lists["Interview Status"]);
+            const list = lookups && lookups.lists && lookups.lists[headerName];
             return Array.isArray(list) && list.length ? list : fallback;
         }
 
@@ -880,7 +880,7 @@
         }
 
         function getRowStatus(row) {
-            return String(findKey(row, "Interview Status") || findKey(row, "Shortlisting Status") || findKey(row, "Overall Status") || "").trim();
+            return String(findKey(row, "Interview Status") || "").trim();
         }
 
         function isShortlistedOrScheduled(row) {
@@ -1686,12 +1686,15 @@
             }
 
             const visibleHeaders = cndHeaders.filter(h => !READONLY_HEADERS.has(h.toLowerCase()) && !CV_URL_HEADERS.has(h.toLowerCase()));
-            const thHtml = visibleHeaders.map(h => `
-                <th onclick="window.sortCandidatesByHeader('${escHtml(h)}')"
-                    class="px-3.5 py-3 whitespace-nowrap cursor-pointer hover:bg-slate-800 select-none transition">
-                    ${escHtml(h)}${sortIndicator(h)}
-                </th>
-            `).join("")
+            const thHtml = visibleHeaders.map(h => {
+                const label = h.toLowerCase() === "mode of inteview" ? "Mode of Interview" : h;
+                return `
+                    <th onclick="window.sortCandidatesByHeader('${escHtml(h)}')"
+                        class="px-3.5 py-3 whitespace-nowrap cursor-pointer hover:bg-slate-800 select-none transition">
+                        ${escHtml(label)}${sortIndicator(h)}
+                    </th>
+                `;
+            }).join("")
                 + `<th onclick="window.sortCandidatesByHeader('__cv__')" class="px-3.5 py-3 whitespace-nowrap cursor-pointer hover:bg-slate-800 select-none transition">CV / Resume${sortIndicator("__cv__")}</th>`
                 + `<th class="px-3.5 py-3 text-center whitespace-nowrap sticky right-0 bg-slate-950">Actions</th>`;
 
@@ -1713,7 +1716,7 @@
                     if (lower.includes("qualification")) {
                         return `<td class="px-3.5 py-3 max-w-xs">${renderQualChips(val)}</td>`;
                     }
-                    if (lower.includes("status")) {
+                    if (lower === "interview status") {
                         return `<td class="px-3.5 py-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded text-[10px] font-black uppercase ${statusBadge(val)}">${escHtml(val || "New")}</span></td>`;
                     }
                     if (lower === "upload resume") {
@@ -1748,12 +1751,15 @@
 
                 const detailItems = visibleHeaders
                     .filter(h => h.toLowerCase() !== cndPrimaryKey.toLowerCase() && h.toLowerCase() !== "candidate name")
-                    .map(h => `
-                        <div class="flex justify-between gap-3 border-b border-slate-50 pb-1.5">
-                            <span class="text-[9px] uppercase font-black text-slate-400 shrink-0">${escHtml(h)}</span>
-                            <div class="text-[11px] font-bold text-slate-800 text-right break-words whitespace-pre-line">${h.toLowerCase().includes("qualification") ? renderQualChips(row[h]) : escHtml(formatHeaderValue(h, row[h]))}</div>
-                        </div>
-                    `).join("");
+                    .map(h => {
+                        const label = h.toLowerCase() === "mode of inteview" ? "Mode of Interview" : h;
+                        return `
+                            <div class="flex justify-between gap-3 border-b border-slate-50 pb-1.5">
+                                <span class="text-[9px] uppercase font-black text-slate-400 shrink-0">${escHtml(label)}</span>
+                                <div class="text-[11px] font-bold text-slate-800 text-right break-words whitespace-pre-line">${h.toLowerCase().includes("qualification") ? renderQualChips(row[h]) : escHtml(formatHeaderValue(h, row[h]))}</div>
+                            </div>
+                        `;
+                    }).join("");
 
                 mobileCards += `
                     <div class="bg-white border border-slate-200 rounded-xl shadow-sm mb-3 overflow-hidden">
@@ -1858,10 +1864,7 @@
         window.toggleFinalVerdictRemarkField = function () {
             const form = document.getElementById("cnd-dynamic-form");
             if (!form) return;
-            const statusSel = form.querySelector('select[name="Interview Status"]')
-                || form.querySelector('select[name="Shortlisting Status"]')
-                || form.querySelector('select[name="Overall Status"]')
-                || form.querySelector('select[name*="Status" i]');
+            const statusSel = form.querySelector('select[name="Interview Status"]');
             const wrap = form.querySelector('[data-cnd-final-verdict-wrap="true"]');
             if (!wrap) return;
             const isFinal = String(statusSel?.value || "").trim().toLowerCase() === "final verdict-check remark";
@@ -1898,13 +1901,14 @@
             const editableHeaders = baseHeaders.filter(h => !READONLY_HEADERS.has(h.toLowerCase()) && !CV_URL_HEADERS.has(h.toLowerCase()));
             wrap.innerHTML = editableHeaders.map(header => {
                 const lower = header.toLowerCase();
+                const displayLabel = lower === "mode of inteview" ? "Mode of Interview" : header;
                 const val = record ? (record[header] ?? "") : "";
                 const isPk = lower === cndPrimaryKey.toLowerCase();
 
                 if (isPk) {
                     return `
                         <div>
-                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(header)}${!record ? " (Auto-Generated)" : ""}</label>
+                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(displayLabel)}${!record ? " (Auto-Generated)" : ""}</label>
                             <div class="flex gap-1.5">
                                 <input type="text" name="${escHtml(header)}" value="${escHtml(val)}"
                                     ${record ? "readonly" : `oninput="this.dataset.manualEdit='true'" placeholder="Auto on Name / Date"`}
@@ -1920,7 +1924,7 @@
                     return `
                         <div class="sm:col-span-2 bg-slate-50 border border-slate-300 rounded-2xl p-3.5 space-y-2.5">
                             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                                <label class="text-[10px] uppercase font-black text-slate-700">${escHtml(header)} (Multi-Select from DataBase)</label>
+                                <label class="text-[10px] uppercase font-black text-slate-700">${escHtml(displayLabel)} (Multi-Select from DataBase)</label>
                                 <input type="text" id="cnd-qual-search" oninput="window.filterCndQualificationChecklist()" placeholder="Filter qualifications..." class="px-2.5 py-1 border border-slate-300 rounded-lg text-[11px] bg-white font-bold">
                             </div>
                             <div id="cnd-qual-chips" class="flex flex-wrap gap-1.5 min-h-[24px]"></div>
@@ -1937,7 +1941,7 @@
                     const digitsOnly = String(val || "").replace(/\D/g, "").slice(0, 10);
                     return `
                         <div>
-                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(header)} (10 digits only)</label>
+                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(displayLabel)} (10 digits only)</label>
                             <input type="tel" name="${escHtml(header)}" value="${escHtml(digitsOnly)}"
                                 inputmode="numeric" pattern="[0-9]{10}" maxlength="10"
                                 oninput="window.sanitizeTenDigitPhone(this)"
@@ -1952,9 +1956,23 @@
                     const showNow = currentStatus === "final verdict-check remark";
                     return `
                         <div data-cnd-final-verdict-wrap="true" class="sm:col-span-2 ${showNow ? "" : "hidden"}">
-                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(header)} (Multiline Entry)</label>
+                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(displayLabel)} (Multiline Entry)</label>
                             <textarea name="${escHtml(header)}" rows="4" placeholder="Enter final verdict remark..."
                                 class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold bg-white text-slate-900 resize-y">${escHtml(val)}</textarea>
+                        </div>
+                    `;
+                }
+
+                if (/\bdate\b/.test(lower)) {
+                    const inputVal = normalizeDateForInput(val);
+                    const triggerAutoId = (!record && lower === "interview date")
+                        ? `oninput="window.autoFillCandidateId(false)" onchange="window.autoFillCandidateId(false)"`
+                        : "";
+                    return `
+                        <div>
+                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(displayLabel)} (DD/MM/YYYY)</label>
+                            <input type="date" name="${escHtml(header)}" value="${escHtml(inputVal)}" ${triggerAutoId}
+                                class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold bg-white text-slate-900 font-mono">
                         </div>
                     `;
                 }
@@ -1963,7 +1981,7 @@
                     const timeVal = normalizeTimeForInput(val);
                     return `
                         <div>
-                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(header)} (AM/PM)</label>
+                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(displayLabel)} (AM/PM)</label>
                             <input type="time" name="${escHtml(header)}" value="${escHtml(timeVal)}"
                                 class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold bg-white text-slate-900 font-mono">
                         </div>
@@ -1974,7 +1992,7 @@
                     const extraVal = val && !INTERVIEW_MODE_OPTIONS.includes(val) ? val : "";
                     return `
                         <div>
-                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(header)}</label>
+                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(displayLabel)}</label>
                             <select name="${escHtml(header)}" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold">
                                 <option value="">-- Select Mode --</option>
                                 ${extraVal ? `<option value="${escHtml(extraVal)}" selected>${escHtml(extraVal)}</option>` : ""}
@@ -1988,7 +2006,7 @@
                     const hasVal = !val || reqIdsCache.includes(val);
                     return `
                         <div>
-                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(header)}</label>
+                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(displayLabel)}</label>
                             <select name="${escHtml(header)}" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold">
                                 <option value="">-- Select Req ID --</option>
                                 ${!hasVal ? `<option value="${escHtml(val)}" selected>${escHtml(val)}</option>` : ""}
@@ -1998,23 +2016,21 @@
                     `;
                 }
 
-                const lookupList = lookupsCache && (
-                    (lookupsCache.lists && (lookupsCache.lists[header] || lookupsCache.lists["Shortlisting Status"] || lookupsCache.lists["Interview Status"])) ||
-                    (lookupsCache.byKey && (lookupsCache.byKey[lower.replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")] || lookupsCache.byKey["interview_status"] || lookupsCache.byKey["shortlisting_status"]))
-                );
-
-                if ((Array.isArray(lookupList) && lookupList.length) || lower.includes("status")) {
+                if (lower === "interview status") {
+                    const compactKey = lower.replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+                    const lookupList = lookupsCache && (
+                        (lookupsCache.lists && (lookupsCache.lists[header] || lookupsCache.lists["Interview Status"])) ||
+                        (lookupsCache.byKey && (lookupsCache.byKey[compactKey] || lookupsCache.byKey["interview_status"]))
+                    );
                     const baseOpts = (Array.isArray(lookupList) && lookupList.length) ? lookupList : FALLBACK_STATUSES;
-                    const isStatusField = lower.includes("status");
-                    const opts = isStatusField && !baseOpts.some(o => String(o).toLowerCase() === "final verdict-check remark")
-                        ? [...baseOpts, "Final Verdict-Check Remark"]
-                        : baseOpts;
+                    const opts = baseOpts.some(o => String(o).toLowerCase() === "final verdict-check remark")
+                        ? baseOpts
+                        : [...baseOpts, "Final Verdict-Check Remark"];
                     const hasVal = !val || opts.includes(val);
-                    const onChangeAttr = isStatusField ? `onchange="window.toggleFinalVerdictRemarkField()"` : "";
                     return `
                         <div>
-                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(header)}</label>
-                            <select name="${escHtml(header)}" ${onChangeAttr} class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold">
+                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(displayLabel)}</label>
+                            <select name="${escHtml(header)}" onchange="window.toggleFinalVerdictRemarkField()" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold">
                                 <option value="">-- Select --</option>
                                 ${!hasVal ? `<option value="${escHtml(val)}" selected>${escHtml(val)}</option>` : ""}
                                 ${opts.map(o => `<option value="${escHtml(o)}" ${String(val).toLowerCase() === String(o).toLowerCase() ? "selected" : ""}>${escHtml(o)}</option>`).join("")}
@@ -2023,17 +2039,33 @@
                     `;
                 }
 
-                const isDateField = /\bdate\b/.test(lower);
-                const inputType = isDateField ? "date" : "text";
-                const inputVal = isDateField ? normalizeDateForInput(val) : val;
-                const triggerAutoId = (!record && (lower === "candidate name" || lower === "interview date"))
+                const compactKey = lower.replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+                const exactLookupList = lookupsCache && (
+                    (lookupsCache.lists && lookupsCache.lists[header]) ||
+                    (lookupsCache.byKey && lookupsCache.byKey[compactKey])
+                );
+                if (Array.isArray(exactLookupList) && exactLookupList.length) {
+                    const hasVal = !val || exactLookupList.includes(val);
+                    return `
+                        <div>
+                            <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(displayLabel)}</label>
+                            <select name="${escHtml(header)}" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold">
+                                <option value="">-- Select --</option>
+                                ${!hasVal ? `<option value="${escHtml(val)}" selected>${escHtml(val)}</option>` : ""}
+                                ${exactLookupList.map(o => `<option value="${escHtml(o)}" ${String(val).toLowerCase() === String(o).toLowerCase() ? "selected" : ""}>${escHtml(o)}</option>`).join("")}
+                            </select>
+                        </div>
+                    `;
+                }
+
+                const triggerAutoId = (!record && lower === "candidate name")
                     ? `oninput="window.autoFillCandidateId(false)" onchange="window.autoFillCandidateId(false)"`
                     : "";
 
                 return `
                     <div>
-                        <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(header)}${isDateField ? " (DD/MM/YYYY)" : ""}</label>
-                        <input type="${inputType}" name="${escHtml(header)}" value="${escHtml(inputVal)}" ${triggerAutoId}
+                        <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">${escHtml(displayLabel)}</label>
+                        <input type="text" name="${escHtml(header)}" value="${escHtml(val)}" ${triggerAutoId}
                             class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold bg-white text-slate-900">
                     </div>
                 `;
