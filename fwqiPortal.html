@@ -1,5 +1,55 @@
 <div class="w-full max-w-7xl mx-auto space-y-5 pb-10">
 
+  <!-- TOP NAVIGATION (Moved Above Live Tracker Header) -->
+  <div class="bg-white border border-slate-200 rounded-3xl p-4 shadow-sm space-y-3">
+    <!-- Primary Mode Switcher -->
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="fwqi-mode-all-btn" type="button" class="px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200">
+          All Projects
+        </button>
+        <button id="fwqi-mode-selected-btn" type="button" class="px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer bg-slate-900 text-white border border-slate-900">
+          Selected DISCOM Sheet
+        </button>
+      </div>
+    </div>
+
+    <!-- All Projects Sub-Bar (Hidden when in Selected Project mode) -->
+    <div id="fwqi-all-projects-bar" class="hidden pt-3 border-t border-slate-100 space-y-2.5">
+      <div class="flex flex-wrap items-center gap-2">
+        <button data-fwqi-tab="all_districts" class="fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black bg-indigo-50 border border-indigo-300 text-indigo-800 hover:bg-indigo-100 cursor-pointer">
+          All Districts (DISCOM Matrix)
+        </button>
+        <button data-fwqi-tab="wip" class="fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black bg-amber-50 border border-amber-300 text-amber-800 hover:bg-amber-100 cursor-pointer">
+          Work in Progress (All Sheets)
+        </button>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-[10px] font-black uppercase tracking-wider text-slate-500 mr-1">Filter Package:</span>
+        <button data-pkg-filter="ALL" class="fwqi-pkg-btn px-3 py-1.5 rounded-xl text-[11px] font-black bg-indigo-600 text-white border border-indigo-600 cursor-pointer">
+          All Packages
+        </button>
+        <button data-pkg-filter="P2" class="fwqi-pkg-btn px-3 py-1.5 rounded-xl text-[11px] font-black bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">
+          REC-Package 2 (P2)
+        </button>
+        <button data-pkg-filter="P3" class="fwqi-pkg-btn px-3 py-1.5 rounded-xl text-[11px] font-black bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">
+          PFC-Package 3 (P3)
+        </button>
+        <button data-pkg-filter="P4" class="fwqi-pkg-btn px-3 py-1.5 rounded-xl text-[11px] font-black bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">
+          REC-Package 4 (P4)
+        </button>
+      </div>
+    </div>
+
+    <!-- Selected Project Sub-Bar (Shown when in Selected Project mode) -->
+    <div id="fwqi-selected-project-bar" class="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
+      <button data-fwqi-tab="summary" class="fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black bg-slate-900 text-white cursor-pointer">
+        FWQI Summary
+      </button>
+      <div id="fwqi-district-tabs" class="flex flex-wrap items-center gap-2"></div>
+    </div>
+  </div>
+
   <!-- Header & Sheet Switcher -->
   <div class="bg-slate-900 text-white rounded-3xl p-5 shadow-xl border border-slate-800">
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -42,27 +92,20 @@
     <div id="fwqi-ai-answer" class="hidden mt-3 p-3.5 bg-indigo-50 border border-indigo-100 rounded-2xl text-xs font-medium text-slate-800 whitespace-pre-wrap leading-relaxed"></div>
   </div>
 
-  <!-- View Switcher Tabs -->
-  <div class="flex flex-wrap items-center justify-between gap-2">
-    <div class="flex flex-wrap items-center gap-2">
-      <button data-fwqi-tab="wip" class="fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black bg-white border border-slate-200 text-amber-800 hover:bg-amber-50 cursor-pointer">Work in Progress (All Sheets)</button>
-      <button data-fwqi-tab="summary" class="fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black bg-slate-900 text-white cursor-pointer">FWQI Summary</button>
-      <div id="fwqi-district-tabs" class="flex flex-wrap items-center gap-2"></div>
-    </div>
-    <div class="flex flex-wrap items-center gap-2">
-      <button id="fwqi-mobile-mode-btn" type="button" class="md:hidden px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-black rounded-xl transition cursor-pointer">
-        View: Cards
-      </button>
-      <button id="fwqi-shrink-all-btn" type="button" class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-black rounded-xl transition cursor-pointer" title="Decrease width of all columns in active view">
-        − All Cols
-      </button>
-      <button id="fwqi-grow-all-btn" type="button" class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-black rounded-xl transition cursor-pointer" title="Increase width of all columns in active view">
-        + All Cols
-      </button>
-      <button id="fwqi-reset-widths-btn" type="button" class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-black rounded-xl transition cursor-pointer">
-        Reset Column Widths
-      </button>
-    </div>
+  <!-- Column Width & View Controls (Moved After AI Block) -->
+  <div class="flex flex-wrap items-center justify-end gap-2">
+    <button id="fwqi-mobile-mode-btn" type="button" class="md:hidden px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-black rounded-xl transition cursor-pointer">
+      View: Cards
+    </button>
+    <button id="fwqi-shrink-all-btn" type="button" class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-black rounded-xl transition cursor-pointer" title="Decrease width of all columns in active view">
+      − All Cols
+    </button>
+    <button id="fwqi-grow-all-btn" type="button" class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-black rounded-xl transition cursor-pointer" title="Increase width of all columns in active view">
+      + All Cols
+    </button>
+    <button id="fwqi-reset-widths-btn" type="button" class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-black rounded-xl transition cursor-pointer">
+      Reset Column Widths
+    </button>
   </div>
 
   <!-- Content Area -->
@@ -70,6 +113,9 @@
     <div class="p-8 text-center text-slate-400 font-bold text-xs animate-pulse">Loading FWQI live data...</div>
   </div>
 </div>
+
+<!-- Printable PDF Export Host (Hidden during normal viewing) -->
+<div id="fwqi-pdf-print-host" class="hidden"></div>
 
 <style>
   .fwqi-table-scroll {
@@ -102,6 +148,8 @@
     box-shadow: inset 0 1px 0 #94a3b8;
   }
   .fwqi-resizable-table tbody td {
+    position: relative;
+    z-index: 1;
     white-space: normal;
     overflow-wrap: break-word;
     word-break: break-word;
@@ -113,16 +161,36 @@
   .fwqi-resizable-table tbody tr:hover td {
     background: #f8fafc;
   }
+  .fwqi-resizable-table tbody tr[data-dist-band="even"] td,
+  .fwqi-resizable-table tbody tr[data-dist-band="even"] td.fwqi-frozen-col {
+    background: #f0f9ff;
+  }
+  .fwqi-resizable-table tbody tr[data-dist-band="odd"] td,
+  .fwqi-resizable-table tbody tr[data-dist-band="odd"] td.fwqi-frozen-col {
+    background: #ffffff;
+  }
+  .fwqi-resizable-table tbody tr[data-dist-band="even"] td.fwqi-pinned-col {
+    background: #e0f2fe;
+  }
+  .fwqi-resizable-table tbody tr[data-dist-band="odd"] td.fwqi-pinned-col {
+    background: #eff6ff;
+  }
+  .fwqi-resizable-table tbody tr[data-dist-band] td.bg-slate-50\/70 {
+    background: inherit;
+  }
   .fwqi-resizable-table th.fwqi-frozen-col {
     position: sticky;
     z-index: 35 !important;
     background: #e2e8f0;
     box-shadow: 2px 0 0 #64748b, inset 0 1px 0 #94a3b8;
   }
-  .fwqi-resizable-table td.fwqi-frozen-col {
+  .fwqi-resizable-table td.fwqi-frozen-col,
+  .fwqi-resizable-table td.fwqi-pinned-col {
     position: sticky;
     z-index: 15 !important;
-    background: #f8fafc;
+    overflow: hidden;
+    background-clip: padding-box;
+    isolation: isolate;
     box-shadow: 2px 0 0 #94a3b8;
   }
   .fwqi-resizable-table tbody tr:hover td.fwqi-frozen-col {
@@ -136,10 +204,8 @@
     box-shadow: 2px 0 0 #2563eb, -2px 0 0 #2563eb, inset 0 1px 0 #94a3b8;
   }
   .fwqi-resizable-table td.fwqi-pinned-col {
-    position: sticky;
     left: 0;
     z-index: 16 !important;
-    background: #eff6ff;
     box-shadow: 2px 0 0 #2563eb, -2px 0 0 #2563eb;
   }
   .fwqi-resizable-table tbody tr:hover td.fwqi-pinned-col {
@@ -216,27 +282,108 @@
     cursor: col-resize !important;
     user-select: none !important;
   }
+  @media print {
+    body.fwqi-printing-matrix > *:not(#fwqi-pdf-print-host) {
+      display: none !important;
+    }
+    body.fwqi-printing-matrix #fwqi-pdf-print-host {
+      display: block !important;
+      width: 100% !important;
+      padding: 8px;
+      background: #ffffff;
+      color: #0f172a;
+    }
+    @page {
+      size: A4 landscape;
+      margin: 8mm;
+    }
+  }
+  .fwqi-resizable-table tbody td.fwqi-frozen-col,
+  .fwqi-resizable-table tbody td.fwqi-pinned-col {
+    position: sticky !important;
+    left: 0 !important;
+    z-index: 25 !important;
+    opacity: 1 !important;
+    background-color: #eff6ff !important;
+    background-clip: padding-box !important;
+    overflow: hidden !important;
+  }
+  .fwqi-resizable-table tbody tr[data-dist-band="even"] td.fwqi-frozen-col,
+  .fwqi-resizable-table tbody tr[data-dist-band="even"] td.fwqi-pinned-col {
+    background-color: #e0f2fe !important;
+  }
+  .fwqi-resizable-table tbody tr[data-dist-band="odd"] td.fwqi-frozen-col,
+  .fwqi-resizable-table tbody tr[data-dist-band="odd"] td.fwqi-pinned-col {
+    background-color: #f8fafc !important;
+  }
+  .fwqi-resizable-table tbody tr:hover td.fwqi-frozen-col,
+  .fwqi-resizable-table tbody tr:hover td.fwqi-pinned-col {
+    background-color: #dbeafe !important;
+  }
 </style>
 
 <script>
 (function () {
   const DEFAULT_ID = "12e86M8AC9gfLJB6N7tUwCbWVXeUdW7pNsMP8CdpvLGU";
-  const STATE_STORAGE_PREFIX = "fwqi_table_state_v11_";
+  const STATE_STORAGE_PREFIX = "fwqi_table_state_v14_";
   const MIN_COL_WIDTH = 95;
   const WIDTH_STEP = 35;
   let currentSheetId = DEFAULT_ID;
   let portalData = null;
   let allSheetsCache = {};
-  let wipLoading = false;
-  let activeTab = "summary";
-  let mobileViewMode = "cards"; // "cards" | "table"
+  let allSheetsLoading = false;
+  let activeTab = "summary";       // "all_districts" | "wip" | "summary" | "dist:<name>"
+  let activePackageFilter = "ALL"; // "ALL" | "P2" | "P3" | "P4"
+  let mobileViewMode = "cards";    // "cards" | "table"
   let summaryDistrictFilter = "";
+  let matrixDiscomFilter = "";
+  let matrixSearchQuery = "";
+
+  const STAGE_7_HEADERS = [
+    { num: 1, label: "1. Inspection Call Issued", match: /1\.\s*(?:rec\s*letter|inspection\s*call)|inspection\s*call\s*issued/i },
+    { num: 2, label: "2. FWQI Start Intimation", match: /2\.\s*(?:fwqi\s*start|intimat)|intimated\s*start\s*date/i },
+    { num: 3, label: "3. Site Inspection", match: /3\.\s*(?:site\s*inspection|inspection\s*completed|fwqi\s*inspection|field\s*inspection)/i },
+    { num: 4, label: "4. Site Data / Survey", match: /4\.\s*(?:site\s*data|survey|garmin|data\s*received)/i },
+    { num: 5, label: "5. Report Preparation", match: /5\.\s*(?:report\s*prepar|draft\s*report|autocad)/i },
+    { num: 6, label: "6. REC Report Submission", match: /6\.\s*(?:rec\s*report\s*submission|report\s*submit)|date\s+of\s+submission/i },
+    { num: 7, label: "7. Final / Closure", match: /7\.\s*(?:final|closure|compliance|approval|done|hoto)/i }
+  ];
 
   const getApiUrl = () => (typeof FWQI_API_URL !== "undefined" && FWQI_API_URL && !FWQI_API_URL.includes("YOUR_DEPLOYED"))
     ? FWQI_API_URL : "";
 
   function esc(s) {
     return String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+  }
+
+  function formatIndianTimestamp() {
+    return new Date().toLocaleString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true
+    });
+  }
+
+  function matchesPackageFilter(label) {
+    if (activePackageFilter === "ALL") return true;
+    const upper = String(label || "").toUpperCase();
+    return upper.includes(activePackageFilter);
+  }
+
+  function getPackageLabel(pkg) {
+    if (pkg === "P2") return "REC-Package 2 (P2)";
+    if (pkg === "P3") return "PFC-Package 3 (P3)";
+    if (pkg === "P4") return "REC-Package 4 (P4)";
+    return "All Packages";
+  }
+
+  function getFilteredRegistrySheets() {
+    const sheets = (portalData && portalData.sheets) || [];
+    return sheets.filter(s => matchesPackageFilter(s.label || s.sheetId));
   }
 
   function highlightRedDatesHtml(text) {
@@ -351,6 +498,100 @@
     };
   }
 
+  function parseStage7Steps(stageText) {
+    const raw = String(stageText || "").trim();
+    const stepMap = {};
+    STAGE_7_HEADERS.forEach(h => {
+      stepMap[h.num] = { num: h.num, label: h.label, checked: false, date: "" };
+    });
+    if (!raw) return STAGE_7_HEADERS.map(h => stepMap[h.num]);
+
+    const lines = raw.split(/\r?\n/);
+    lines.forEach(line => {
+      const l = line.trim();
+      if (!l) return;
+      const numberedMatch = l.match(/^([1-7])\.\s*([^\r\n]+)/);
+      if (numberedMatch) {
+        const num = parseInt(numberedMatch[1], 10);
+        const body = numberedMatch[2].trim();
+        const dtMatch = body.match(/(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/);
+        const hasValue = !/^(?:pending|na|n\/a|not\s*started|-|\s*)$/i.test(body.replace(/^[^:]*:\s*/, "").trim());
+        const isChecked = body.includes("☑") || Boolean(dtMatch) || (hasValue && !body.includes("☐") && !/pending|not\s*received|not\s*set/i.test(body));
+        if (stepMap[num]) {
+          stepMap[num].checked = stepMap[num].checked || isChecked;
+          if (dtMatch && !stepMap[num].date) stepMap[num].date = dtMatch[1];
+        }
+      } else {
+        STAGE_7_HEADERS.forEach(h => {
+          if (h.match.test(l)) {
+            const dtMatch = l.match(/(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/);
+            const isChecked = l.includes("☑") || Boolean(dtMatch) || (!l.includes("☐") && !/pending|not\s*found|not\s*set/i.test(l));
+            if (isChecked) {
+              stepMap[h.num].checked = true;
+              if (dtMatch && !stepMap[h.num].date) stepMap[h.num].date = dtMatch[1];
+            }
+          }
+        });
+      }
+    });
+
+    return STAGE_7_HEADERS.map(h => stepMap[h.num]);
+  }
+
+  function extractStageDeadlineBlock(deadlinesText, stageName) {
+    const raw = String(deadlinesText || "").trim();
+    if (!raw) return "";
+    const tag = stageName.toUpperCase();
+    const rx = new RegExp(`\\[${tag}[^\\]]*\\]([\\s\\S]*?)(?=\\n\\s*\\[STAGE\\s*\\d|$)`, "i");
+    const m = raw.match(rx);
+    return m ? m[0].trim() : "";
+  }
+
+  function renderStageMatrixCellHtml(stageName, stageText, deadlinesText) {
+    const rawStage = String(stageText || "").trim();
+    const dlBlock = extractStageDeadlineBlock(deadlinesText, stageName);
+    const steps = parseStage7Steps(rawStage);
+    const doneCount = steps.filter(s => s.checked).length;
+
+    const headTone = stageName === "Stage 1"
+      ? "text-amber-800 bg-amber-50 border-amber-200"
+      : (stageName === "Stage 2"
+          ? "text-blue-800 bg-blue-50 border-blue-200"
+          : "text-emerald-800 bg-emerald-50 border-emerald-200");
+
+    const checklistHtml = `
+      <div class="space-y-1">
+        ${steps.map(st => {
+          const rowCls = st.checked
+            ? "bg-emerald-50/80 border-emerald-200 text-emerald-900"
+            : "bg-slate-50 border-slate-200 text-slate-500";
+          const box = st.checked ? "☑" : "☐";
+          return `
+            <div class="flex items-center justify-between gap-2 px-2 py-1 rounded-lg border text-[10px] font-bold ${rowCls}">
+              <span class="truncate"><span class="mr-1 font-black">${box}</span>${esc(st.label)}</span>
+              ${st.date ? `<span class="font-mono text-[9px] text-rose-700 font-black shrink-0">${esc(st.date)}</span>` : ""}
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+
+    const deadlineHtml = dlBlock
+      ? `<div class="mt-2 pt-2 border-t border-slate-200 bg-slate-50/90 rounded-lg p-2">${formatDeadlinesHtml(dlBlock)}</div>`
+      : `<div class="mt-2 pt-1.5 border-t border-slate-200 text-[10px] font-bold text-slate-400">Deadline: Not set / Pending</div>`;
+
+    return `
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between gap-2 px-2 py-0.5 rounded-md border text-[10px] font-black ${headTone}">
+          <span>${esc(stageName)}</span>
+          <span class="font-mono">${doneCount}/7 Done</span>
+        </div>
+        ${checklistHtml}
+        ${deadlineHtml}
+      </div>
+    `;
+  }
+
   function formatStageTextBoldHtml(text) {
     const raw = String(text || "").trim();
     if (!raw) return `<span class="text-slate-400">-</span>`;
@@ -414,8 +655,9 @@
   function getDefaultColWidth(headerText) {
     const h = normKey(headerText);
     if (h === "s.no" || h === "sno" || h === "sr no" || h === "unit") return 115;
+    if (h === "discom") return 215;
     if (h === "district" || h === "division" || h === "project type") return 185;
-    if (h.includes("progress") || h.includes("feeders") || h.includes("locations")) return 180;
+    if (h.includes("progress") || h.includes("feeders") || h.includes("locations")) return 155;
     if (h.includes("deadlines") || h.includes("deadline")) return 430;
     if (h.includes("stage 1") || h.includes("stage 2") || h.includes("stage 3") || h === "stage") return 340;
     if (h.includes("site data") || h.includes("report team") || h.includes("main docs") || h.includes("hoto")) return 330;
@@ -430,7 +672,7 @@
   function applyFreezeLayout(table, cols, frozenCount, pinnedColIdx) {
     const ths = Array.from(table.querySelectorAll("thead th"));
     const trs = Array.from(table.querySelectorAll("tbody tr"));
-    let leftOffset = 0;
+    const colCount = ths.length;
 
     ths.forEach((th, idx) => {
       th.classList.remove("fwqi-frozen-col", "fwqi-pinned-col");
@@ -440,37 +682,33 @@
     });
 
     trs.forEach(tr => {
-      Array.from(tr.children).forEach(td => {
+      Array.from(tr.children).forEach((td, fallbackIdx) => {
+        const colIdx = td.dataset.colIdx !== undefined ? parseInt(td.dataset.colIdx, 10) : fallbackIdx;
+        const colSpan = Math.max(1, parseInt(td.getAttribute("colspan") || "1", 10) || 1);
+
         td.classList.remove("fwqi-frozen-col", "fwqi-pinned-col");
         td.style.left = "";
+
+        if (frozenCount > 0 && colIdx < frozenCount && colSpan === 1) {
+          let leftPx = 0;
+          for (let i = 0; i < colIdx; i++) leftPx += parseFloat(cols[i]?.style.width) || MIN_COL_WIDTH;
+          td.classList.add("fwqi-frozen-col");
+          td.style.left = leftPx + "px";
+        } else if (frozenCount === 0 && pinnedColIdx >= 0 && colIdx === pinnedColIdx && colSpan === 1) {
+          td.classList.add("fwqi-pinned-col");
+        }
       });
     });
 
-    const hasRowSpan = trs.some(tr => Array.from(tr.children).some(td => (parseInt(td.getAttribute("rowspan") || "1", 10) || 1) > 1));
-    if (hasRowSpan) return;
-
     if (frozenCount > 0) {
-      for (let i = 0; i < frozenCount && i < ths.length; i++) {
-        const w = parseFloat(cols[i].style.width) || MIN_COL_WIDTH;
-        const th = ths[i];
-        th.classList.add("fwqi-frozen-col");
-        th.style.left = leftOffset + "px";
-
-        trs.forEach(tr => {
-          const td = tr.children[i];
-          if (td) {
-            td.classList.add("fwqi-frozen-col");
-            td.style.left = leftOffset + "px";
-          }
-        });
-        leftOffset += w;
+      let leftPx = 0;
+      for (let i = 0; i < Math.min(frozenCount, colCount); i++) {
+        ths[i].classList.add("fwqi-frozen-col");
+        ths[i].style.left = leftPx + "px";
+        leftPx += parseFloat(cols[i]?.style.width) || MIN_COL_WIDTH;
       }
-    } else if (pinnedColIdx >= 0 && pinnedColIdx < ths.length) {
+    } else if (pinnedColIdx >= 0 && pinnedColIdx < colCount) {
       ths[pinnedColIdx].classList.add("fwqi-pinned-col");
-      trs.forEach(tr => {
-        const td = tr.children[pinnedColIdx];
-        if (td) td.classList.add("fwqi-pinned-col");
-      });
     }
   }
 
@@ -537,7 +775,7 @@
               Unfreeze All
             </button>
           </div>
-          <div class="text-[10px] font-bold text-slate-400">Merged cells &amp; blank rows merged · Middle-aligned · Drag edge or use − / + All Cols</div>
+          <div class="text-[10px] font-bold text-slate-400">District-banded rows · Middle-aligned · Drag edge or use − / + All Cols</div>
         `;
         scrollWrap.parentNode.insertBefore(toolbar, scrollWrap);
       }
@@ -647,7 +885,8 @@
           pinnedColIdx = -1;
           saveTableFreezeState(tableKey, { frozenCount: 0, pinnedColIdx: -1 });
           if (freezeSel) freezeSel.value = "0";
-          applyFreezeLayout(table, cols, frozenCount, pinnedColIdx);
+          table.querySelectorAll("[data-pin-col]").forEach(b => b.classList.remove("is-pinned"));
+          applyFreezeLayout(table, cols, 0, -1);
         };
       }
 
@@ -681,9 +920,9 @@
     return raw.split(/\r?\n/).map(line => {
       const l = line.trim();
       if (!l) return `<div class="h-1.5"></div>`;
-      if (/^\[stage\s*1\]/i.test(l)) return `<div class="font-black text-amber-800 text-[11px] mt-1 first:mt-0">${esc(l)}</div>`;
-      if (/^\[stage\s*2\]/i.test(l)) return `<div class="font-black text-blue-800 text-[11px] mt-1 first:mt-0">${esc(l)}</div>`;
-      if (/^\[stage\s*3\]/i.test(l)) return `<div class="font-black text-emerald-800 text-[11px] mt-1 first:mt-0">${esc(l)}</div>`;
+      if (/^\[stage\s*1/i.test(l)) return `<div class="font-black text-amber-800 text-[10px] mt-1 first:mt-0">${esc(l)}</div>`;
+      if (/^\[stage\s*2/i.test(l)) return `<div class="font-black text-blue-800 text-[10px] mt-1 first:mt-0">${esc(l)}</div>`;
+      if (/^\[stage\s*3/i.test(l)) return `<div class="font-black text-emerald-800 text-[10px] mt-1 first:mt-0">${esc(l)}</div>`;
       const colonIdx = l.indexOf(":");
       if (colonIdx > 0 && colonIdx < 32) {
         const label = l.slice(0, colonIdx + 1);
@@ -692,12 +931,12 @@
         const restHtml = isOnTime
           ? `<span class="text-emerald-700 font-bold">${esc(rest)}</span>`
           : highlightRedDatesHtml(rest);
-        return `<div class="text-[11px] leading-snug text-slate-800"><strong class="font-black text-slate-900">${esc(label)}</strong>${restHtml}</div>`;
+        return `<div class="text-[10px] leading-snug text-slate-800"><strong class="font-black text-slate-900">${esc(label)}</strong>${restHtml}</div>`;
       }
       const isOverdue = /over\)|overdue|delayed|missed/i.test(l);
       const isOnTime = /on time/i.test(l);
       const colorCls = isOverdue ? "text-rose-700 font-bold" : (isOnTime ? "text-emerald-700 font-bold" : "text-slate-700");
-      return `<div class="text-[11px] leading-snug ${colorCls}">${highlightRedDatesHtml(l)}</div>`;
+      return `<div class="text-[10px] leading-snug ${colorCls}">${highlightRedDatesHtml(l)}</div>`;
     }).join("");
   }
 
@@ -787,6 +1026,7 @@
     if (!rows.length || !headers.length) return "";
     const colCount = headers.length;
     const districtColIdx = headers.findIndex(h => normKey(h) === "district");
+    const snoColIdx = headers.findIndex(h => ["sno", "s no", "sr no", "s.no"].includes(normKey(h)));
 
     const effectiveDistricts = rows.map(r => normalizeMergeComparableValue(r.district, "district"));
     if (districtColIdx !== -1) {
@@ -800,9 +1040,10 @@
       }
     }
 
-    const grid = rows.map(r => headers.map(h => {
+    const grid = rows.map(r => headers.map((h, ci) => {
       const val = getSummaryCellValue(r, h);
       return {
+        colIdx: ci,
         comp: normalizeMergeComparableValue(val, h),
         html: renderSummaryCellHtml(h, val, sheetIdForLink),
         rowSpan: 1,
@@ -811,19 +1052,14 @@
       };
     }));
 
-    // 1) Explicit sheet merges (supports both 0-based and 1-based row indices)
-    explicitMerges.forEach(m => {
-      const rawStart = Number(m.startRow ?? m.r1 ?? -1);
-      const rawEnd = Number(m.endRow ?? m.r2 ?? rawStart);
-      const cStart = Number(m.startCol ?? m.c1 ?? -1);
-      const cEnd = Number(m.endCol ?? m.c2 ?? cStart);
-      const rStart = (rawStart >= 1 && rawEnd <= grid.length && rawStart > 0 && grid[rawStart - 1]) ? rawStart - 1 : rawStart;
-      const rEnd = (rawStart >= 1 && rawEnd <= grid.length && rawEnd > 0) ? rawEnd - 1 : rawEnd;
-      if (rStart < 0 || cStart < 0 || rEnd >= grid.length || cEnd >= colCount) return;
-      const rs = rEnd - rStart + 1;
-      const cs = cEnd - cStart + 1;
-      grid[rStart][cStart].rowSpan = Math.max(1, rs);
-      grid[rStart][cStart].colSpan = Math.max(1, cs);
+    (explicitMerges || []).forEach(m => {
+      const rStart = Number(m.startRow ?? -1);
+      const rEnd = Number(m.endRow ?? rStart);
+      const cStart = Number(m.startCol ?? -1);
+      const cEnd = Number(m.endCol ?? cStart);
+      if (rStart < 0 || cStart < 0 || rEnd >= grid.length || cEnd >= colCount || rEnd < rStart || cEnd < cStart) return;
+      grid[rStart][cStart].rowSpan = Math.max(grid[rStart][cStart].rowSpan, rEnd - rStart + 1);
+      grid[rStart][cStart].colSpan = Math.max(grid[rStart][cStart].colSpan, cEnd - cStart + 1);
       for (let r = rStart; r <= rEnd; r++) {
         for (let c = cStart; c <= cEnd; c++) {
           if (r === rStart && c === cStart) continue;
@@ -832,20 +1068,11 @@
       }
     });
 
-    // 2) Same-district consecutive identical-value merging (including Work Progress % & DeadLines)
     if (mergeSameDistrictRows && districtColIdx !== -1) {
-      const districtCounts = new Map();
-      effectiveDistricts.forEach(dk => {
-        if (!isBlankMergeValue(dk)) districtCounts.set(dk, (districtCounts.get(dk) || 0) + 1);
-      });
-
       let r = 0;
       while (r < grid.length) {
         const dk = effectiveDistricts[r];
-        if (isBlankMergeValue(dk) || (districtCounts.get(dk) || 0) < 2) {
-          r++;
-          continue;
-        }
+        if (isBlankMergeValue(dk)) { r++; continue; }
 
         let runEnd = r;
         while (runEnd + 1 < grid.length && effectiveDistricts[runEnd + 1] === dk) {
@@ -860,15 +1087,12 @@
 
             let span = 1;
             for (let k = r + 1; k <= runEnd; k++) {
-              if (grid[k][c].skip) break;
-              if (grid[k][c].comp !== baseComp) break;
+              if (grid[k][c].skip || grid[k][c].comp !== baseComp) break;
               span++;
             }
             if (span > 1) {
               grid[r][c].rowSpan = Math.max(grid[r][c].rowSpan, span);
-              for (let k = r + 1; k < r + span; k++) {
-                grid[k][c].skip = true;
-              }
+              for (let k = r + 1; k < r + span; k++) grid[k][c].skip = true;
             }
           }
         }
@@ -876,58 +1100,41 @@
       }
     }
 
-    // 3) Merge consecutive identical values on Work Progress % and DeadLines across the table
-    const mergeAnyRunCols = new Set(
-      headers
-        .map((h, i) => ({ h: normKey(h), i }))
-        .filter(x => x.h.includes("progress") || x.h.includes("deadline"))
-        .map(x => x.i)
-    );
-
-    mergeAnyRunCols.forEach(c => {
-      let r = 0;
-      while (r < grid.length) {
-        if (grid[r][c].skip) { r++; continue; }
-        const baseComp = grid[r][c].comp;
-        if (isBlankMergeValue(baseComp)) { r++; continue; }
-        let span = 1;
-        for (let k = r + 1; k < grid.length; k++) {
-          if (grid[k][c].skip) break;
-          if (grid[k][c].comp !== baseComp) break;
-          span++;
-        }
-        if (span > 1) {
-          grid[r][c].rowSpan = Math.max(grid[r][c].rowSpan, span);
-          for (let k = r + 1; k < r + span; k++) grid[k][c].skip = true;
-        }
-        r += span;
-      }
-    });
-
-    // 4) Merge consecutive blank cells without breaking existing spans
     for (let c = 0; c < colCount; c++) {
+      if (c === snoColIdx || c === districtColIdx) continue;
       let r = 0;
       while (r < grid.length) {
         if (grid[r][c].skip || grid[r][c].rowSpan > 1 || !isBlankMergeValue(grid[r][c].comp)) {
           r++;
           continue;
         }
+        const dk = effectiveDistricts[r];
         let span = 1;
         for (let k = r + 1; k < grid.length; k++) {
+          if (effectiveDistricts[k] !== dk) break;
           if (grid[k][c].skip || grid[k][c].rowSpan > 1 || !isBlankMergeValue(grid[k][c].comp)) break;
           span++;
         }
         if (span > 1) {
           grid[r][c].rowSpan = span;
-          for (let k = r + 1; k < r + span; k++) {
-            grid[k][c].skip = true;
-          }
+          for (let k = r + 1; k < r + span; k++) grid[k][c].skip = true;
         }
         r += span;
       }
     }
 
-    return grid.map(rowCells => {
+    const rowBand = new Array(rows.length).fill("even");
+    let bandIdx = 0;
+    let prevBandKey = "";
+    for (let i = 0; i < rows.length; i++) {
+      const dk = effectiveDistricts[i];
+      const key = isBlankMergeValue(dk) ? `__row_${i}` : dk;
+      if (i > 0 && key !== prevBandKey) bandIdx = (bandIdx + 1) % 2;
+      rowBand[i] = bandIdx === 0 ? "even" : "odd";
+      prevBandKey = key;
+    }
+
+    return grid.map((rowCells, rIdx) => {
       const tds = rowCells.map(cell => {
         if (cell.skip) return "";
         const attrs = [];
@@ -935,9 +1142,9 @@
         if (cell.colSpan > 1) attrs.push(`colspan="${cell.colSpan}"`);
         const attrStr = attrs.length ? " " + attrs.join(" ") : "";
         const mergeCls = cell.rowSpan > 1 ? ` class="bg-slate-50/70 align-middle"` : ` class="align-middle"`;
-        return cell.html.replace(/^<td/, `<td${attrStr}${mergeCls}`);
+        return cell.html.replace(/^<td/, `<td data-col-idx="${cell.colIdx}"${attrStr}${mergeCls}`);
       }).join("");
-      return `<tr>${tds}</tr>`;
+      return `<tr data-dist-band="${rowBand[rIdx]}">${tds}</tr>`;
     }).join("");
   }
 
@@ -968,32 +1175,70 @@
   }
 
   function renderTabs() {
+    const isAllProjectsMode = (activeTab === "all_districts" || activeTab === "wip");
+    const modeAllBtn = document.getElementById("fwqi-mode-all-btn");
+    const modeSelBtn = document.getElementById("fwqi-mode-selected-btn");
+    const allBar = document.getElementById("fwqi-all-projects-bar");
+    const selBar = document.getElementById("fwqi-selected-project-bar");
+
+    if (modeAllBtn && modeSelBtn) {
+      modeAllBtn.className = isAllProjectsMode
+        ? "px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer bg-slate-900 text-white border border-slate-900"
+        : "px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200";
+      modeSelBtn.className = !isAllProjectsMode
+        ? "px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer bg-slate-900 text-white border border-slate-900"
+        : "px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200";
+    }
+
+    if (allBar && selBar) {
+      allBar.classList.toggle("hidden", !isAllProjectsMode);
+      selBar.classList.toggle("hidden", isAllProjectsMode);
+    }
+
+    document.querySelectorAll(".fwqi-pkg-btn").forEach(btn => {
+      const isAct = btn.dataset.pkgFilter === activePackageFilter;
+      btn.className = isAct
+        ? "fwqi-pkg-btn px-3 py-1.5 rounded-xl text-[11px] font-black bg-indigo-600 text-white border border-indigo-600 cursor-pointer"
+        : "fwqi-pkg-btn px-3 py-1.5 rounded-xl text-[11px] font-black bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer";
+      btn.onclick = () => {
+        activePackageFilter = btn.dataset.pkgFilter;
+        matrixDiscomFilter = "";
+        renderTabs();
+        loadAllSheets(false);
+      };
+    });
+
     const box = document.getElementById("fwqi-district-tabs");
-    if (!box || !portalData) return;
+    if (box && portalData) {
+      box.innerHTML = (portalData.districtNames || []).map(name => {
+        const isAct = activeTab === "dist:" + name;
+        const cls = isAct ? "bg-blue-600 text-white" : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100";
+        return `<button data-fwqi-tab="dist:${esc(name)}" class="fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black cursor-pointer ${cls}">${esc(name)}</button>`;
+      }).join("");
+    }
+
     document.querySelectorAll(".fwqi-tab-btn").forEach(btn => {
       const key = btn.dataset.fwqiTab;
       const isAct = key === activeTab;
-      if (key === "wip") {
+      if (key === "all_districts") {
+        btn.className = isAct
+          ? "fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black bg-indigo-600 text-white cursor-pointer"
+          : "fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black bg-indigo-50 border border-indigo-300 text-indigo-800 hover:bg-indigo-100 cursor-pointer";
+      } else if (key === "wip") {
         btn.className = isAct
           ? "fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black bg-amber-600 text-white cursor-pointer"
           : "fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black bg-amber-50 border border-amber-300 text-amber-800 hover:bg-amber-100 cursor-pointer";
-      } else {
+      } else if (key === "summary") {
         btn.className = isAct
           ? "fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black bg-slate-900 text-white cursor-pointer"
           : "fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer";
       }
-    });
-    box.innerHTML = (portalData.districtNames || []).map(name => {
-      const isAct = activeTab === "dist:" + name;
-      const cls = isAct ? "bg-blue-600 text-white" : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100";
-      return `<button data-fwqi-tab="dist:${esc(name)}" class="fwqi-tab-btn px-4 py-2 rounded-xl text-xs font-black cursor-pointer ${cls}">${esc(name)}</button>`;
-    }).join("");
-    document.querySelectorAll(".fwqi-tab-btn").forEach(btn => {
+
       btn.onclick = () => {
         activeTab = btn.dataset.fwqiTab;
         renderTabs();
-        if (activeTab === "wip") {
-          loadAllSheetsForWip(false);
+        if (activeTab === "wip" || activeTab === "all_districts") {
+          loadAllSheets(false);
         } else {
           renderActiveContent();
         }
@@ -1014,19 +1259,19 @@
     }
   }
 
-  async function loadAllSheetsForWip(forceRefresh) {
+  async function loadAllSheets(forceRefresh) {
     const api = getApiUrl();
     if (!api || !portalData) {
       renderActiveContent();
       return;
     }
-    const sheets = portalData.sheets || [];
+    const sheets = (portalData.sheets || []).filter(s => matchesPackageFilter(s.label || s.sheetId));
     const toFetch = sheets.filter(s => forceRefresh || !allSheetsCache[s.sheetId]);
     if (!toFetch.length) {
       renderActiveContent();
       return;
     }
-    wipLoading = true;
+    allSheetsLoading = true;
     renderActiveContent();
     try {
       await Promise.all(toFetch.map(async (s) => {
@@ -1040,8 +1285,311 @@
         } catch (e) {}
       }));
     } finally {
-      wipLoading = false;
-      if (activeTab === "wip") renderActiveContent();
+      allSheetsLoading = false;
+      if (activeTab === "wip" || activeTab === "all_districts") renderActiveContent();
+    }
+  }
+
+  function getCompletedStagesForRow(r) {
+    const completed = [];
+    ["Stage 1", "Stage 2", "Stage 3"].forEach(st => {
+      const txt = st === "Stage 1" ? r.stage1 : (st === "Stage 2" ? r.stage2 : r.stage3);
+      if (!String(txt || "").trim()) return;
+      const steps = parseStage7Steps(txt);
+      const doneCount = steps.filter(x => x.checked).length;
+      const hasSubDate = Boolean(extractRecSubmissionDate(txt));
+      if (doneCount === 7 || hasSubDate) completed.push(st);
+    });
+    return completed;
+  }
+
+  async function exportMatrixPdf() {
+    if (activeTab !== "all_districts") {
+      activeTab = "all_districts";
+      renderTabs();
+      await loadAllSheets(false);
+    }
+
+    const pkgLabel = getPackageLabel(activePackageFilter);
+    const discomLabel = matrixDiscomFilter || "All DISCOMs";
+    const confirmed = window.confirm(
+      `Download All Districts (DISCOM Matrix) PDF report?\n\nPackage: ${pkgLabel}\nDISCOM: ${discomLabel}`
+    );
+    if (!confirmed) return;
+
+    const area = document.getElementById("fwqi-content-area");
+    const host = document.getElementById("fwqi-pdf-print-host");
+    if (!area || !host) return;
+
+    const safePkg = activePackageFilter.replace(/[^a-zA-Z0-9_-]/g, "_");
+    const safeDiscom = (matrixDiscomFilter || "All_DISCOMs").replace(/[^a-zA-Z0-9_-]/g, "_");
+    const fileName = `FWQI_DISCOM_Matrix_${safePkg}_${safeDiscom}.pdf`;
+
+    host.innerHTML = `
+      <div style="margin-bottom:10px;border-bottom:2px solid #0f172a;padding-bottom:6px;">
+        <div style="font-size:15px;font-weight:800;color:#0f172a;">All Districts (DISCOM Matrix)</div>
+        <div style="font-size:10px;color:#475569;">Package: ${esc(pkgLabel)} · DISCOM: ${esc(discomLabel)} · Generated: ${esc(formatIndianTimestamp())} IST</div>
+      </div>
+    `;
+
+    const clone = area.cloneNode(true);
+    clone.querySelectorAll(".fwqi-table-toolbar, .fwqi-pin-btn, .fwqi-col-resizer").forEach(el => el.remove());
+    clone.querySelectorAll(".fwqi-table-scroll").forEach(sc => {
+      sc.style.maxHeight = "none";
+      sc.style.overflow = "visible";
+    });
+    clone.querySelectorAll("table").forEach(tbl => {
+      tbl.style.width = "100%";
+      tbl.style.tableLayout = "auto";
+    });
+    host.appendChild(clone);
+
+    if (typeof window.html2pdf === "function") {
+      host.classList.remove("hidden");
+      try {
+        await window.html2pdf().set({
+          margin: 8,
+          filename: fileName,
+          image: { type: "jpeg", quality: 0.96 },
+          html2canvas: { scale: 2, useCORS: true },
+          jsPDF: { unit: "mm", format: "a4", orientation: "landscape" }
+        }).from(host).save();
+      } finally {
+        host.classList.add("hidden");
+        host.innerHTML = "";
+      }
+      return;
+    }
+
+    document.title = fileName.replace(/\.pdf$/i, "");
+    document.body.classList.add("fwqi-printing-matrix");
+    const cleanup = () => {
+      document.body.classList.remove("fwqi-printing-matrix");
+      host.classList.add("hidden");
+      host.innerHTML = "";
+      window.removeEventListener("afterprint", cleanup);
+    };
+    window.addEventListener("afterprint", cleanup);
+    window.print();
+    setTimeout(cleanup, 2000);
+  }
+
+  function renderAllDistrictsMatrixView() {
+    if (allSheetsLoading) {
+      return `<div class="p-8 text-center text-indigo-700 font-bold text-xs animate-pulse">Loading ${esc(getPackageLabel(activePackageFilter))} DISCOM sheets and district stage checklists...</div>`;
+    }
+    const sheets = getFilteredRegistrySheets();
+    const groupedMap = new Map();
+
+    sheets.forEach(s => {
+      const sData = allSheetsCache[s.sheetId];
+      if (!sData || !Array.isArray(sData.summaryRows)) return;
+      const discomName = s.label || sData.sheetTitle || s.sheetId;
+
+      let lastDist = "";
+      let lastDivision = "";
+      sData.summaryRows.forEach(r => {
+        const rawDist = String(r.district || "").trim();
+        const dist = (rawDist && rawDist !== "-") ? rawDist : lastDist;
+        if (!dist || dist === "-") return;
+
+        if (rawDist && rawDist !== "-") {
+          lastDist = rawDist;
+          lastDivision = String(r.division || "").trim();
+        }
+
+        const key = `${s.sheetId}||${normKey(dist)}`;
+        if (!groupedMap.has(key)) {
+          groupedMap.set(key, {
+            sheetId: s.sheetId,
+            discom: discomName,
+            district: dist,
+            divisions: new Set(),
+            tkcs: new Set(),
+            progress: "",
+            stage1: "",
+            stage2: "",
+            stage3: "",
+            deadlines: "",
+            completedStages: new Set()
+          });
+        }
+
+        const g = groupedMap.get(key);
+        const div = String(r.division || "").trim() || lastDivision;
+        if (div && div !== "-") g.divisions.add(div);
+
+        const tkc = String(r.tkc || "").trim();
+        if (tkc && tkc !== "-") {
+          tkc.split(/[\r\n]+/).map(x => x.trim()).filter(x => x && x !== "-").forEach(t => g.tkcs.add(t));
+        }
+
+        if (!g.progress && String(r.progress || "").trim()) g.progress = String(r.progress).trim();
+        if (!g.stage1 && String(r.stage1 || "").trim()) g.stage1 = r.stage1;
+        if (!g.stage2 && String(r.stage2 || "").trim()) g.stage2 = r.stage2;
+        if (!g.stage3 && String(r.stage3 || "").trim()) g.stage3 = r.stage3;
+        if (!g.deadlines && String(r.deadlines || "").trim()) g.deadlines = r.deadlines;
+
+        getCompletedStagesForRow(r).forEach(st => g.completedStages.add(st));
+      });
+    });
+
+    const combinedRows = Array.from(groupedMap.values()).map(g => ({
+      sheetId: g.sheetId,
+      discom: g.discom,
+      district: g.district,
+      divisions: Array.from(g.divisions),
+      tkcs: Array.from(g.tkcs),
+      progress: g.progress,
+      stage1: g.stage1,
+      stage2: g.stage2,
+      stage3: g.stage3,
+      deadlines: g.deadlines,
+      completedStages: ["Stage 1", "Stage 2", "Stage 3"].filter(st => g.completedStages.has(st))
+    }));
+
+    const discomOptions = Array.from(new Set(combinedRows.map(r => r.discom))).sort((a, b) => a.localeCompare(b));
+    const q = matrixSearchQuery.trim().toLowerCase();
+
+    const filteredRows = combinedRows.filter(r => {
+      if (matrixDiscomFilter && r.discom !== matrixDiscomFilter) return false;
+      if (q && !(
+        r.discom.toLowerCase().includes(q) ||
+        r.district.toLowerCase().includes(q) ||
+        r.tkcs.some(t => t.toLowerCase().includes(q)) ||
+        r.divisions.some(d => d.toLowerCase().includes(q))
+      )) return false;
+      return true;
+    });
+
+    const filterBarHtml = `
+      <div class="mb-4 p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="fwqi-matrix-discom-filter" class="px-3 py-1.5 border border-indigo-300 rounded-xl bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="">All DISCOMs (${discomOptions.length})</option>
+            ${discomOptions.map(d => `<option value="${esc(d)}" ${matrixDiscomFilter === d ? "selected" : ""}>${esc(d)}</option>`).join("")}
+          </select>
+          <input id="fwqi-matrix-search" type="text" value="${esc(matrixSearchQuery)}" placeholder="Search district, TKC, division..."
+            class="px-3 py-1.5 border border-indigo-300 rounded-xl bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <button id="fwqi-matrix-pdf-btn" type="button" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 cursor-pointer shadow-sm">
+            <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Download PDF (${esc(activePackageFilter)}${matrixDiscomFilter ? " · Filtered" : ""})
+          </button>
+        </div>
+        <div class="text-[11px] font-black text-indigo-900">
+          ${esc(getPackageLabel(activePackageFilter))} · Showing ${filteredRows.length} District(s) across ${discomOptions.length} DISCOM Sheet(s)
+        </div>
+      </div>
+    `;
+
+    const renderDistrictMetaHtml = (r) => {
+      const divHtml = r.divisions.length
+        ? `<div class="text-[10px] font-semibold text-slate-500 mt-0.5">${esc(r.divisions.join(", "))}</div>`
+        : "";
+      const tkcHtml = r.tkcs.length
+        ? `<div class="mt-1.5 space-y-0.5">${r.tkcs.map(t => `<div class="text-[10px] font-bold text-slate-700 leading-snug">• ${esc(t)}</div>`).join("")}</div>`
+        : "";
+      const compHtml = r.completedStages.length
+        ? `<div class="mt-2 flex flex-wrap gap-1">
+            ${r.completedStages.map(st => `<span class="px-1.5 py-0.5 rounded bg-emerald-100 border border-emerald-300 text-emerald-800 text-[9px] font-black">✓ ${esc(st)} Complete</span>`).join("")}
+          </div>`
+        : `<div class="mt-2 text-[9px] font-bold text-slate-400">No stage completed yet</div>`;
+      return divHtml + tkcHtml + compHtml;
+    };
+
+    const tableWrapCls = mobileViewMode === "cards" ? "hidden md:block fwqi-table-scroll" : "fwqi-table-scroll";
+    const mobileCardsCls = mobileViewMode === "cards" ? "md:hidden space-y-3" : "hidden";
+
+    const mobileHtml = filteredRows.length ? `
+      <div class="${mobileCardsCls}">
+        ${filteredRows.map((r, idx) => `
+          <details class="border border-slate-300 rounded-2xl ${idx % 2 === 0 ? "bg-sky-50/60" : "bg-white"} p-3 space-y-2" ${idx === 0 ? "open" : ""}>
+            <summary class="cursor-pointer list-none flex items-center justify-between gap-2 text-xs font-black text-slate-900">
+              <span>${esc(r.discom)} · ${esc(r.district)}</span>
+              <span class="font-mono text-blue-700">${esc(r.progress || "-")}</span>
+            </summary>
+            <div class="pt-2 border-t border-slate-200 space-y-3">
+              <div>
+                <button data-jump-sheet="${esc(r.sheetId)}" data-jump-dist="${esc(r.district)}" class="text-xs font-black text-blue-700 hover:underline cursor-pointer">Open ${esc(r.district)} Tab →</button>
+                ${renderDistrictMetaHtml(r)}
+              </div>
+              ${renderStageMatrixCellHtml("Stage 1", r.stage1, r.deadlines)}
+              ${renderStageMatrixCellHtml("Stage 2", r.stage2, r.deadlines)}
+              ${renderStageMatrixCellHtml("Stage 3", r.stage3, r.deadlines)}
+            </div>
+          </details>
+        `).join("")}
+      </div>
+    ` : "";
+
+    const desktopHtml = `
+      <div class="${tableWrapCls}">
+        <table data-resize-key="all_districts_matrix" class="text-left">
+          <thead>
+            <tr class="text-[10px] font-black uppercase tracking-wider text-slate-600">
+              <th class="p-2.5">DISCOM</th>
+              <th class="p-2.5">District</th>
+              <th class="p-2.5">Progress %</th>
+              <th class="p-2.5">Stage 1</th>
+              <th class="p-2.5">Stage 2</th>
+              <th class="p-2.5">Stage 3</th>
+            </tr>
+          </thead>
+          <tbody class="text-xs align-top">
+            ${filteredRows.length ? filteredRows.map((r, idx) => {
+              const pctNum = parseFloat(String(r.progress || "").replace("%", ""));
+              const barW = !isNaN(pctNum) ? Math.max(0, Math.min(100, pctNum)) : 0;
+              const band = idx % 2 === 0 ? "even" : "odd";
+              return `
+                <tr data-dist-band="${band}">
+                  <td class="p-2.5 font-black text-slate-900">${esc(r.discom)}</td>
+                  <td class="p-2.5">
+                    <button data-jump-sheet="${esc(r.sheetId)}" data-jump-dist="${esc(r.district)}" class="font-black text-blue-700 hover:underline cursor-pointer text-left">${esc(r.district)}</button>
+                    ${renderDistrictMetaHtml(r)}
+                  </td>
+                  <td class="p-2.5">
+                    <div class="font-mono font-black text-blue-700 text-xs mb-1">${esc(r.progress || "-")}</div>
+                    <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                      <div class="h-full bg-emerald-500 rounded-full" style="width:${barW}%"></div>
+                    </div>
+                  </td>
+                  <td class="p-2.5 align-top">${renderStageMatrixCellHtml("Stage 1", r.stage1, r.deadlines)}</td>
+                  <td class="p-2.5 align-top">${renderStageMatrixCellHtml("Stage 2", r.stage2, r.deadlines)}</td>
+                  <td class="p-2.5 align-top">${renderStageMatrixCellHtml("Stage 3", r.stage3, r.deadlines)}</td>
+                </tr>
+              `;
+            }).join("") : `<tr><td colspan="6" class="p-8 text-center text-slate-400 font-bold">No district rows match the current package / search filters.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    return filterBarHtml + mobileHtml + desktopHtml;
+  }
+
+  function bindMatrixFilters(container) {
+    if (!container) return;
+    const sel = container.querySelector("#fwqi-matrix-discom-filter");
+    const inp = container.querySelector("#fwqi-matrix-search");
+    const pdfBtn = container.querySelector("#fwqi-matrix-pdf-btn");
+    if (sel) {
+      sel.onchange = (e) => {
+        matrixDiscomFilter = e.target.value || "";
+        renderActiveContent();
+      };
+    }
+    if (inp) {
+      inp.oninput = (e) => {
+        matrixSearchQuery = e.target.value || "";
+        renderActiveContent();
+        const nextInp = document.getElementById("fwqi-matrix-search");
+        if (nextInp) {
+          nextInp.focus();
+          nextInp.setSelectionRange(nextInp.value.length, nextInp.value.length);
+        }
+      };
+    }
+    if (pdfBtn) {
+      pdfBtn.onclick = exportMatrixPdf;
     }
   }
 
@@ -1122,10 +1670,10 @@
   }
 
   function renderWipAllSheetsView() {
-    if (wipLoading) {
-      return `<div class="p-8 text-center text-amber-700 font-bold text-xs animate-pulse">Scanning all registered sheets for Work in Progress districts...</div>`;
+    if (allSheetsLoading) {
+      return `<div class="p-8 text-center text-amber-700 font-bold text-xs animate-pulse">Scanning ${esc(getPackageLabel(activePackageFilter))} sheets for Work in Progress districts...</div>`;
     }
-    const sheets = (portalData && portalData.sheets) || [];
+    const sheets = getFilteredRegistrySheets();
     const tableWrapCls = mobileViewMode === "cards" ? "hidden md:block fwqi-table-scroll" : "fwqi-table-scroll";
     const mobileCardsCls = mobileViewMode === "cards" ? "md:hidden space-y-2.5" : "hidden";
 
@@ -1212,14 +1760,14 @@
     const headerStrip = `
       <div class="mb-5 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div class="text-xs font-black text-amber-900 uppercase tracking-wider">Work in Progress — All Registered Sheets</div>
+          <div class="text-xs font-black text-amber-900 uppercase tracking-wider">Work in Progress — ${esc(getPackageLabel(activePackageFilter))}</div>
           <div class="text-[11px] font-medium text-amber-800">Showing districts where REC Inspection Call (Section 1) is issued but REC Report Submission (Section 6) is still pending. Click any District to open its tab.</div>
         </div>
         <div class="px-3 py-1 rounded-xl bg-amber-600 text-white text-xs font-black">${totalWipRows} WIP Row(s)</div>
       </div>
     `;
 
-    return headerStrip + (sections.length ? sections.join("") : `<div class="p-8 text-center text-slate-500 text-xs font-bold border border-slate-200 rounded-2xl bg-slate-50">No Work in Progress stages found across registered sheets.</div>`);
+    return headerStrip + (sections.length ? sections.join("") : `<div class="p-8 text-center text-slate-500 text-xs font-bold border border-slate-200 rounded-2xl bg-slate-50">No Work in Progress stages found for ${esc(getPackageLabel(activePackageFilter))}.</div>`);
   }
 
   function renderSummaryTable() {
@@ -1332,8 +1880,8 @@
               </tr>
             </thead>
             <tbody class="text-xs align-middle">
-              ${rollups.length ? rollups.map(r => `
-                <tr>
+              ${rollups.length ? rollups.map((r, idx) => `
+                <tr data-dist-band="${idx % 2 === 0 ? "even" : "odd"}">
                   <td class="p-2.5"><button data-jump-sheet="${esc(currentSheetId)}" data-jump-dist="${esc(r.district)}" class="font-black text-blue-700 hover:underline cursor-pointer">${esc(r.district)}</button></td>
                   <td class="p-2.5 font-bold">${esc(r.feederCount)}</td>
                   <td class="p-2.5 font-bold">${esc(r.locationCount)}</td>
@@ -1419,10 +1967,10 @@
               </tr>
             </thead>
             <tbody class="text-xs align-middle">
-              ${d.tkcDocs.map(td => {
+              ${d.tkcDocs.map((td, idx) => {
                 const ncRec = (d.tkcNcSummary || []).find(x => x.tkc === td.tkc);
                 return `
-                  <tr>
+                  <tr data-dist-band="${idx % 2 === 0 ? "even" : "odd"}">
                     <td class="p-2.5 font-black text-slate-900">${esc(td.tkc)}</td>
                     <td class="p-2.5 text-[11px] font-semibold text-slate-600">${esc([td.division, td.projectType].filter(Boolean).join(" • ") || "-")}</td>
                     ${showRecDocs ? `<td class="p-2.5">${renderChecklistBadges(td.recDocs)}</td>` : ""}
@@ -1457,7 +2005,7 @@
               </tr>
             </thead>
             <tbody class="text-xs align-middle">
-              ${groups.map(g => {
+              ${groups.map((g, idx) => {
                 const toInsp = Number(g.toInspectQty) || 0;
                 const netBoq = Number(g.derivedBoqQty) || 0;
                 const netInsp = Number(g.derivedInspQty) || 0;
@@ -1470,7 +2018,7 @@
                 const devCls = devQty < 0 ? "text-rose-700" : (devQty > 0 ? "text-amber-700" : "text-slate-600");
 
                 return `
-                  <tr>
+                  <tr data-dist-band="${idx % 2 === 0 ? "even" : "odd"}">
                     <td class="p-2.5"><div class="font-black text-slate-900">${esc(g.tkc)}</div><div class="text-[11px] font-bold text-blue-700">${esc(g.workType)}</div></td>
                     <td class="p-2.5 font-semibold">${esc(g.unit || "-")}</td>
                     ${showSanction ? `<td class="p-2.5 font-mono font-bold">${esc(fmt3(g.sanctionQty))}</td>` : ""}
@@ -1518,8 +2066,8 @@
               </tr>
             </thead>
             <tbody class="text-xs align-middle">
-              ${feeders.map(f => `
-                <tr>
+              ${feeders.map((f, idx) => `
+                <tr data-dist-band="${idx % 2 === 0 ? "even" : "odd"}">
                   <td class="p-2.5 font-black text-slate-900">${esc(f.feeder)}</td>
                   <td class="p-2.5 text-[11px]"><div class="font-bold">${esc(f.tkc)}</div><div class="text-blue-700">${esc(f.workType)}</div></td>
                   <td class="p-2.5 font-bold">${esc(f.locationCount)}</td>
@@ -1551,13 +2099,13 @@
             </tr>
           </thead>
           <tbody class="text-xs align-middle">
-            ${d.rows.map(r => {
+            ${d.rows.map((r, idx) => {
               const boq = Number(r.boqQty) || 0;
               const insp = Number(r.inspQty) || 0;
               const devNum = Math.round((boq - insp) * 1000) / 1000;
               const extraMap = r.extraCols || {};
               return `
-                <tr>
+                <tr data-dist-band="${idx % 2 === 0 ? "even" : "odd"}">
                   <td class="p-2.5"><div class="font-black text-slate-900">${esc(r.tkc)}</div><div class="text-[11px] text-blue-700 font-bold">${esc(r.workType)}</div></td>
                   <td class="p-2.5 text-[11px]"><div class="font-bold text-slate-800">${esc(r.stage || "-")}</div><div class="text-slate-500">${esc(r.inspectedBy || "-")}</div></td>
                   <td class="p-2.5"><div class="font-bold text-slate-800">${esc(r.feeder || "-")}</div><div class="text-[11px] text-slate-500">${esc(r.location || "-")}</div></td>
@@ -1595,7 +2143,11 @@
   function renderActiveContent() {
     const area = document.getElementById("fwqi-content-area");
     if (!area) return;
-    if (activeTab === "wip") {
+    if (activeTab === "all_districts") {
+      area.innerHTML = renderAllDistrictsMatrixView();
+      bindMatrixFilters(area);
+      bindDistrictJumpLinks(area);
+    } else if (activeTab === "wip") {
       area.innerHTML = renderWipAllSheetsView();
       bindDistrictJumpLinks(area);
     } else if (activeTab === "summary") {
@@ -1638,11 +2190,27 @@
     }
   }
 
+  document.getElementById("fwqi-mode-all-btn").onclick = () => {
+    if (activeTab !== "all_districts" && activeTab !== "wip") {
+      activeTab = "all_districts";
+    }
+    renderTabs();
+    loadAllSheets(false);
+  };
+
+  document.getElementById("fwqi-mode-selected-btn").onclick = () => {
+    if (activeTab === "all_districts" || activeTab === "wip") {
+      activeTab = "summary";
+    }
+    renderTabs();
+    renderActiveContent();
+  };
+
   document.getElementById("fwqi-sheet-sel").onchange = (e) => { activeTab = "summary"; loadPortalData(e.target.value, false); };
   document.getElementById("fwqi-refresh-btn").onclick = () => {
-    if (activeTab === "wip") {
+    if (activeTab === "wip" || activeTab === "all_districts") {
       allSheetsCache = {};
-      loadAllSheetsForWip(true);
+      loadAllSheets(true);
     } else {
       loadPortalData(currentSheetId, true);
     }
