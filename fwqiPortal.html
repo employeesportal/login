@@ -105,7 +105,7 @@
     white-space: normal;
     overflow-wrap: break-word;
     word-break: break-word;
-    vertical-align: top;
+    vertical-align: middle;
     background: #ffffff;
     border-right: 1px solid #cbd5e1;
     border-bottom: 1px solid #cbd5e1;
@@ -221,7 +221,7 @@
 <script>
 (function () {
   const DEFAULT_ID = "12e86M8AC9gfLJB6N7tUwCbWVXeUdW7pNsMP8CdpvLGU";
-  const STATE_STORAGE_PREFIX = "fwqi_table_state_v7_";
+  const STATE_STORAGE_PREFIX = "fwqi_table_state_v11_";
   const MIN_COL_WIDTH = 95;
   const WIDTH_STEP = 35;
   let currentSheetId = DEFAULT_ID;
@@ -230,6 +230,7 @@
   let wipLoading = false;
   let activeTab = "summary";
   let mobileViewMode = "cards"; // "cards" | "table"
+  let summaryDistrictFilter = "";
 
   const getApiUrl = () => (typeof FWQI_API_URL !== "undefined" && FWQI_API_URL && !FWQI_API_URL.includes("YOUR_DEPLOYED"))
     ? FWQI_API_URL : "";
@@ -282,14 +283,6 @@
     if (dt.getFullYear() !== y || dt.getMonth() !== mo || dt.getDate() !== d) return null;
     dt.setHours(0, 0, 0, 0);
     return dt;
-  }
-
-  function formatDateDDMMYYYY(dt) {
-    if (!dt) return "-";
-    const dd = String(dt.getDate()).padStart(2, "0");
-    const mm = String(dt.getMonth() + 1).padStart(2, "0");
-    const yyyy = dt.getFullYear();
-    return `${dd}/${mm}/${yyyy}`;
   }
 
   function daysBetween(fromDt, toDt) {
@@ -378,10 +371,10 @@
   }
 
   function formatStageCellHtml(text) {
-      const raw = String(text || "").trim();
-      if (!raw) return `<span class="text-slate-400">-</span>`;
-      return formatStageTextBoldHtml(raw);
-    }
+    const raw = String(text || "").trim();
+    if (!raw) return `<span class="text-slate-400">-</span>`;
+    return formatStageTextBoldHtml(raw);
+  }
 
   function getStateStorageKey() {
     return STATE_STORAGE_PREFIX + currentSheetId + "_" + activeTab;
@@ -452,6 +445,9 @@
         td.style.left = "";
       });
     });
+
+    const hasRowSpan = trs.some(tr => Array.from(tr.children).some(td => (parseInt(td.getAttribute("rowspan") || "1", 10) || 1) > 1));
+    if (hasRowSpan) return;
 
     if (frozenCount > 0) {
       for (let i = 0; i < frozenCount && i < ths.length; i++) {
@@ -541,7 +537,7 @@
               Unfreeze All
             </button>
           </div>
-          <div class="text-[10px] font-bold text-slate-400">Headers wrap when narrowed · Pin 📌 only that column · Drag edge or use − / + All Cols</div>
+          <div class="text-[10px] font-bold text-slate-400">Merged cells &amp; blank rows merged · Middle-aligned · Drag edge or use − / + All Cols</div>
         `;
         scrollWrap.parentNode.insertBefore(toolbar, scrollWrap);
       }
@@ -767,6 +763,182 @@
       const meta = [it.date, it.by ? "By: " + it.by : ""].filter(Boolean).join(" • ");
       return `<span title="${esc(meta)}" class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${cls}">${it.checked ? "☑" : "☐"} ${esc(it.name)}${it.date ? ` <span class="opacity-70">(${esc(it.date)})</span>` : ""}</span>`;
     }).join("") + `</div>`;
+  }
+
+  function getExplicitRowMerges(sourceData) {
+    const d = sourceData || portalData || {};
+    const raw = d.summaryMerges || d.merges || d.summaryRowMerges || [];
+    return Array.isArray(raw) ? raw : [];
+  }
+
+  function normalizeMergeComparableValue(v, header) {
+    let s = String(v ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+    if (header && normKey(header).includes("deadline")) {
+      s = s.replace(/\b\d+\s*day\(s\)\s*lapsed\b/gi, "n day(s) lapsed");
+    }
+    return s;
+  }
+
+  function isBlankMergeValue(comp) {
+    return !comp || comp === "-" || comp === "--" || comp === "na" || comp === "n/a";
+  }
+
+  function buildMergedSummaryRowsHtml(rows, headers, sheetIdForLink, explicitMerges, mergeSameDistrictRows) {
+    if (!rows.length || !headers.length) return "";
+    const colCount = headers.length;
+    const districtColIdx = headers.findIndex(h => normKey(h) === "district");
+
+    const effectiveDistricts = rows.map(r => normalizeMergeComparableValue(r.district, "district"));
+    if (districtColIdx !== -1) {
+      let lastDist = "";
+      for (let i = 0; i < effectiveDistricts.length; i++) {
+        if (!isBlankMergeValue(effectiveDistricts[i])) {
+          lastDist = effectiveDistricts[i];
+        } else if (lastDist) {
+          effectiveDistricts[i] = lastDist;
+        }
+      }
+    }
+
+    const grid = rows.map(r => headers.map(h => {
+      const val = getSummaryCellValue(r, h);
+      return {
+        comp: normalizeMergeComparableValue(val, h),
+        html: renderSummaryCellHtml(h, val, sheetIdForLink),
+        rowSpan: 1,
+        colSpan: 1,
+        skip: false
+      };
+    }));
+
+    // 1) Explicit sheet merges (supports both 0-based and 1-based row indices)
+    explicitMerges.forEach(m => {
+      const rawStart = Number(m.startRow ?? m.r1 ?? -1);
+      const rawEnd = Number(m.endRow ?? m.r2 ?? rawStart);
+      const cStart = Number(m.startCol ?? m.c1 ?? -1);
+      const cEnd = Number(m.endCol ?? m.c2 ?? cStart);
+      const rStart = (rawStart >= 1 && rawEnd <= grid.length && rawStart > 0 && grid[rawStart - 1]) ? rawStart - 1 : rawStart;
+      const rEnd = (rawStart >= 1 && rawEnd <= grid.length && rawEnd > 0) ? rawEnd - 1 : rawEnd;
+      if (rStart < 0 || cStart < 0 || rEnd >= grid.length || cEnd >= colCount) return;
+      const rs = rEnd - rStart + 1;
+      const cs = cEnd - cStart + 1;
+      grid[rStart][cStart].rowSpan = Math.max(1, rs);
+      grid[rStart][cStart].colSpan = Math.max(1, cs);
+      for (let r = rStart; r <= rEnd; r++) {
+        for (let c = cStart; c <= cEnd; c++) {
+          if (r === rStart && c === cStart) continue;
+          grid[r][c].skip = true;
+        }
+      }
+    });
+
+    // 2) Same-district consecutive identical-value merging (including Work Progress % & DeadLines)
+    if (mergeSameDistrictRows && districtColIdx !== -1) {
+      const districtCounts = new Map();
+      effectiveDistricts.forEach(dk => {
+        if (!isBlankMergeValue(dk)) districtCounts.set(dk, (districtCounts.get(dk) || 0) + 1);
+      });
+
+      let r = 0;
+      while (r < grid.length) {
+        const dk = effectiveDistricts[r];
+        if (isBlankMergeValue(dk) || (districtCounts.get(dk) || 0) < 2) {
+          r++;
+          continue;
+        }
+
+        let runEnd = r;
+        while (runEnd + 1 < grid.length && effectiveDistricts[runEnd + 1] === dk) {
+          runEnd++;
+        }
+
+        if (runEnd > r) {
+          for (let c = 0; c < colCount; c++) {
+            if (grid[r][c].skip) continue;
+            const baseComp = grid[r][c].comp;
+            if (isBlankMergeValue(baseComp)) continue;
+
+            let span = 1;
+            for (let k = r + 1; k <= runEnd; k++) {
+              if (grid[k][c].skip) break;
+              if (grid[k][c].comp !== baseComp) break;
+              span++;
+            }
+            if (span > 1) {
+              grid[r][c].rowSpan = Math.max(grid[r][c].rowSpan, span);
+              for (let k = r + 1; k < r + span; k++) {
+                grid[k][c].skip = true;
+              }
+            }
+          }
+        }
+        r = runEnd + 1;
+      }
+    }
+
+    // 3) Merge consecutive identical values on Work Progress % and DeadLines across the table
+    const mergeAnyRunCols = new Set(
+      headers
+        .map((h, i) => ({ h: normKey(h), i }))
+        .filter(x => x.h.includes("progress") || x.h.includes("deadline"))
+        .map(x => x.i)
+    );
+
+    mergeAnyRunCols.forEach(c => {
+      let r = 0;
+      while (r < grid.length) {
+        if (grid[r][c].skip) { r++; continue; }
+        const baseComp = grid[r][c].comp;
+        if (isBlankMergeValue(baseComp)) { r++; continue; }
+        let span = 1;
+        for (let k = r + 1; k < grid.length; k++) {
+          if (grid[k][c].skip) break;
+          if (grid[k][c].comp !== baseComp) break;
+          span++;
+        }
+        if (span > 1) {
+          grid[r][c].rowSpan = Math.max(grid[r][c].rowSpan, span);
+          for (let k = r + 1; k < r + span; k++) grid[k][c].skip = true;
+        }
+        r += span;
+      }
+    });
+
+    // 4) Merge consecutive blank cells without breaking existing spans
+    for (let c = 0; c < colCount; c++) {
+      let r = 0;
+      while (r < grid.length) {
+        if (grid[r][c].skip || grid[r][c].rowSpan > 1 || !isBlankMergeValue(grid[r][c].comp)) {
+          r++;
+          continue;
+        }
+        let span = 1;
+        for (let k = r + 1; k < grid.length; k++) {
+          if (grid[k][c].skip || grid[k][c].rowSpan > 1 || !isBlankMergeValue(grid[k][c].comp)) break;
+          span++;
+        }
+        if (span > 1) {
+          grid[r][c].rowSpan = span;
+          for (let k = r + 1; k < r + span; k++) {
+            grid[k][c].skip = true;
+          }
+        }
+        r += span;
+      }
+    }
+
+    return grid.map(rowCells => {
+      const tds = rowCells.map(cell => {
+        if (cell.skip) return "";
+        const attrs = [];
+        if (cell.rowSpan > 1) attrs.push(`rowspan="${cell.rowSpan}"`);
+        if (cell.colSpan > 1) attrs.push(`colspan="${cell.colSpan}"`);
+        const attrStr = attrs.length ? " " + attrs.join(" ") : "";
+        const mergeCls = cell.rowSpan > 1 ? ` class="bg-slate-50/70 align-middle"` : ` class="align-middle"`;
+        return cell.html.replace(/^<td/, `<td${attrStr}${mergeCls}`);
+      }).join("");
+      return `<tr>${tds}</tr>`;
+    }).join("");
   }
 
   function renderKpis() {
@@ -1028,15 +1200,8 @@
                   ${headers.map(h => `<th class="p-2.5">${esc(h)}</th>`).join("")}
                 </tr>
               </thead>
-              <tbody class="text-xs align-top">
-                ${wipRows.map(entry => {
-                  const r = entry.row;
-                  return `
-                    <tr>
-                      ${headers.map(h => renderSummaryCellHtml(h, getSummaryCellValue(r, h), s.sheetId)).join("")}
-                    </tr>
-                  `;
-                }).join("")}
+              <tbody class="text-xs align-middle">
+                ${buildMergedSummaryRowsHtml(wipRows.map(x => x.row), headers, s.sheetId, getExplicitRowMerges(sData), true)}
               </tbody>
             </table>
           </div>
@@ -1058,9 +1223,39 @@
   }
 
   function renderSummaryTable() {
-    const rollups = (portalData && portalData.districtRollups) || [];
-    const sumRows = (portalData && portalData.summaryRows) || [];
-    const headers = getSummaryHeadersDynamic(sumRows, portalData);
+    const allRollups = (portalData && portalData.districtRollups) || [];
+    const allSumRows = (portalData && portalData.summaryRows) || [];
+
+    const districtOptions = Array.from(new Set([
+      ...allSumRows.map(r => String(r.district || "").trim()).filter(d => d && d !== "-"),
+      ...allRollups.map(r => String(r.district || "").trim()).filter(d => d && d !== "-")
+    ])).sort((a, b) => a.localeCompare(b));
+
+    const filterKey = normalizeMergeComparableValue(summaryDistrictFilter, "district");
+    const sumRows = filterKey
+      ? allSumRows.filter(r => normalizeMergeComparableValue(r.district, "district") === filterKey)
+      : allSumRows;
+    const rollups = filterKey
+      ? allRollups.filter(r => normalizeMergeComparableValue(r.district, "district") === filterKey)
+      : allRollups;
+
+    const filterBarHtml = `
+      <div class="mb-5 p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <label for="fwqi-summary-district-filter" class="text-[11px] font-black uppercase tracking-wider text-slate-700">District Filter:</label>
+          <select id="fwqi-summary-district-filter" class="px-3 py-1.5 border border-slate-300 rounded-xl bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="">All Districts (${districtOptions.length})</option>
+            ${districtOptions.map(d => `<option value="${esc(d)}" ${summaryDistrictFilter === d ? "selected" : ""}>${esc(d)}</option>`).join("")}
+          </select>
+          ${summaryDistrictFilter ? `<button id="fwqi-summary-district-clear" type="button" class="px-2.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-[11px] font-black rounded-xl cursor-pointer">Clear</button>` : ""}
+        </div>
+        <div class="text-[11px] font-bold text-slate-500">
+          Showing <span class="text-slate-900 font-black">${sumRows.length}</span> summary row(s) · <span class="text-slate-900 font-black">${rollups.length}</span> district(s)
+        </div>
+      </div>
+    `;
+
+    const headers = getSummaryHeadersDynamic(sumRows.length ? sumRows : allSumRows, portalData);
     const tableWrapCls = mobileViewMode === "cards" ? "hidden md:block fwqi-table-scroll" : "fwqi-table-scroll";
     const mobileCardsCls = mobileViewMode === "cards" ? "md:hidden space-y-2.5 mb-6" : "hidden";
 
@@ -1088,6 +1283,7 @@
       </div>
     ` : "";
 
+    const explicitMerges = filterKey ? [] : getExplicitRowMerges(portalData);
     const summaryRowsHtml = sumRows.length ? `
       <div class="mb-6">
         <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">FWQI Summary Tab Rows</h4>
@@ -1099,17 +1295,13 @@
                 ${headers.map(h => `<th class="p-2.5">${esc(h)}</th>`).join("")}
               </tr>
             </thead>
-            <tbody class="text-xs align-top">
-              ${sumRows.map(r => `
-                <tr>
-                  ${headers.map(h => renderSummaryCellHtml(h, getSummaryCellValue(r, h), currentSheetId)).join("")}
-                </tr>
-              `).join("")}
+            <tbody class="text-xs align-middle">
+              ${buildMergedSummaryRowsHtml(sumRows, headers, currentSheetId, explicitMerges, true)}
             </tbody>
           </table>
         </div>
       </div>
-    ` : `<div class="mb-6 p-4 text-center text-slate-500 text-xs font-bold border border-slate-200 rounded-2xl bg-slate-50">No rows entered in the <strong>FWQI Summary</strong> sheet yet.</div>`;
+    ` : `<div class="mb-6 p-4 text-center text-slate-500 text-xs font-bold border border-slate-200 rounded-2xl bg-slate-50">No rows match the selected District in <strong>FWQI Summary</strong>.</div>`;
 
     const districtOverviewMobileHtml = rollups.length ? `
       <div class="${mobileCardsCls}">
@@ -1139,7 +1331,7 @@
                 <th class="p-2.5">NC Breakdown</th><th class="p-2.5">Overall Status</th>
               </tr>
             </thead>
-            <tbody class="text-xs">
+            <tbody class="text-xs align-middle">
               ${rollups.length ? rollups.map(r => `
                 <tr>
                   <td class="p-2.5"><button data-jump-sheet="${esc(currentSheetId)}" data-jump-dist="${esc(r.district)}" class="font-black text-blue-700 hover:underline cursor-pointer">${esc(r.district)}</button></td>
@@ -1157,7 +1349,25 @@
         </div>
       </div>
     `;
-    return summaryRowsHtml + districtOverviewHtml;
+    return filterBarHtml + summaryRowsHtml + districtOverviewHtml;
+  }
+
+  function bindSummaryFilters(container) {
+    if (!container) return;
+    const sel = container.querySelector("#fwqi-summary-district-filter");
+    if (sel) {
+      sel.onchange = (e) => {
+        summaryDistrictFilter = e.target.value || "";
+        renderActiveContent();
+      };
+    }
+    const clearBtn = container.querySelector("#fwqi-summary-district-clear");
+    if (clearBtn) {
+      clearBtn.onclick = () => {
+        summaryDistrictFilter = "";
+        renderActiveContent();
+      };
+    }
   }
 
   function renderDistrictView(distName) {
@@ -1208,7 +1418,7 @@
                 ${showNc ? `<th class="p-2.5">TKC Total NCs</th>` : ""}
               </tr>
             </thead>
-            <tbody class="text-xs align-top">
+            <tbody class="text-xs align-middle">
               ${d.tkcDocs.map(td => {
                 const ncRec = (d.tkcNcSummary || []).find(x => x.tkc === td.tkc);
                 return `
@@ -1246,7 +1456,7 @@
                 ${showNc ? `<th class="p-2.5">NCs (Work-Wise)</th>` : ""}
               </tr>
             </thead>
-            <tbody class="text-xs align-top">
+            <tbody class="text-xs align-middle">
               ${groups.map(g => {
                 const toInsp = Number(g.toInspectQty) || 0;
                 const netBoq = Number(g.derivedBoqQty) || 0;
@@ -1307,7 +1517,7 @@
                 <th class="p-2.5">Site Data ☑</th><th class="p-2.5">Report Team ☑</th>
               </tr>
             </thead>
-            <tbody class="text-xs align-top">
+            <tbody class="text-xs align-middle">
               ${feeders.map(f => `
                 <tr>
                   <td class="p-2.5 font-black text-slate-900">${esc(f.feeder)}</td>
@@ -1340,7 +1550,7 @@
               ${extraCols.map(h => `<th class="p-2.5">${esc(h)}</th>`).join("")}
             </tr>
           </thead>
-          <tbody class="text-xs align-top">
+          <tbody class="text-xs align-middle">
             ${d.rows.map(r => {
               const boq = Number(r.boqQty) || 0;
               const insp = Number(r.inspQty) || 0;
@@ -1390,6 +1600,7 @@
       bindDistrictJumpLinks(area);
     } else if (activeTab === "summary") {
       area.innerHTML = renderSummaryTable();
+      bindSummaryFilters(area);
       bindDistrictJumpLinks(area);
     } else if (activeTab.startsWith("dist:")) {
       area.innerHTML = renderDistrictView(activeTab.slice(5));
@@ -1414,6 +1625,7 @@
       portalData = data;
       currentSheetId = data.sheetId;
       allSheetsCache[currentSheetId] = data;
+      summaryDistrictFilter = "";
       document.getElementById("fwqi-title").textContent = data.sheetTitle || "FWQI Dashboard";
       document.getElementById("fwqi-sync-lbl").textContent = "Last synced: " + (data.lastSynced || "-");
       document.getElementById("fwqi-open-link").href = data.sheetUrl || "#";
