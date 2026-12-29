@@ -186,15 +186,26 @@
   }
   .fwqi-resizable-table td.fwqi-frozen-col,
   .fwqi-resizable-table td.fwqi-pinned-col {
-    position: sticky;
-    z-index: 15 !important;
-    overflow: hidden;
-    background-clip: padding-box;
-    isolation: isolate;
+    position: sticky !important;
+    left: 0 !important;
+    z-index: 25 !important;
+    opacity: 1 !important;
+    background-color: #eff6ff !important;
+    background-clip: padding-box !important;
+    overflow: hidden !important;
     box-shadow: 2px 0 0 #94a3b8;
   }
-  .fwqi-resizable-table tbody tr:hover td.fwqi-frozen-col {
-    background: #eff6ff;
+  .fwqi-resizable-table tbody tr[data-dist-band="even"] td.fwqi-frozen-col,
+  .fwqi-resizable-table tbody tr[data-dist-band="even"] td.fwqi-pinned-col {
+    background-color: #e0f2fe !important;
+  }
+  .fwqi-resizable-table tbody tr[data-dist-band="odd"] td.fwqi-frozen-col,
+  .fwqi-resizable-table tbody tr[data-dist-band="odd"] td.fwqi-pinned-col {
+    background-color: #f8fafc !important;
+  }
+  .fwqi-resizable-table tbody tr:hover td.fwqi-frozen-col,
+  .fwqi-resizable-table tbody tr:hover td.fwqi-pinned-col {
+    background-color: #dbeafe !important;
   }
   .fwqi-resizable-table th.fwqi-pinned-col {
     position: sticky;
@@ -205,11 +216,8 @@
   }
   .fwqi-resizable-table td.fwqi-pinned-col {
     left: 0;
-    z-index: 16 !important;
+    z-index: 26 !important;
     box-shadow: 2px 0 0 #2563eb, -2px 0 0 #2563eb;
-  }
-  .fwqi-resizable-table tbody tr:hover td.fwqi-pinned-col {
-    background: #dbeafe;
   }
   .fwqi-col-tools {
     display: flex;
@@ -293,32 +301,29 @@
       background: #ffffff;
       color: #0f172a;
     }
+    body.fwqi-printing-matrix #fwqi-pdf-print-host table {
+      width: 100% !important;
+      table-layout: auto !important;
+      border-collapse: collapse !important;
+      page-break-inside: auto;
+      break-inside: auto;
+    }
+    body.fwqi-printing-matrix #fwqi-pdf-print-host thead {
+      display: table-header-group !important;
+    }
+    body.fwqi-printing-matrix #fwqi-pdf-print-host tr,
+    body.fwqi-printing-matrix #fwqi-pdf-print-host th,
+    body.fwqi-printing-matrix #fwqi-pdf-print-host td {
+      page-break-inside: avoid !important;
+      break-inside: avoid !important;
+      position: static !important;
+      left: auto !important;
+      box-shadow: none !important;
+    }
     @page {
       size: A4 landscape;
       margin: 8mm;
     }
-  }
-  .fwqi-resizable-table tbody td.fwqi-frozen-col,
-  .fwqi-resizable-table tbody td.fwqi-pinned-col {
-    position: sticky !important;
-    left: 0 !important;
-    z-index: 25 !important;
-    opacity: 1 !important;
-    background-color: #eff6ff !important;
-    background-clip: padding-box !important;
-    overflow: hidden !important;
-  }
-  .fwqi-resizable-table tbody tr[data-dist-band="even"] td.fwqi-frozen-col,
-  .fwqi-resizable-table tbody tr[data-dist-band="even"] td.fwqi-pinned-col {
-    background-color: #e0f2fe !important;
-  }
-  .fwqi-resizable-table tbody tr[data-dist-band="odd"] td.fwqi-frozen-col,
-  .fwqi-resizable-table tbody tr[data-dist-band="odd"] td.fwqi-pinned-col {
-    background-color: #f8fafc !important;
-  }
-  .fwqi-resizable-table tbody tr:hover td.fwqi-frozen-col,
-  .fwqi-resizable-table tbody tr:hover td.fwqi-pinned-col {
-    background-color: #dbeafe !important;
   }
 </style>
 
@@ -1342,6 +1347,11 @@
       tbl.style.width = "100%";
       tbl.style.tableLayout = "auto";
     });
+    clone.querySelectorAll("th, td").forEach(cell => {
+      cell.style.position = "static";
+      cell.style.left = "auto";
+      cell.style.overflow = "visible";
+    });
     host.appendChild(clone);
 
     if (typeof window.html2pdf === "function") {
@@ -1351,8 +1361,9 @@
           margin: 8,
           filename: fileName,
           image: { type: "jpeg", quality: 0.96 },
-          html2canvas: { scale: 2, useCORS: true },
-          jsPDF: { unit: "mm", format: "a4", orientation: "landscape" }
+          html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
+          jsPDF: { unit: "mm", format: "a4", orientation: "landscape" },
+          pagebreak: { mode: ["css", "legacy"], avoid: ["tr", "th", "td"] }
         }).from(host).save();
       } finally {
         host.classList.add("hidden");
@@ -1481,6 +1492,42 @@
       </div>
     `;
 
+    const countStage = (stageField) => {
+      let issued = 0;
+      let submitted = 0;
+      filteredRows.forEach(r => {
+        const txt = String(r[stageField] || "").trim();
+        if (!txt) return;
+        const hasCall = Boolean(extractInspectionCallDate(txt));
+        const hasSub = Boolean(extractRecSubmissionDate(txt));
+        const all7Done = parseStage7Steps(txt).filter(s => s.checked).length === 7;
+        if (hasCall || hasSub || all7Done) issued++;
+        if (hasSub || all7Done) submitted++;
+      });
+      return `${issued}/${submitted}`;
+    };
+
+    const matrixSummaryHtml = `
+      <div id="fwqi-matrix-stage-summary" class="mb-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50">
+          <div class="text-[10px] font-black uppercase tracking-wider text-slate-500">Total Districts</div>
+          <div class="text-lg font-black text-slate-900 mt-0.5">${filteredRows.length}</div>
+        </div>
+        <div class="border border-amber-200 rounded-2xl p-3 bg-amber-50/70">
+          <div class="text-[10px] font-black uppercase tracking-wider text-amber-800">Stage 1 (Call Issued / Report Submitted)</div>
+          <div class="text-lg font-black font-mono text-amber-900 mt-0.5">${esc(countStage("stage1"))}</div>
+        </div>
+        <div class="border border-blue-200 rounded-2xl p-3 bg-blue-50/70">
+          <div class="text-[10px] font-black uppercase tracking-wider text-blue-800">Stage 2 (Call Issued / Report Submitted)</div>
+          <div class="text-lg font-black font-mono text-blue-900 mt-0.5">${esc(countStage("stage2"))}</div>
+        </div>
+        <div class="border border-emerald-200 rounded-2xl p-3 bg-emerald-50/70">
+          <div class="text-[10px] font-black uppercase tracking-wider text-emerald-800">Stage 3 (Call Issued / Report Submitted)</div>
+          <div class="text-lg font-black font-mono text-emerald-900 mt-0.5">${esc(countStage("stage3"))}</div>
+        </div>
+      </div>
+    `;
+
     const renderDistrictMetaHtml = (r) => {
       const divHtml = r.divisions.length
         ? `<div class="text-[10px] font-semibold text-slate-500 mt-0.5">${esc(r.divisions.join(", "))}</div>`
@@ -1563,7 +1610,7 @@
       </div>
     `;
 
-    return filterBarHtml + mobileHtml + desktopHtml;
+    return filterBarHtml + matrixSummaryHtml + mobileHtml + desktopHtml;
   }
 
   function bindMatrixFilters(container) {
