@@ -22,6 +22,7 @@
             <h3 class="font-black text-slate-900 mb-1">Attendance Console</h3>
             <p class="text-[11px] font-bold text-slate-400">Deep dive into attendance data and trends.</p>
         </button>
+
         <button onclick="loadTabModule('adminAttendanceVerification.html', this)" class="p-6 bg-white border border-slate-200 rounded-3xl shadow-sm hover:shadow-lg transition-all text-left group cursor-pointer">
             <div class="w-12 h-12 bg-sky-100 text-sky-700 rounded-2xl flex items-center justify-center mb-4">
                 <i data-lucide="user-cog" class="w-6 h-6"></i>
@@ -38,6 +39,13 @@
             <p class="text-[11px] font-bold text-slate-400">Process Field Audit & Verdict.</p>
         </button>
 
+        <button onclick="loadTabModule('dailyProgressAdmin.html', this)" class="p-6 bg-white border border-slate-200 rounded-3xl shadow-sm hover:shadow-lg transition-all text-left group cursor-pointer">
+            <div class="w-12 h-12 bg-blue-100 text-blue-700 rounded-2xl flex items-center justify-center mb-4 group-hover:scale-105 transition-transform">
+                <i data-lucide="clipboard-list" class="w-6 h-6"></i>
+            </div>
+            <h3 class="font-black text-slate-900 mb-1">Daily Work Progress</h3>
+            <p class="text-[11px] font-bold text-slate-400">View report team logs, compliance &amp; admin comments.</p>
+        </button>
         
         <button onclick="loadTabModule('adminMonthlyAttendanceReport.html', this)" class="p-6 bg-white border border-slate-200 rounded-3xl shadow-sm hover:shadow-lg transition-all text-left group cursor-pointer">
             <div class="w-12 h-12 bg-emerald-100 text-emerald-700 rounded-2xl flex items-center justify-center mb-4 group-hover:scale-105 transition-transform">
@@ -136,7 +144,20 @@
             </div>
         </button>
 
-        
+        <button onclick="loadTabModule('dailyProgressAdmin.html', this)" class="w-full p-3.5 bg-white border border-slate-200 rounded-2xl shadow-sm flex items-center justify-between text-left cursor-pointer">
+            <div class="flex items-center gap-3.5 min-w-0 pr-2">
+                <div class="w-10 h-10 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center shrink-0">
+                    <i data-lucide="clipboard-list" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0">
+                    <h3 class="font-black text-slate-900 text-xs mb-0.5 truncate">Daily Work Progress</h3>
+                    <p class="text-[10px] font-bold text-slate-400 truncate">View report team logs, compliance &amp; admin comments.</p>
+                </div>
+            </div>
+            <div class="w-7 h-7 rounded-full bg-slate-50 flex items-center justify-center text-slate-400 shrink-0">
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </div>
+        </button>
         
         <button onclick="loadTabModule('adminMonthlyAttendanceReport.html', this)" class="w-full p-3.5 bg-white border border-slate-200 rounded-2xl shadow-sm flex items-center justify-between text-left cursor-pointer">
             <div class="flex items-center gap-3.5 min-w-0 pr-2">
