@@ -10,13 +10,9 @@
             </p>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
-            <button type="button" onclick="window.exportRangeCompliancePdf()"
+            <button type="button" onclick="window.exportConsolidatedPdf()"
                 class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
-                <i data-lucide="calendar-check-2" class="w-4 h-4"></i> Compliance PDF (A4)
-            </button>
-            <button type="button" onclick="window.exportDailyProgressPdf()"
-                class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
-                <i data-lucide="file-down" class="w-4 h-4"></i> Export Logs PDF (A4)
+                <i data-lucide="file-down" class="w-4 h-4"></i> Consolidated PDF (A4)
             </button>
             <button type="button" onclick="window.refreshDailyProgressAdmin()"
                 class="px-3.5 py-2 bg-slate-950 hover:bg-slate-800 text-white font-black text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
@@ -33,27 +29,19 @@
 
     <!-- Main Admin Workspace -->
     <div id="dp-admin-workspace" class="space-y-5">
-        <!-- KPI Cards -->
-        <div id="dp-kpi-strip" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+        <!-- KPI Cards (3 cards: dynamic primary, Marked, Not Marked) -->
+        <div id="dp-kpi-strip" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
 
         <!-- Analysis Panel -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div class="lg:col-span-5 bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h4 class="text-xs font-black uppercase tracking-wider text-slate-800">Submission Tracker</h4>
-                    <div class="flex items-center gap-1.5">
-                        <input type="date" id="dp-tracker-date" onchange="window.onTrackerDateChange()"
-                            title="Select date to check submissions"
-                            class="px-2 py-1 border border-slate-300 rounded-lg text-[11px] bg-white font-mono font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500">
-                        <button type="button" onclick="window.syncTableToTrackerDate()"
-                            title="Filter main table to this date"
-                            class="px-2 py-1 bg-slate-900 hover:bg-slate-700 text-white font-black text-[10px] rounded-lg cursor-pointer whitespace-nowrap">
-                            View Data
-                        </button>
-                    </div>
+                    <input type="date" id="dp-tracker-date" onchange="window.onTrackerDateChange()"
+                        title="Select date to check submissions"
+                        class="px-2.5 py-1 border border-slate-300 rounded-lg text-[11px] bg-white font-mono font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500">
                 </div>
-                <div id="dp-tracker-counts" class="text-[10px] font-bold text-slate-500"></div>
-                <div id="dp-today-compliance" class="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto"></div>
+                <div id="dp-tracker-counts" class="text-[11px] font-bold text-slate-600"></div>
             </div>
 
             <div class="lg:col-span-3 bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5">
@@ -69,26 +57,17 @@
 
         <!-- Filters -->
         <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex flex-col lg:flex-row lg:items-center gap-2.5 flex-wrap">
-            <div class="relative flex-1 min-w-[200px]">
-                <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400">
-                    <i data-lucide="search" class="w-4 h-4"></i>
-                </span>
-                <input type="text" id="dp-filter-search" oninput="window.applyDailyProgressFilters()"
-                    placeholder="Search employee, ID, district, work detail, comment..."
-                    class="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl text-xs bg-white font-bold outline-none focus:ring-2 focus:ring-blue-500">
-            </div>
-
-            <select id="dp-filter-employee" onchange="window.applyDailyProgressFilters()"
+            <select id="dp-filter-employee" onchange="window.onFilterAutoMonthRange('employee')"
                 class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white font-bold outline-none focus:ring-2 focus:ring-blue-500">
                 <option value="">All Employees</option>
             </select>
 
-            <select id="dp-filter-project" onchange="window.applyDailyProgressFilters()"
+            <select id="dp-filter-project" onchange="window.onFilterAutoMonthRange('project')"
                 class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white font-bold outline-none focus:ring-2 focus:ring-blue-500">
                 <option value="">All Projects</option>
             </select>
 
-            <select id="dp-filter-review" onchange="window.applyDailyProgressFilters()"
+            <select id="dp-filter-review" onchange="window.onFilterAutoMonthRange('review')"
                 class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white font-bold outline-none focus:ring-2 focus:ring-blue-500">
                 <option value="ALL">All Reviews</option>
                 <option value="PENDING">Pending Comment</option>
@@ -105,25 +84,30 @@
                     class="px-2.5 py-2 border border-slate-300 rounded-xl text-xs bg-white font-mono font-bold outline-none">
             </div>
 
+            <div class="relative flex-1 min-w-[200px]">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400">
+                    <i data-lucide="search" class="w-4 h-4"></i>
+                </span>
+                <input type="text" id="dp-filter-search" oninput="window.applyDailyProgressFilters()"
+                    placeholder="Search employee, ID, district, work detail, comment..."
+                    class="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl text-xs bg-white font-bold outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+
             <button type="button" onclick="window.clearDailyProgressFilters()"
                 class="px-3 py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-black text-xs rounded-xl cursor-pointer">
                 Clear
             </button>
         </div>
 
-        <!-- Date-Range Compliance Matrix -->
-        <div id="dp-range-summary-wrap" class="hidden border border-indigo-200 rounded-2xl overflow-hidden bg-white">
-            <div class="bg-indigo-50 border-b border-indigo-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <!-- Filter-Aware Marked / Unmarked Summary Table (above data table) -->
+        <div id="dp-filter-summary-wrap" class="border border-slate-200 rounded-2xl overflow-hidden bg-white">
+            <div class="bg-slate-50 border-b border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h4 class="text-xs font-black uppercase tracking-wider text-indigo-900">Date-Range Submission Summary</h4>
-                    <p id="dp-range-summary-subtitle" class="text-[10px] font-bold text-indigo-700"></p>
+                    <h4 id="dp-filter-summary-title" class="text-xs font-black uppercase tracking-wider text-slate-900">Submission Summary</h4>
+                    <p id="dp-filter-summary-subtitle" class="text-[10px] font-bold text-slate-500"></p>
                 </div>
-                <button type="button" onclick="window.exportRangeCompliancePdf()"
-                    class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[11px] rounded-lg cursor-pointer flex items-center gap-1">
-                    <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Download Matrix PDF
-                </button>
             </div>
-            <div id="dp-range-summary-host" class="overflow-x-auto max-h-72"></div>
+            <div id="dp-filter-summary-host" class="overflow-x-auto max-h-72"></div>
         </div>
 
         <!-- Data Table -->
@@ -199,7 +183,17 @@
             projects: [],
             records: [],
             filtered: [],
-            rangeRows: []
+            summaryMode: "DATE",
+            summaryTitle: "Submission Summary",
+            summarySubtitle: "",
+            rangeRows: [],
+            empSummary: null,
+            kpiMeta: { label: "Filtered / Total Logs", value: "0 / 0" },
+            markedCount: 0,
+            markedLabel: "Marked",
+            notMarkedCount: 0,
+            notMarkedLabel: "Not Marked",
+            contextTitle: ""
         };
 
         function dpIsAdmin() {
@@ -216,6 +210,60 @@
 
         function normKey(s) {
             return String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
+        }
+
+        function parseIndianToIso(str) {
+            const raw = String(str || "").trim();
+            const m = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+            if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+            if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+            return "";
+        }
+
+        function isoToIndian(iso) {
+            const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso || "");
+        }
+
+        function getYesterdayIso(baseDateStr) {
+            const baseIso = parseIndianToIso(baseDateStr);
+            const dt = baseIso
+                ? new Date(`${baseIso}T00:00:00Z`)
+                : new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+            if (Number.isNaN(dt.getTime())) return "";
+            dt.setUTCDate(dt.getUTCDate() - 1);
+            return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}-${String(dt.getUTCDate()).padStart(2, "0")}`;
+        }
+
+        function getMonthStartAndTodayIso() {
+            const todayIso = parseIndianToIso(dpState.todayDate) || new Date().toISOString().slice(0, 10);
+            const monthStartIso = todayIso ? `${todayIso.slice(0, 7)}-01` : "";
+            return { monthStartIso, todayIso };
+        }
+
+        function buildDateRangeIsoList(fromIso, toIso) {
+            const out = [];
+            if (!fromIso || !toIso || fromIso > toIso) return out;
+            const cur = new Date(`${fromIso}T00:00:00Z`);
+            const end = new Date(`${toIso}T00:00:00Z`);
+            let guard = 0;
+            while (cur <= end && guard < 366) {
+                out.push(`${cur.getUTCFullYear()}-${String(cur.getUTCMonth() + 1).padStart(2, "0")}-${String(cur.getUTCDate()).padStart(2, "0")}`);
+                cur.setUTCDate(cur.getUTCDate() + 1);
+                guard++;
+            }
+            return out;
+        }
+
+        function getEffectiveFromToIso(fromIso, toIso) {
+            if (fromIso && !toIso) return { startIso: fromIso, endIso: fromIso, isSingleDate: true, isRange: false };
+            if (!fromIso && toIso) return { startIso: toIso, endIso: toIso, isSingleDate: true, isRange: false };
+            if (fromIso && toIso) {
+                const startIso = fromIso <= toIso ? fromIso : toIso;
+                const endIso = fromIso <= toIso ? toIso : fromIso;
+                return { startIso, endIso, isSingleDate: startIso === endIso, isRange: startIso !== endIso };
+            }
+            return { startIso: "", endIso: "", isSingleDate: false, isRange: false };
         }
 
         function buildRosterList(portalEmployees, employees, records) {
@@ -250,41 +298,53 @@
                 if (typeof p === "string") upsert(p, "");
                 else if (p) upsert(p.name || p.employeeName, p.employeeId || p.empId);
             });
-
             (Array.isArray(employees) ? employees : []).forEach(name => upsert(name, ""));
             (Array.isArray(records) ? records : []).forEach(r => upsert(r.employee, r.employeeId));
 
             return Array.from(byName.values()).sort((a, b) => a.name.localeCompare(b.name));
         }
 
-        function parseIndianToIso(str) {
-            const raw = String(str || "").trim();
-            const m = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
-            if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-            if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
-            return "";
+        function getDaySubmissionSets(dayRecs) {
+            const ids = new Set();
+            const names = new Set();
+            dayRecs.forEach(r => {
+                if (r.employeeId) ids.add(normKey(r.employeeId));
+                if (r.employee) names.add(normKey(r.employee));
+            });
+            return { ids, names };
         }
 
-        function isoToIndian(iso) {
-            const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
-            return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso || "");
+        function isPersonMarked(person, sets) {
+            const idKey = normKey(person.employeeId);
+            const nameKey = normKey(person.name);
+            return (idKey && sets.ids.has(idKey)) || (nameKey && sets.names.has(nameKey));
         }
 
-        function buildDateRangeIsoList(fromIso, toIso) {
-            const out = [];
-            if (!fromIso || !toIso || fromIso > toIso) return out;
-            const cur = new Date(`${fromIso}T00:00:00Z`);
-            const end = new Date(`${toIso}T00:00:00Z`);
-            let guard = 0;
-            while (cur <= end && guard < 366) {
-                const y = cur.getUTCFullYear();
-                const m = String(cur.getUTCMonth() + 1).padStart(2, "0");
-                const d = String(cur.getUTCDate()).padStart(2, "0");
-                out.push(`${y}-${m}-${d}`);
-                cur.setUTCDate(cur.getUTCDate() + 1);
-                guard++;
+        function matchesRecordSecondaryFilters(r, proj, review, q) {
+            if (proj && normKey(r.project) !== proj) return false;
+            if (review === "PENDING" && r.adminComment) return false;
+            if (review === "COMMENTED" && !r.adminComment) return false;
+            if (q) {
+                const blob = [r.workingDate, r.workingDay, r.employee, r.employeeId, r.project, r.subHead, r.detail, r.adminComment].join(" ").toLowerCase();
+                if (!blob.includes(q)) return false;
             }
-            return out;
+            return true;
+        }
+
+        function getAllKnownDatesUpTo(endIso) {
+            const todayIso = parseIndianToIso(dpState.todayDate) || new Date().toISOString().slice(0, 10);
+            const capIso = endIso && endIso > todayIso ? endIso : todayIso;
+            const set = new Set();
+            dpState.records.forEach(r => {
+                const iso = parseIndianToIso(r.workingDate);
+                if (iso && iso <= capIso) set.add(iso);
+            });
+            if (todayIso) set.add(todayIso);
+            return Array.from(set).sort();
+        }
+
+        function formatPersonLabel(p) {
+            return p.employeeId ? `${p.name} (${p.employeeId})` : p.name;
         }
 
         window.refreshDailyProgressAdmin = async function () {
@@ -313,8 +373,14 @@
                 dpState.roster = buildRosterList(res.portalEmployees, res.employees, dpState.records);
 
                 const trackerDateEl = document.getElementById("dp-tracker-date");
-                if (trackerDateEl && !trackerDateEl.value) {
-                    trackerDateEl.value = parseIndianToIso(dpState.todayDate) || new Date().toISOString().slice(0, 10);
+                const fromEl = document.getElementById("dp-filter-from");
+                const toEl = document.getElementById("dp-filter-to");
+                const defaultIso = getYesterdayIso(dpState.todayDate) || "";
+
+                if (trackerDateEl && !trackerDateEl.value) trackerDateEl.value = defaultIso;
+                if (fromEl && !fromEl.value && toEl && !toEl.value && defaultIso) {
+                    fromEl.value = defaultIso;
+                    toEl.value = defaultIso;
                 }
 
                 populateFilterSelects();
@@ -346,28 +412,53 @@
         }
 
         window.onTrackerDateChange = function () {
-            renderKpisAndAnalysis();
-        };
-
-        window.syncTableToTrackerDate = function () {
             const trackerIso = document.getElementById("dp-tracker-date")?.value || "";
-            if (!trackerIso) return;
             const fromEl = document.getElementById("dp-filter-from");
             const toEl = document.getElementById("dp-filter-to");
-            if (fromEl) fromEl.value = trackerIso;
-            if (toEl) toEl.value = trackerIso;
+            if (trackerIso && fromEl && toEl) {
+                fromEl.value = trackerIso;
+                toEl.value = trackerIso;
+                window.applyDailyProgressFilters();
+            } else {
+                renderKpisAndAnalysis();
+            }
+        };
+
+        window.onFilterAutoMonthRange = function (source) {
+            const empVal = (document.getElementById("dp-filter-employee")?.value || "").trim();
+            const projVal = (document.getElementById("dp-filter-project")?.value || "").trim();
+            const revVal = (document.getElementById("dp-filter-review")?.value || "ALL");
+
+            const isActive =
+                (source === "employee" && Boolean(empVal)) ||
+                (source === "project" && Boolean(projVal)) ||
+                (source === "review" && revVal !== "ALL");
+
+            if (isActive) {
+                const { monthStartIso, todayIso } = getMonthStartAndTodayIso();
+                const fromEl = document.getElementById("dp-filter-from");
+                const toEl = document.getElementById("dp-filter-to");
+                if (fromEl && monthStartIso) fromEl.value = monthStartIso;
+                if (toEl && todayIso) toEl.value = todayIso;
+            }
+
             window.applyDailyProgressFilters();
         };
 
         window.clearDailyProgressFilters = function () {
-            ["dp-filter-search", "dp-filter-employee", "dp-filter-project", "dp-filter-from", "dp-filter-to"].forEach(id => {
+            ["dp-filter-search", "dp-filter-employee", "dp-filter-project"].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.value = "";
             });
             const rev = document.getElementById("dp-filter-review");
             if (rev) rev.value = "ALL";
+            const defaultIso = getYesterdayIso(dpState.todayDate) || "";
             const trackerEl = document.getElementById("dp-tracker-date");
-            if (trackerEl) trackerEl.value = parseIndianToIso(dpState.todayDate) || "";
+            const fromEl = document.getElementById("dp-filter-from");
+            const toEl = document.getElementById("dp-filter-to");
+            if (trackerEl) trackerEl.value = defaultIso;
+            if (fromEl) fromEl.value = defaultIso;
+            if (toEl) toEl.value = defaultIso;
             window.applyDailyProgressFilters();
         };
 
@@ -376,108 +467,148 @@
             const emp = (document.getElementById("dp-filter-employee")?.value || "").trim().toLowerCase();
             const proj = (document.getElementById("dp-filter-project")?.value || "").trim().toLowerCase();
             const review = (document.getElementById("dp-filter-review")?.value || "ALL");
-            const fromIso = (document.getElementById("dp-filter-from")?.value || "").trim();
-            const toIso = (document.getElementById("dp-filter-to")?.value || "").trim();
+            const rawFrom = (document.getElementById("dp-filter-from")?.value || "").trim();
+            const rawTo = (document.getElementById("dp-filter-to")?.value || "").trim();
 
-            dpState.filtered = dpState.records.filter(r => {
-                if (emp && normKey(r.employee) !== normKey(emp)) return false;
-                if (proj && normKey(r.project) !== normKey(proj)) return false;
-                if (review === "PENDING" && r.adminComment) return false;
-                if (review === "COMMENTED" && !r.adminComment) return false;
+            const { startIso, endIso, isSingleDate, isRange } = getEffectiveFromToIso(rawFrom, rawTo);
+            const hasDateFilter = Boolean(startIso && endIso);
+            const hasEmpFilter = Boolean(emp);
 
-                if (fromIso || toIso) {
+            const targetRoster = hasEmpFilter
+                ? dpState.roster.filter(p => normKey(p.name) === emp)
+                : dpState.roster.slice();
+
+            const rows = dpState.records.filter(r => {
+                if (hasEmpFilter && normKey(r.employee) !== emp) return false;
+                if (hasDateFilter) {
                     const iso = parseIndianToIso(r.workingDate);
-                    if (fromIso && (!iso || iso < fromIso)) return false;
-                    if (toIso && (!iso || iso > toIso)) return false;
+                    if (!iso || iso < startIso || iso > endIso) return false;
                 }
-
-                if (q) {
-                    const blob = [r.workingDate, r.workingDay, r.employee, r.employeeId, r.project, r.subHead, r.detail, r.adminComment].join(" ").toLowerCase();
-                    if (!blob.includes(q)) return false;
-                }
-                return true;
+                return matchesRecordSecondaryFilters(r, proj, review, q);
             });
 
-            dpState.filtered.sort((a, b) => {
+            rows.sort((a, b) => {
                 const da = parseIndianToIso(a.workingDate);
                 const db = parseIndianToIso(b.workingDate);
                 if (da !== db) return db.localeCompare(da);
-                return b.rowNumber - a.rowNumber;
+                return normKey(a.employee).localeCompare(normKey(b.employee)) || (b.rowNumber - a.rowNumber);
             });
 
+            dpState.filtered = rows;
+            dpState.rangeRows = [];
+            dpState.empSummary = null;
+
+            if (hasEmpFilter) {
+                const person = targetRoster[0] || { name: emp, employeeId: "" };
+                const datesToCheck = hasDateFilter ? buildDateRangeIsoList(startIso, endIso) : getAllKnownDatesUpTo("");
+                const markedDates = [];
+                const unmarkedDates = [];
+
+                datesToCheck.forEach(iso => {
+                    const dayRecs = dpState.records.filter(r => parseIndianToIso(r.workingDate) === iso);
+                    const sets = getDaySubmissionSets(dayRecs);
+                    if (isPersonMarked(person, sets)) markedDates.push(isoToIndian(iso));
+                    else unmarkedDates.push(isoToIndian(iso));
+                });
+
+                dpState.summaryMode = "EMPLOYEE";
+                dpState.summaryTitle = `Employee Submission Summary · ${formatPersonLabel(person)}`;
+                dpState.summarySubtitle = hasDateFilter
+                    ? `${isoToIndian(startIso)} to ${isoToIndian(endIso)} · ${datesToCheck.length} day(s)`
+                    : `Till date · ${datesToCheck.length} day(s)`;
+                dpState.empSummary = { person, markedDates, unmarkedDates };
+
+                dpState.kpiMeta = { label: "Total Days Till Date", value: String(datesToCheck.length) };
+                dpState.markedLabel = `Marked (${person.name})`;
+                dpState.markedCount = markedDates.length;
+                dpState.notMarkedLabel = `Not Marked (${person.name})`;
+                dpState.notMarkedCount = unmarkedDates.length;
+                dpState.contextTitle = `Employee: ${formatPersonLabel(person)}`;
+            } else if (hasDateFilter && isRange) {
+                const dates = buildDateRangeIsoList(startIso, endIso);
+                dpState.rangeRows = dates.map(iso => {
+                    const dayRecs = dpState.records.filter(r => parseIndianToIso(r.workingDate) === iso);
+                    const daySets = getDaySubmissionSets(dayRecs);
+                    const marked = targetRoster.filter(p => isPersonMarked(p, daySets)).map(formatPersonLabel);
+                    const notMarked = targetRoster.filter(p => !isPersonMarked(p, daySets)).map(formatPersonLabel);
+                    return { iso, indianDate: isoToIndian(iso), marked, notMarked };
+                });
+
+                const totalMarked = dpState.rangeRows.reduce((s, r) => s + r.marked.length, 0);
+                const totalNotMarked = dpState.rangeRows.reduce((s, r) => s + r.notMarked.length, 0);
+
+                dpState.summaryMode = "RANGE";
+                dpState.summaryTitle = "Date-Range Submission Summary";
+                dpState.summarySubtitle = `${isoToIndian(startIso)} to ${isoToIndian(endIso)} · ${dates.length} day(s) · ${targetRoster.length} employee(s)`;
+                dpState.kpiMeta = { label: `Employees × Days (${targetRoster.length}×${dates.length})`, value: String(targetRoster.length * dates.length) };
+                dpState.markedLabel = "Marked (Range)";
+                dpState.markedCount = totalMarked;
+                dpState.notMarkedLabel = "Not Marked (Range)";
+                dpState.notMarkedCount = totalNotMarked;
+                dpState.contextTitle = `Range: ${isoToIndian(startIso)} to ${isoToIndian(endIso)}`;
+            } else if (hasDateFilter && isSingleDate) {
+                const dayRecs = dpState.records.filter(r => parseIndianToIso(r.workingDate) === startIso);
+                const daySets = getDaySubmissionSets(dayRecs);
+                const marked = targetRoster.filter(p => isPersonMarked(p, daySets)).map(formatPersonLabel);
+                const notMarked = targetRoster.filter(p => !isPersonMarked(p, daySets)).map(formatPersonLabel);
+
+                dpState.summaryMode = "DATE";
+                dpState.summaryTitle = `Date Submission Summary · ${isoToIndian(startIso)}`;
+                dpState.summarySubtitle = `${marked.length} marked · ${notMarked.length} not marked (of ${targetRoster.length})`;
+                dpState.rangeRows = [{ iso: startIso, indianDate: isoToIndian(startIso), marked, notMarked }];
+                dpState.kpiMeta = { label: `Total Employees (${isoToIndian(startIso)})`, value: String(targetRoster.length) };
+                dpState.markedLabel = `Marked (${isoToIndian(startIso)})`;
+                dpState.markedCount = marked.length;
+                dpState.notMarkedLabel = `Not Marked (${isoToIndian(startIso)})`;
+                dpState.notMarkedCount = notMarked.length;
+                dpState.contextTitle = `Date: ${isoToIndian(startIso)}`;
+            } else {
+                dpState.summaryMode = "ALL";
+                dpState.summaryTitle = "All Logs Summary";
+                dpState.summarySubtitle = `${dpState.filtered.length} matching log(s) out of ${dpState.records.length}`;
+                dpState.kpiMeta = { label: "Filtered / Total Logs", value: `${dpState.filtered.length} / ${dpState.records.length}` };
+                dpState.markedLabel = "Logs Shown";
+                dpState.markedCount = dpState.filtered.length;
+                dpState.notMarkedLabel = "Roster Size";
+                dpState.notMarkedCount = dpState.roster.length;
+                dpState.contextTitle = "All Records";
+            }
+
             renderKpisAndAnalysis();
-            renderRangeComplianceSummary(fromIso, toIso);
+            renderFilterSummaryTable();
             renderTable();
         };
 
-        function getTrackerIsoDate() {
-            const el = document.getElementById("dp-tracker-date");
-            if (el && el.value) return el.value;
-            return parseIndianToIso(dpState.todayDate) || "";
-        }
-
-        function getDaySubmissionSets(dayRecs) {
-            const ids = new Set();
-            const names = new Set();
-            dayRecs.forEach(r => {
-                if (r.employeeId) ids.add(normKey(r.employeeId));
-                if (r.employee) names.add(normKey(r.employee));
-            });
-            return { ids, names };
-        }
-
-        function isPersonMarked(person, sets) {
-            const idKey = normKey(person.employeeId);
-            const nameKey = normKey(person.name);
-            return (idKey && sets.ids.has(idKey)) || (nameKey && sets.names.has(nameKey));
-        }
-
         function renderKpisAndAnalysis() {
-            const trackerIso = getTrackerIsoDate();
+            const trackerIso = document.getElementById("dp-tracker-date")?.value || getYesterdayIso(dpState.todayDate) || "";
             const trackerIndian = isoToIndian(trackerIso);
             const trackerRecords = dpState.records.filter(r => parseIndianToIso(r.workingDate) === trackerIso);
             const daySets = getDaySubmissionSets(trackerRecords);
 
-            const markedPeople = dpState.roster.filter(p => isPersonMarked(p, daySets));
-            const pendingCount = dpState.roster.filter(p => !isPersonMarked(p, daySets)).length;
-            const pendingComments = dpState.records.filter(r => !r.adminComment).length;
+            const markedCount = dpState.roster.filter(p => isPersonMarked(p, daySets)).length;
+            const unmarkedCount = dpState.roster.length - markedCount;
 
             const kpi = document.getElementById("dp-kpi-strip");
             if (kpi) {
                 kpi.innerHTML = `
                     <div class="bg-slate-900 text-white p-3.5 rounded-2xl">
-                        <span class="text-[9px] font-black uppercase text-slate-400 block">Filtered / Total Logs</span>
-                        <strong class="text-xl font-mono font-black">${dpState.filtered.length} <span class="text-xs text-slate-400">/ ${dpState.records.length}</span></strong>
+                        <span class="text-[9px] font-black uppercase text-slate-400 block">${esc(dpState.kpiMeta.label)}</span>
+                        <strong class="text-xl font-mono font-black">${esc(dpState.kpiMeta.value)}</strong>
                     </div>
                     <div class="bg-emerald-50 border border-emerald-200 p-3.5 rounded-2xl">
-                        <span class="text-[9px] font-black uppercase text-emerald-700 block">Marked (${esc(trackerIndian || "--")})</span>
-                        <strong class="text-xl font-mono font-black text-emerald-900">${markedPeople.length}</strong>
+                        <span class="text-[9px] font-black uppercase text-emerald-700 block">${esc(dpState.markedLabel)}</span>
+                        <strong class="text-xl font-mono font-black text-emerald-900">${dpState.markedCount}</strong>
                     </div>
                     <div class="bg-rose-50 border border-rose-200 p-3.5 rounded-2xl">
-                        <span class="text-[9px] font-black uppercase text-rose-700 block">Not Marked (${esc(trackerIndian || "--")})</span>
-                        <strong class="text-xl font-mono font-black text-rose-900">${pendingCount}</strong>
-                    </div>
-                    <div class="bg-amber-50 border border-amber-200 p-3.5 rounded-2xl">
-                        <span class="text-[9px] font-black uppercase text-amber-700 block">Pending Admin Comments</span>
-                        <strong class="text-xl font-mono font-black text-amber-900">${pendingComments}</strong>
+                        <span class="text-[9px] font-black uppercase text-rose-700 block">${esc(dpState.notMarkedLabel)}</span>
+                        <strong class="text-xl font-mono font-black text-rose-900">${dpState.notMarkedCount}</strong>
                     </div>
                 `;
             }
 
             const countsEl = document.getElementById("dp-tracker-counts");
             if (countsEl) {
-                countsEl.textContent = `Showing ${trackerIndian || "--"}: ${markedPeople.length} marked · ${pendingCount} pending (of ${dpState.roster.length})`;
-            }
-
-            const compEl = document.getElementById("dp-today-compliance");
-            if (compEl) {
-                compEl.innerHTML = dpState.roster.length
-                    ? dpState.roster.map(person => {
-                        const done = isPersonMarked(person, daySets);
-                        const label = person.employeeId ? `${person.name} (${person.employeeId})` : person.name;
-                        return `<span class="px-2 py-1 rounded-lg text-[10px] font-black border ${done ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-rose-50 text-rose-700 border-rose-200"}">${done ? "✓ " : "✕ "}${esc(label)}</span>`;
-                    }).join("")
-                    : `<span class="text-xs text-slate-400">No employees found in Employees sheet.</span>`;
+                countsEl.textContent = `${trackerIndian || "--"}: ${markedCount} marked · ${unmarkedCount} unmarked (of ${dpState.roster.length})`;
             }
 
             const renderBars = (hostId, countsObj, barColor) => {
@@ -512,73 +643,63 @@
             renderBars("dp-employee-bars", empCounts, "bg-slate-800");
         }
 
-        function computeRangeMatrixRows(fromIso, toIso) {
-            const dates = buildDateRangeIsoList(fromIso, toIso);
-            const allPeople = dpState.roster.slice();
-            return dates.map(iso => {
-                const dayRecs = dpState.records.filter(r => parseIndianToIso(r.workingDate) === iso);
-                const daySets = getDaySubmissionSets(dayRecs);
-                const marked = allPeople.filter(p => isPersonMarked(p, daySets)).map(p => p.name);
-                const notMarked = allPeople.filter(p => !isPersonMarked(p, daySets)).map(p => p.name);
-                return {
-                    iso,
-                    indianDate: isoToIndian(iso),
-                    marked,
-                    notMarked
-                };
-            });
-        }
+        function renderFilterSummaryTable() {
+            const titleEl = document.getElementById("dp-filter-summary-title");
+            const subEl = document.getElementById("dp-filter-summary-subtitle");
+            const host = document.getElementById("dp-filter-summary-host");
+            if (!host) return;
 
-        function renderRangeComplianceSummary(fromIso, toIso) {
-            const wrap = document.getElementById("dp-range-summary-wrap");
-            const sub = document.getElementById("dp-range-summary-subtitle");
-            const host = document.getElementById("dp-range-summary-host");
-            if (!wrap || !host) return;
+            if (titleEl) titleEl.textContent = dpState.summaryTitle;
+            if (subEl) subEl.textContent = dpState.summarySubtitle;
 
-            if (!fromIso || !toIso || fromIso > toIso) {
-                dpState.rangeRows = [];
-                wrap.classList.add("hidden");
-                host.innerHTML = "";
+            if (dpState.summaryMode === "EMPLOYEE" && dpState.empSummary) {
+                const { person, markedDates, unmarkedDates } = dpState.empSummary;
+                host.innerHTML = `
+                    <table class="w-full text-left border-collapse text-xs min-w-[600px]">
+                        <thead class="sticky top-0 z-10 bg-slate-900 text-white uppercase text-[10px] font-black">
+                            <tr>
+                                <th class="px-3 py-2 w-48">Employee</th>
+                                <th class="px-3 py-2">Marked Dates (${markedDates.length})</th>
+                                <th class="px-3 py-2">Not Marked Dates (${unmarkedDates.length})</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 bg-white">
+                            <tr class="align-top">
+                                <td class="px-3 py-2.5 font-black text-slate-900 whitespace-nowrap">${esc(formatPersonLabel(person))}</td>
+                                <td class="px-3 py-2.5 text-emerald-800 font-mono text-[11px]">${markedDates.length ? esc(markedDates.join(", ")) : `<span class="text-slate-400 italic font-sans">None</span>`}</td>
+                                <td class="px-3 py-2.5 text-rose-800 font-mono text-[11px]">${unmarkedDates.length ? esc(unmarkedDates.join(", ")) : `<span class="text-emerald-700 font-sans font-bold">All Marked</span>`}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                `;
                 return;
             }
 
-            dpState.rangeRows = computeRangeMatrixRows(fromIso, toIso);
-            wrap.classList.remove("hidden");
-            if (sub) {
-                sub.textContent = `${isoToIndian(fromIso)} to ${isoToIndian(toIso)} · ${dpState.rangeRows.length} day(s) · ${dpState.roster.length} employee(s)`;
+            if ((dpState.summaryMode === "DATE" || dpState.summaryMode === "RANGE") && dpState.rangeRows.length) {
+                const bodyHtml = dpState.rangeRows.map(row => `
+                    <tr class="hover:bg-slate-50 align-top">
+                        <td class="px-3 py-2.5 font-mono font-black text-slate-900 whitespace-nowrap">${esc(row.indianDate)}</td>
+                        <td class="px-3 py-2.5 text-emerald-800 text-[11px]"><strong>(${row.marked.length})</strong> ${row.marked.length ? esc(row.marked.join(", ")) : `<span class="text-slate-400 italic">None</span>`}</td>
+                        <td class="px-3 py-2.5 text-rose-800 text-[11px]"><strong>(${row.notMarked.length})</strong> ${row.notMarked.length ? esc(row.notMarked.join(", ")) : `<span class="text-emerald-700 font-bold">All Marked</span>`}</td>
+                    </tr>
+                `).join("");
+
+                host.innerHTML = `
+                    <table class="w-full text-left border-collapse text-xs min-w-[700px]">
+                        <thead class="sticky top-0 z-10 bg-slate-900 text-white uppercase text-[10px] font-black">
+                            <tr>
+                                <th class="px-3 py-2 w-32">Date</th>
+                                <th class="px-3 py-2">Marked</th>
+                                <th class="px-3 py-2">Not Marked</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 bg-white">${bodyHtml}</tbody>
+                    </table>
+                `;
+                return;
             }
 
-            const bodyHtml = dpState.rangeRows.map(row => `
-                <tr class="hover:bg-slate-50 align-top">
-                    <td class="px-3 py-2.5 font-mono font-black text-slate-900 whitespace-nowrap">${esc(row.indianDate)}</td>
-                    <td class="px-3 py-2.5">
-                        <div class="text-[10px] font-black text-emerald-700 mb-1">Marked (${row.marked.length})</div>
-                        <div class="flex flex-wrap gap-1">
-                            ${row.marked.length ? row.marked.map(n => `<span class="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold">${esc(n)}</span>`).join("") : `<span class="text-[10px] text-slate-400 italic">None</span>`}
-                        </div>
-                    </td>
-                    <td class="px-3 py-2.5">
-                        <div class="text-[10px] font-black text-rose-700 mb-1">Not Marked (${row.notMarked.length})</div>
-                        <div class="flex flex-wrap gap-1">
-                            ${row.notMarked.length ? row.notMarked.map(n => `<span class="px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold">${esc(n)}</span>`).join("") : `<span class="text-[10px] text-emerald-700 font-bold">All Marked</span>`}
-                        </div>
-                    </td>
-                </tr>
-            `).join("");
-
-            host.innerHTML = `
-                <table class="w-full text-left border-collapse text-xs min-w-[700px]">
-                    <thead class="sticky top-0 z-10 bg-slate-900 text-white uppercase text-[10px] font-black">
-                        <tr>
-                            <th class="px-3 py-2.5 w-32">Date</th>
-                            <th class="px-3 py-2.5">Marked</th>
-                            <th class="px-3 py-2.5">Not Marked</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-200 bg-white">${bodyHtml}</tbody>
-                </table>
-            `;
-            if (window.lucide) lucide.createIcons();
+            host.innerHTML = `<div class="p-4 text-xs text-slate-500 font-semibold">${esc(dpState.summarySubtitle)}</div>`;
         }
 
         function renderTable() {
@@ -592,10 +713,7 @@
 
             const rowsHtml = dpState.filtered.map(r => `
                 <tr class="hover:bg-slate-50 align-top">
-                    <td class="px-3 py-3 font-mono whitespace-nowrap font-bold text-slate-800">
-                        <div>${esc(r.workingDate || "--")}</div>
-                        <div class="text-[10px] text-slate-400">${esc(r.workingDay || "")}</div>
-                    </td>
+                    <td class="px-3 py-3 font-mono whitespace-nowrap font-bold text-slate-800">${esc(r.workingDate || "--")}</td>
                     <td class="px-3 py-3 whitespace-nowrap">
                         <div class="font-black text-slate-900">${esc(r.employee || "--")}</div>
                         <div class="font-mono text-[10px] text-slate-400">${esc(r.employeeId || "--")}</div>
@@ -625,7 +743,7 @@
                     <table class="w-full text-left border-collapse text-xs min-w-[1100px]">
                         <thead class="sticky top-0 z-10 bg-slate-950 text-white uppercase text-[10px] tracking-wider font-black">
                             <tr>
-                                <th class="px-3 py-3">Date / Day</th>
+                                <th class="px-3 py-3">Date</th>
                                 <th class="px-3 py-3">Employee / ID</th>
                                 <th class="px-3 py-3">Project</th>
                                 <th class="px-3 py-3">Sub_Head / District</th>
@@ -646,7 +764,7 @@
             const rec = dpState.records.find(r => r.rowNumber === rowNumber);
             if (!rec) return;
             document.getElementById("dp-modal-row").value = String(rec.rowNumber);
-            document.getElementById("dp-modal-meta").textContent = `Row ${rec.rowNumber} · ${rec.employee}${rec.employeeId ? ` (${rec.employeeId})` : ""} · ${rec.workingDate} (${rec.workingDay})`;
+            document.getElementById("dp-modal-meta").textContent = `Row ${rec.rowNumber} · ${rec.employee}${rec.employeeId ? ` (${rec.employeeId})` : ""} · ${rec.workingDate}`;
             document.getElementById("dp-modal-project").value = rec.project || "";
             document.getElementById("dp-modal-subhead").value = rec.subHead || "";
             document.getElementById("dp-modal-detail").value = rec.detail || "";
@@ -701,121 +819,119 @@
             }
         };
 
-        window.exportRangeCompliancePdf = function () {
-            const fromIso = (document.getElementById("dp-filter-from")?.value || "").trim();
-            const toIso = (document.getElementById("dp-filter-to")?.value || "").trim();
-            const trackerIso = getTrackerIsoDate();
-
-            const useFrom = (fromIso && toIso && fromIso <= toIso) ? fromIso : trackerIso;
-            const useTo = (fromIso && toIso && fromIso <= toIso) ? toIso : trackerIso;
-            if (!useFrom || !useTo) {
-                alert("Select a tracker date or From/To date range first.");
+        window.exportConsolidatedPdf = async function () {
+            if (!dpState.filtered.length && !dpState.rangeRows.length && !dpState.empSummary) {
+                alert("No data to export.");
                 return;
             }
+            if (!window.confirm("Download Consolidated Daily Work Progress A4 PDF?")) return;
 
-            const rows = computeRangeMatrixRows(useFrom, useTo);
-            const label = useFrom === useTo ? isoToIndian(useFrom) : `${isoToIndian(useFrom)} to ${isoToIndian(useTo)}`;
-            if (!window.confirm(`Download Compliance Summary A4 PDF for ${label} (${rows.length} day(s))?`)) {
-                return;
-            }
-
-            const trHtml = rows.map((row, idx) => `
-                <tr style="break-inside:avoid;page-break-inside:avoid;">
-                    <td style="border:1px solid #94a3b8;padding:5px;text-align:center;font-family:monospace;">${idx + 1}</td>
-                    <td style="border:1px solid #94a3b8;padding:5px;font-family:monospace;font-weight:700;white-space:nowrap;">${esc(row.indianDate)}</td>
-                    <td style="border:1px solid #94a3b8;padding:5px;color:#065f46;"><strong>(${row.marked.length})</strong> ${esc(row.marked.join(", ") || "None")}</td>
-                    <td style="border:1px solid #94a3b8;padding:5px;color:#991b1b;"><strong>(${row.notMarked.length})</strong> ${esc(row.notMarked.join(", ") || "All Marked")}</td>
-                </tr>
-            `).join("");
-
-            const wrapper = document.createElement("div");
-            wrapper.innerHTML = `
-                <div style="font-family:Arial,sans-serif;padding:8mm;color:#0f172a;">
-                    <div style="border-bottom:2px solid #0f172a;padding-bottom:6px;margin-bottom:8px;">
-                        <div style="font-size:13px;font-weight:900;text-transform:uppercase;">Daily Work Progress — Submission Compliance Summary</div>
-                        <div style="font-size:8.5px;color:#475569;">Period: ${esc(label)} · ${dpState.roster.length} employee(s) · Generated on ${esc(dpState.todayDate || isoToIndian(new Date().toISOString().slice(0, 10)))}</div>
+            const summarySection = dpState.summaryMode === "EMPLOYEE" && dpState.empSummary
+                ? `
+                    <div style="margin-bottom:8px;break-inside:avoid;page-break-inside:avoid;">
+                        <div style="font-size:10px;font-weight:700;text-transform:uppercase;margin-bottom:4px;">${esc(dpState.summaryTitle)}</div>
+                        <table style="width:100%;border-collapse:collapse;font-size:8px;">
+                            <thead style="display:table-header-group;">
+                                <tr style="background:#0f172a;color:#fff;">
+                                    <th style="border:1px solid #64748b;padding:4px;width:130px;">Employee</th>
+                                    <th style="border:1px solid #64748b;padding:4px;">Marked Dates (${dpState.empSummary.markedDates.length})</th>
+                                    <th style="border:1px solid #64748b;padding:4px;">Not Marked Dates (${dpState.empSummary.unmarkedDates.length})</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr style="break-inside:avoid;page-break-inside:avoid;">
+                                    <td style="border:1px solid #64748b;padding:4px;font-weight:700;">${esc(formatPersonLabel(dpState.empSummary.person))}</td>
+                                    <td style="border:1px solid #64748b;padding:4px;color:#065f46;">${esc(dpState.empSummary.markedDates.join(", ") || "None")}</td>
+                                    <td style="border:1px solid #64748b;padding:4px;color:#991b1b;">${esc(dpState.empSummary.unmarkedDates.join(", ") || "All Marked")}</td>
+                                </tr>
+                            </tbody>
+                        </table>
                     </div>
-                    <table style="width:100%;border-collapse:collapse;font-size:8.5px;">
-                        <thead style="display:table-header-group;">
-                            <tr style="background:#0f172a;color:#fff;">
-                                <th style="border:1px solid #0f172a;padding:5px;width:30px;">#</th>
-                                <th style="border:1px solid #0f172a;padding:5px;width:85px;">Date</th>
-                                <th style="border:1px solid #0f172a;padding:5px;">Marked</th>
-                                <th style="border:1px solid #0f172a;padding:5px;">Not Marked</th>
-                            </tr>
-                        </thead>
-                        <tbody>${trHtml}</tbody>
-                    </table>
+                `
+                : dpState.rangeRows.length
+                    ? `
+                        <div style="margin-bottom:8px;">
+                            <div style="font-size:10px;font-weight:700;text-transform:uppercase;margin-bottom:4px;">${esc(dpState.summaryTitle)}</div>
+                            <table style="width:100%;border-collapse:collapse;font-size:8px;">
+                                <thead style="display:table-header-group;">
+                                    <tr style="background:#0f172a;color:#fff;">
+                                        <th style="border:1px solid #64748b;padding:4px;width:75px;">Date</th>
+                                        <th style="border:1px solid #64748b;padding:4px;">Marked</th>
+                                        <th style="border:1px solid #64748b;padding:4px;">Not Marked</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${dpState.rangeRows.map(row => `
+                                        <tr style="break-inside:avoid;page-break-inside:avoid;">
+                                            <td style="border:1px solid #64748b;padding:4px;font-family:monospace;font-weight:700;">${esc(row.indianDate)}</td>
+                                            <td style="border:1px solid #64748b;padding:4px;color:#065f46;">(${row.marked.length}) ${esc(row.marked.join(", ") || "None")}</td>
+                                            <td style="border:1px solid #64748b;padding:4px;color:#991b1b;">(${row.notMarked.length}) ${esc(row.notMarked.join(", ") || "All Marked")}</td>
+                                        </tr>
+                                    `).join("")}
+                                </tbody>
+                            </table>
+                        </div>
+                    `
+                    : "";
+
+            const rowsHtml = dpState.filtered.length
+                ? dpState.filtered.map((r, i) => `
+                    <tr style="break-inside:avoid;page-break-inside:avoid;">
+                        <td style="border:1px solid #64748b;padding:4px 5px;text-align:center;">${i + 1}</td>
+                        <td style="border:1px solid #64748b;padding:4px 5px;white-space:nowrap;">${esc(r.workingDate)}</td>
+                        <td style="border:1px solid #64748b;padding:4px 5px;font-weight:700;">${esc(r.employee)}${r.employeeId ? `<br><span style="font-size:7px;color:#475569;font-family:monospace;">${esc(r.employeeId)}</span>` : ""}</td>
+                        <td style="border:1px solid #64748b;padding:4px 5px;">${esc(r.project || "-")}</td>
+                        <td style="border:1px solid #64748b;padding:4px 5px;">${esc(r.subHead || "-")}</td>
+                        <td style="border:1px solid #64748b;padding:4px 5px;">${esc(r.detail || "-")}</td>
+                        <td style="border:1px solid #64748b;padding:4px 5px;">${esc(r.adminComment || "Pending")}</td>
+                    </tr>
+                `).join("")
+                : `<tr style="break-inside:avoid;page-break-inside:avoid;"><td colspan="7" style="border:1px solid #64748b;padding:8px;text-align:center;color:#64748b;">No log entries for the selected filter.</td></tr>`;
+
+            const overlay = document.createElement("div");
+            overlay.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.75);overflow:auto;padding:16px;";
+
+            const sheet = document.createElement("div");
+            sheet.style.cssText = "width:280mm;margin:0 auto;background:#ffffff;color:#0f172a;font-family:Arial,sans-serif;padding:8mm;box-sizing:border-box;";
+            sheet.innerHTML = `
+                <div style="border-bottom:2px solid #0f172a;padding-bottom:6px;margin-bottom:8px;break-inside:avoid;page-break-inside:avoid;">
+                    <div style="font-size:13px;font-weight:700;text-transform:uppercase;">Daily Work Progress — Consolidated Report</div>
+                    <div style="font-size:8.5px;color:#475569;">${esc(dpState.contextTitle)} · ${esc(dpState.kpiMeta.label)}: ${esc(dpState.kpiMeta.value)} · ${esc(dpState.markedLabel)}: ${dpState.markedCount} · ${esc(dpState.notMarkedLabel)}: ${dpState.notMarkedCount}</div>
                 </div>
+                ${summarySection}
+                <table style="width:100%;border-collapse:collapse;font-size:8px;">
+                    <thead style="display:table-header-group;">
+                        <tr style="background:#0f172a;color:#fff;">
+                            <th style="border:1px solid #64748b;padding:5px;width:28px;">#</th>
+                            <th style="border:1px solid #64748b;padding:5px;width:72px;">Date</th>
+                            <th style="border:1px solid #64748b;padding:5px;width:130px;">Employee / ID</th>
+                            <th style="border:1px solid #64748b;padding:5px;width:110px;">Project</th>
+                            <th style="border:1px solid #64748b;padding:5px;width:110px;">Sub_Head / District</th>
+                            <th style="border:1px solid #64748b;padding:5px;">Detail of Work Undertaken</th>
+                            <th style="border:1px solid #64748b;padding:5px;width:140px;">Admin Comment</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rowsHtml}</tbody>
+                </table>
             `;
+            overlay.appendChild(sheet);
+            document.body.appendChild(overlay);
 
-            const filename = `Daily_Progress_Compliance_${useFrom}_to_${useTo}.pdf`;
-            if (typeof html2pdf === "function") {
-                html2pdf().set({
-                    margin: [4, 4, 4, 4],
-                    filename,
-                    image: { type: "jpeg", quality: 0.98 },
-                    html2canvas: { scale: 2, scrollY: 0 },
-                    jsPDF: { unit: "mm", format: "a4", orientation: "landscape" }
-                }).from(wrapper).save();
-            }
-        };
-
-        window.exportDailyProgressPdf = function () {
-            if (!dpState.filtered.length) {
-                alert("No rows to export.");
-                return;
-            }
-            const dateLabel = dpState.todayDate || new Date().toLocaleDateString("en-IN");
-            if (!window.confirm(`Download Daily Work Progress A4 PDF for ${dpState.filtered.length} record(s) (${dateLabel})?`)) {
-                return;
-            }
-
-            const rowsHtml = dpState.filtered.map((r, i) => `
-                <tr style="break-inside:avoid;page-break-inside:avoid;">
-                    <td style="border:1px solid #94a3b8;padding:4px 5px;text-align:center;">${i + 1}</td>
-                    <td style="border:1px solid #94a3b8;padding:4px 5px;white-space:nowrap;">${esc(r.workingDate)}<br><span style="font-size:7px;color:#475569;">${esc(r.workingDay)}</span></td>
-                    <td style="border:1px solid #94a3b8;padding:4px 5px;font-weight:700;">${esc(r.employee)}${r.employeeId ? `<br><span style="font-size:7px;color:#475569;font-family:monospace;">${esc(r.employeeId)}</span>` : ""}</td>
-                    <td style="border:1px solid #94a3b8;padding:4px 5px;">${esc(r.project)}</td>
-                    <td style="border:1px solid #94a3b8;padding:4px 5px;">${esc(r.subHead)}</td>
-                    <td style="border:1px solid #94a3b8;padding:4px 5px;">${esc(r.detail)}</td>
-                    <td style="border:1px solid #94a3b8;padding:4px 5px;">${esc(r.adminComment || "-")}</td>
-                </tr>
-            `).join("");
-
-            const wrapper = document.createElement("div");
-            wrapper.innerHTML = `
-                <div style="font-family:Arial,sans-serif;padding:8mm;color:#0f172a;">
-                    <div style="border-bottom:2px solid #0f172a;padding-bottom:6px;margin-bottom:8px;">
-                        <div style="font-size:13px;font-weight:900;text-transform:uppercase;">Daily Work Completed By Report Team</div>
-                        <div style="font-size:8.5px;color:#475569;">Generated on ${esc(dpState.todayDate)} · ${dpState.filtered.length} record(s)</div>
-                    </div>
-                    <table style="width:100%;border-collapse:collapse;font-size:8px;">
-                        <thead style="display:table-header-group;">
-                            <tr style="background:#0f172a;color:#fff;">
-                                <th style="border:1px solid #0f172a;padding:5px;">#</th>
-                                <th style="border:1px solid #0f172a;padding:5px;">Date / Day</th>
-                                <th style="border:1px solid #0f172a;padding:5px;">Employee / ID</th>
-                                <th style="border:1px solid #0f172a;padding:5px;">Project</th>
-                                <th style="border:1px solid #0f172a;padding:5px;">Sub_Head / District</th>
-                                <th style="border:1px solid #0f172a;padding:5px;">Detail of Work Undertaken</th>
-                                <th style="border:1px solid #0f172a;padding:5px;">Admin Comment</th>
-                            </tr>
-                        </thead>
-                        <tbody>${rowsHtml}</tbody>
-                    </table>
-                </div>
-            `;
-
-            const filename = `Daily_Work_Progress_${new Date().toISOString().slice(0, 10)}.pdf`;
-            if (typeof html2pdf === "function") {
-                html2pdf().set({
-                    margin: [4, 4, 4, 4],
-                    filename,
-                    image: { type: "jpeg", quality: 0.98 },
-                    html2canvas: { scale: 2, scrollY: 0 },
-                    jsPDF: { unit: "mm", format: "a4", orientation: "landscape" }
-                }).from(wrapper).save();
+            try {
+                await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                const filename = `Daily_Work_Progress_Consolidated_${new Date().toISOString().slice(0, 10)}.pdf`;
+                if (typeof html2pdf === "function") {
+                    await html2pdf().set({
+                        margin: [4, 4, 4, 4],
+                        filename,
+                        pagebreak: { mode: ["avoid-all", "css", "legacy"] },
+                        image: { type: "jpeg", quality: 0.96 },
+                        html2canvas: { scale: 2, useCORS: true, logging: false },
+                        jsPDF: { unit: "mm", format: "a4", orientation: "landscape" }
+                    }).from(sheet).save();
+                }
+            } finally {
+                overlay.remove();
             }
         };
 
