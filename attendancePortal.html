@@ -59,47 +59,14 @@
         </button>
     </div>
 
-    <!-- LOGOUT VIEW -->
-    <div id="box-logout-view" class="space-y-4" style="display: none;">
-        <div class="flex items-center gap-2 text-orange-600 font-bold text-[11px] sm:text-xs tracking-wider uppercase bg-orange-50 border border-orange-200/60 px-3 py-1.5 rounded-lg w-max">
-            <span class="w-2 h-2 rounded-full bg-orange-500 animate-ping"></span> Phase 2: Register Attendance Log-Out
-        </div>
-
-        <div class="bg-slate-50/80 border border-slate-200/60 p-3.5 sm:p-4 rounded-xl grid grid-cols-2 gap-3 text-xs shadow-inner">
-            <div class="col-span-1"><span class="text-slate-400 block font-bold text-[10px] uppercase mb-0.5">Active Project</span><strong
-                    id="lbl-active-proj" class="text-slate-800 text-xs sm:text-sm font-black">-</strong></div>
-            <div class="col-span-1"><span class="text-slate-400 block font-bold text-[10px] uppercase mb-0.5">Logged Location</span><strong
-                    id="lbl-active-dist" class="text-slate-800 text-xs sm:text-sm font-black">-</strong></div>
-            <div class="col-span-2 border-t border-slate-200/60 pt-2.5"><span
-                    class="text-slate-400 block font-bold text-[10px] uppercase mb-0.5">Shift Login Time</span><strong
-                    id="lbl-active-login-time" class="text-blue-600 font-mono text-xs sm:text-sm font-black">-</strong></div>
-            <div class="col-span-2 border-t border-slate-200/60 pt-2.5"><span
-                    class="text-slate-400 block font-bold text-[10px] uppercase mb-1">Committed Today's Work Plan</span>
-                <p id="lbl-active-plan" class="text-slate-700 font-medium italic leading-relaxed text-xs"></p>
-            </div>
-        </div>
-
-        <div>
-            <label class="block text-[10px] font-black tracking-wider text-slate-500 uppercase mb-1">Completed End-Of-Day Progress Summary</label>
-            <textarea id="mod-progress" rows="4"
-                class="w-full px-4 py-3 border border-slate-300 rounded-xl bg-white text-xs sm:text-sm font-medium focus:ring-2 focus:ring-orange-500 focus:outline-none transition"
-                placeholder="Provide complete descriptions regarding structural tasks processed today..."></textarea>
-        </div>
-
-        <button type="button" id="mod-punch-out-btn"
-            class="w-full bg-orange-600 hover:bg-orange-700 text-white font-black py-4 sm:py-3.5 px-4 rounded-xl shadow-md transition text-xs sm:text-sm uppercase tracking-wider cursor-pointer">
-            Submit Work Progress & Log-Out
-        </button>
-    </div>
-
     <!-- LOCKED VIEW -->
     <div id="box-locked-view" class="text-center py-6 space-y-4" style="display: none;">
         <div class="inline-flex items-center justify-center w-16 h-16 bg-emerald-50 text-emerald-600 rounded-2xl border border-emerald-200 shadow-sm">
             <i data-lucide="shield-check" class="w-8 h-8"></i>
         </div>
         <div>
-            <h3 class="text-base sm:text-lg font-black tracking-tight text-slate-800">In-Out Attendance Already Marked For The Day</h3>
-            <p class="text-xs sm:text-sm text-slate-500 max-w-xs mx-auto mt-2 leading-relaxed">Your field tracking parameters, shift entries, and objectives progression summary for today are fully locked and securely recorded inside the cloud repository.</p>
+            <h3 class="text-base sm:text-lg font-black tracking-tight text-slate-800">Attendance Already Marked For The Day</h3>
+            <p class="text-xs sm:text-sm text-slate-500 max-w-xs mx-auto mt-2 leading-relaxed">our check-in and work plan are recorded. Please update your work progress in the Daily Progress Entry Portal by the end of the day to be marked present</p>
         </div>
         <button type="button" onclick="window.showWelcomeMessage()"
             class="mt-2 px-5 py-3 sm:py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs rounded-xl transition cursor-pointer">
@@ -110,8 +77,6 @@
 
 <script>
     (() => {
-        let activeRowIndexRef = null;
-
         const cache = localStorage.getItem("current_user_cache");
         if (cache) {
             window.currentUser = JSON.parse(cache);
@@ -138,34 +103,19 @@
 
         const evaluateModuleWorkflowState = async function () {
             try {
-                const res = await fetch(`${API_URL}?action=checkAttendanceStatus&employeeId=${currentUser.employeeId}`);
+                const res = await fetch(`${API_URL}?action=checkAttendanceStatus&employeeId=${encodeURIComponent(currentUser.employeeId)}`);
                 const state = await res.json();
 
                 const loginView = document.getElementById("box-login-view");
-                const logoutView = document.getElementById("box-logout-view");
                 const lockedView = document.getElementById("box-locked-view");
 
                 if (loginView) loginView.style.display = "none";
-                if (logoutView) logoutView.style.display = "none";
                 if (lockedView) lockedView.style.display = "none";
 
-                if (state.status === "LOGGED_IN") {
-                    activeRowIndexRef = state.rowIndex;
-                    const projEl = document.getElementById("lbl-active-proj");
-                    const distEl = document.getElementById("lbl-active-dist");
-                    const planEl = document.getElementById("lbl-active-plan");
-                    const timeEl = document.getElementById("lbl-active-login-time");
-
-                    if (projEl) projEl.innerText = state.project || "-";
-                    if (distEl) distEl.innerText = state.district || "-";
-                    if (planEl) planEl.innerText = state.plan || "";
-                    if (timeEl) timeEl.innerText = state.loginTime || "Recorded Modulo System Epoch";
-                    if (logoutView) logoutView.style.display = "block";
-                }
-                else if (state.status === "COMPLETED") {
+                // Logout skipped: both LOGGED_IN and COMPLETED show the locked view without touching backend columns.
+                if (state.status === "LOGGED_IN" || state.status === "COMPLETED") {
                     if (lockedView) lockedView.style.display = "block";
-                } 
-                else {
+                } else {
                     const now = new Date();
                     const currentHour = now.getHours();
                     const currentMinute = now.getMinutes();
@@ -180,7 +130,7 @@
                         if (lockedView) {
                             let lastCoordinatorName = "Unassigned";
                             try {
-                                const lastCoordRes = await fetch(`${API_URL}?action=getLastCoordinator&employeeId=${currentUser.employeeId}`);
+                                const lastCoordRes = await fetch(`${API_URL}?action=getLastCoordinator&employeeId=${encodeURIComponent(currentUser.employeeId)}`);
                                 const lastCoordData = await lastCoordRes.json();
                                 if (lastCoordData.status && lastCoordData.coordinatorName) {
                                     lastCoordinatorName = lastCoordData.coordinatorName;
@@ -208,7 +158,7 @@
                     } else {
                         if (currentTotalMinutes > targetCutoffMinutes) {
                             const lateMinutes = currentTotalMinutes - targetCutoffMinutes;
-                            
+
                             setTimeout(() => {
                                 const loginContainer = document.getElementById("box-login-view");
                                 if (loginContainer && !document.getElementById("dynamic-late-warning-banner")) {
@@ -230,8 +180,8 @@
                         }
                     }
                 }
-            } catch (e) { 
-                console.error("Tracking execution pipeline terminated.", e); 
+            } catch (e) {
+                console.error("Tracking execution pipeline terminated.", e);
             }
         };
 
@@ -240,7 +190,7 @@
             if (!sel) return;
             sel.innerHTML = '<option value="">-- Choose Project Sector --</option>';
             try {
-                const res = await fetch(`${API_URL}?action=getProjects&employeeId=${currentUser.employeeId}`);
+                const res = await fetch(`${API_URL}?action=getProjects&employeeId=${encodeURIComponent(currentUser.employeeId)}`);
                 const data = await res.json();
                 if (data.status) {
                     data.data.forEach(p => {
@@ -307,7 +257,7 @@
             const distEl = document.getElementById("mod-dist");
             const targetBox = document.getElementById("box-custom-district");
             if (!distEl || !targetBox) return;
-            
+
             if (distEl.value === "OTHER") {
                 targetBox.classList.remove("hidden");
             } else {
@@ -329,7 +279,7 @@
 
             const inBtn = document.getElementById("mod-punch-in-btn");
             if (inBtn) {
-                inBtn.disabled = true; 
+                inBtn.disabled = true;
                 inBtn.innerText = "PROCESSING SUBMISSION...";
             }
 
@@ -343,7 +293,7 @@
 
                     if (!fence.status) {
                         alert(`Boundary Lockout: ${fence.message}`);
-                        if (inBtn) { inBtn.disabled = false; inBtn.innerText = "Verify Position & Mark Check-In"; }
+                        if (inBtn) { inBtn.disabled = false; inBtn.innerText = "Verify Position & Mark Attendance (Log-In)"; }
                         return;
                     }
 
@@ -365,7 +315,7 @@
                     const postRes = await fetch(API_URL, { method: "POST", body: JSON.stringify(payload) });
                     const status = await postRes.json();
                     if (status.status) {
-                        alert("Shift Check-In registered successfully.");
+                        alert("Attendance marked (Log-In recorded). Update your work progress in the Daily Progress Entry Portal by the end of the day to be counted present.");
                         if (typeof window.showWelcomeMessage === "function") window.showWelcomeMessage();
                     } else {
                         alert("Write Failure: " + status.message);
@@ -373,58 +323,21 @@
                 } catch (err) {
                     alert("Network tracking transaction dropped out.");
                 } finally {
-                    if (inBtn) { inBtn.disabled = false; inBtn.innerText = "Verify Position & Mark Check-In"; }
+                    if (inBtn) { inBtn.disabled = false; inBtn.innerText = "Verify Position & Mark Attendance (Log-In)"; }
                 }
             }, () => {
                 alert("Positioning metrics mapping initialization error. Check browser settings.");
-                if (inBtn) { inBtn.disabled = false; inBtn.innerText = "Verify Position & Mark Check-In"; }
+                if (inBtn) { inBtn.disabled = false; inBtn.innerText = "Verify Position & Mark Attendance (Log-In)"; }
             });
-        };
-
-        const handlePunchOutCycle = async function () {
-            const progress = document.getElementById("mod-progress")?.value.trim();
-            if (!progress) { alert("Objective descriptions work verification log cannot be blank."); return; }
-
-            const confirmAction = confirm("Are you sure you want to complete your Shift Checkout (Logout)? Your work metrics logs cannot be changed after submission.");
-            if (!confirmAction) return;
-
-            const outBtn = document.getElementById("mod-punch-out-btn");
-            if (outBtn) {
-                outBtn.disabled = true; 
-                outBtn.innerText = "SYNCHRONIZING REPOSITORY...";
-            }
-
-            const payload = {
-                action: "markLogout",
-                rowIndex: parseInt(activeRowIndexRef),
-                todaysWorkProgress: progress
-            };
-
-            try {
-                const postRes = await fetch(API_URL, { method: "POST", body: JSON.stringify(payload) });
-                const status = await postRes.json();
-                if (status.status) {
-                    alert("Shift Clearance Checkout successfully logged.");
-                    if (typeof window.showWelcomeMessage === "function") window.showWelcomeMessage();
-                } else {
-                    alert("System write execution alert: " + status.message);
-                }
-            } catch (err) {
-                alert("Network boundary sync failed.");
-            } finally {
-                if (outBtn) { outBtn.disabled = false; outBtn.innerText = "Submit Work Progress & Checkout"; }
-            }
         };
 
         const projEl = document.getElementById("mod-proj");
         const distEl = document.getElementById("mod-dist");
         const inBtnEl = document.getElementById("mod-punch-in-btn");
-        const outBtnEl = document.getElementById("mod-punch-out-btn");
 
         if (projEl) projEl.addEventListener("change", modLoadDistricts);
         if (distEl) distEl.addEventListener("change", toggleCustomDistrictField);
         if (inBtnEl) inBtnEl.addEventListener("click", handlePunchInCycle);
-        if (outBtnEl) outBtnEl.addEventListener("click", handlePunchOutCycle);
 
         if (window.attendanceStateTimeout) clearTimeout(window.attendanceStateTimeout);
 
