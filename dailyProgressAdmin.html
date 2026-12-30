@@ -36,7 +36,7 @@
         <!-- KPI Cards -->
         <div id="dp-kpi-strip" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
 
-        <!-- Analysis Panel (Date-Wise Submission Tracker + Project & Employee Breakdown) -->
+        <!-- Analysis Panel -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div class="lg:col-span-5 bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -74,7 +74,7 @@
                     <i data-lucide="search" class="w-4 h-4"></i>
                 </span>
                 <input type="text" id="dp-filter-search" oninput="window.applyDailyProgressFilters()"
-                    placeholder="Search employee, district, work detail, comment..."
+                    placeholder="Search employee, ID, district, work detail, comment..."
                     class="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl text-xs bg-white font-bold outline-none focus:ring-2 focus:ring-blue-500">
             </div>
 
@@ -111,7 +111,7 @@
             </button>
         </div>
 
-        <!-- Date-Range Compliance Matrix (shown when From & To dates are selected) -->
+        <!-- Date-Range Compliance Matrix -->
         <div id="dp-range-summary-wrap" class="hidden border border-indigo-200 rounded-2xl overflow-hidden bg-white">
             <div class="bg-indigo-50 border-b border-indigo-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -195,7 +195,7 @@
 
         let dpState = {
             todayDate: "",
-            employees: [],
+            roster: [],
             projects: [],
             records: [],
             filtered: [],
@@ -212,6 +212,49 @@
 
         function esc(s) {
             return String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+        }
+
+        function normKey(s) {
+            return String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
+        }
+
+        function buildRosterList(portalEmployees, employees, records) {
+            const byName = new Map();
+            const idToNameKey = new Map();
+
+            const upsert = (name, empId) => {
+                const cleanName = String(name || "").trim();
+                const cleanId = String(empId || "").trim();
+                const nKey = normKey(cleanName);
+                const iKey = normKey(cleanId);
+                if (!nKey && !iKey) return;
+
+                let targetKey = (iKey && idToNameKey.get(iKey)) || nKey || `id:${iKey}`;
+                if (nKey && iKey && byName.has(`id:${iKey}`) && !byName.has(nKey)) {
+                    const prev = byName.get(`id:${iKey}`);
+                    byName.delete(`id:${iKey}`);
+                    targetKey = nKey;
+                    byName.set(targetKey, { name: cleanName, employeeId: prev.employeeId || cleanId });
+                } else if (!byName.has(targetKey)) {
+                    byName.set(targetKey, { name: cleanName || cleanId, employeeId: cleanId });
+                } else {
+                    const cur = byName.get(targetKey);
+                    if (!cur.employeeId && cleanId) cur.employeeId = cleanId;
+                    if (cleanName && cur.name === cur.employeeId) cur.name = cleanName;
+                }
+
+                if (iKey) idToNameKey.set(iKey, targetKey);
+            };
+
+            (Array.isArray(portalEmployees) ? portalEmployees : []).forEach(p => {
+                if (typeof p === "string") upsert(p, "");
+                else if (p) upsert(p.name || p.employeeName, p.employeeId || p.empId);
+            });
+
+            (Array.isArray(employees) ? employees : []).forEach(name => upsert(name, ""));
+            (Array.isArray(records) ? records : []).forEach(r => upsert(r.employee, r.employeeId));
+
+            return Array.from(byName.values()).sort((a, b) => a.name.localeCompare(b.name));
         }
 
         function parseIndianToIso(str) {
@@ -265,9 +308,9 @@
                 if (!res || !res.status) throw new Error((res && res.message) || "Failed to load data.");
 
                 dpState.todayDate = res.todayDate || "";
-                dpState.employees = Array.isArray(res.employees) ? res.employees : [];
                 dpState.projects = Array.isArray(res.projects) ? res.projects : [];
                 dpState.records = Array.isArray(res.records) ? res.records : [];
+                dpState.roster = buildRosterList(res.portalEmployees, res.employees, dpState.records);
 
                 const trackerDateEl = document.getElementById("dp-tracker-date");
                 if (trackerDateEl && !trackerDateEl.value) {
@@ -288,7 +331,7 @@
 
             if (empSel) {
                 const prev = empSel.value;
-                const allEmps = Array.from(new Set([...dpState.employees, ...dpState.records.map(r => r.employee).filter(Boolean)])).sort();
+                const allEmps = Array.from(new Set([...dpState.roster.map(x => x.name), ...dpState.records.map(r => r.employee).filter(Boolean)])).sort();
                 empSel.innerHTML = `<option value="">All Employees</option>` + allEmps.map(e => `<option value="${esc(e)}" ${prev === e ? "selected" : ""}>${esc(e)}</option>`).join("");
             }
             if (projSel) {
@@ -337,8 +380,8 @@
             const toIso = (document.getElementById("dp-filter-to")?.value || "").trim();
 
             dpState.filtered = dpState.records.filter(r => {
-                if (emp && r.employee.toLowerCase() !== emp) return false;
-                if (proj && r.project.toLowerCase() !== proj) return false;
+                if (emp && normKey(r.employee) !== normKey(emp)) return false;
+                if (proj && normKey(r.project) !== normKey(proj)) return false;
                 if (review === "PENDING" && r.adminComment) return false;
                 if (review === "COMMENTED" && !r.adminComment) return false;
 
@@ -349,7 +392,7 @@
                 }
 
                 if (q) {
-                    const blob = [r.workingDate, r.workingDay, r.employee, r.project, r.subHead, r.detail, r.adminComment].join(" ").toLowerCase();
+                    const blob = [r.workingDate, r.workingDay, r.employee, r.employeeId, r.project, r.subHead, r.detail, r.adminComment].join(" ").toLowerCase();
                     if (!blob.includes(q)) return false;
                 }
                 return true;
@@ -373,12 +416,30 @@
             return parseIndianToIso(dpState.todayDate) || "";
         }
 
+        function getDaySubmissionSets(dayRecs) {
+            const ids = new Set();
+            const names = new Set();
+            dayRecs.forEach(r => {
+                if (r.employeeId) ids.add(normKey(r.employeeId));
+                if (r.employee) names.add(normKey(r.employee));
+            });
+            return { ids, names };
+        }
+
+        function isPersonMarked(person, sets) {
+            const idKey = normKey(person.employeeId);
+            const nameKey = normKey(person.name);
+            return (idKey && sets.ids.has(idKey)) || (nameKey && sets.names.has(nameKey));
+        }
+
         function renderKpisAndAnalysis() {
             const trackerIso = getTrackerIsoDate();
             const trackerIndian = isoToIndian(trackerIso);
             const trackerRecords = dpState.records.filter(r => parseIndianToIso(r.workingDate) === trackerIso);
-            const submittedSet = new Set(trackerRecords.map(r => r.employee.toLowerCase()));
-            const pendingCount = dpState.employees.filter(e => !submittedSet.has(e.toLowerCase())).length;
+            const daySets = getDaySubmissionSets(trackerRecords);
+
+            const markedPeople = dpState.roster.filter(p => isPersonMarked(p, daySets));
+            const pendingCount = dpState.roster.filter(p => !isPersonMarked(p, daySets)).length;
             const pendingComments = dpState.records.filter(r => !r.adminComment).length;
 
             const kpi = document.getElementById("dp-kpi-strip");
@@ -390,7 +451,7 @@
                     </div>
                     <div class="bg-emerald-50 border border-emerald-200 p-3.5 rounded-2xl">
                         <span class="text-[9px] font-black uppercase text-emerald-700 block">Marked (${esc(trackerIndian || "--")})</span>
-                        <strong class="text-xl font-mono font-black text-emerald-900">${submittedSet.size}</strong>
+                        <strong class="text-xl font-mono font-black text-emerald-900">${markedPeople.length}</strong>
                     </div>
                     <div class="bg-rose-50 border border-rose-200 p-3.5 rounded-2xl">
                         <span class="text-[9px] font-black uppercase text-rose-700 block">Not Marked (${esc(trackerIndian || "--")})</span>
@@ -405,17 +466,18 @@
 
             const countsEl = document.getElementById("dp-tracker-counts");
             if (countsEl) {
-                countsEl.textContent = `Showing ${trackerIndian || "--"}: ${submittedSet.size} marked · ${pendingCount} pending (of ${dpState.employees.length})`;
+                countsEl.textContent = `Showing ${trackerIndian || "--"}: ${markedPeople.length} marked · ${pendingCount} pending (of ${dpState.roster.length})`;
             }
 
             const compEl = document.getElementById("dp-today-compliance");
             if (compEl) {
-                compEl.innerHTML = dpState.employees.length
-                    ? dpState.employees.map(name => {
-                        const done = submittedSet.has(name.toLowerCase());
-                        return `<span class="px-2 py-1 rounded-lg text-[10px] font-black border ${done ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-rose-50 text-rose-700 border-rose-200"}">${done ? "✓ " : "✕ "}${esc(name)}</span>`;
+                compEl.innerHTML = dpState.roster.length
+                    ? dpState.roster.map(person => {
+                        const done = isPersonMarked(person, daySets);
+                        const label = person.employeeId ? `${person.name} (${person.employeeId})` : person.name;
+                        return `<span class="px-2 py-1 rounded-lg text-[10px] font-black border ${done ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-rose-50 text-rose-700 border-rose-200"}">${done ? "✓ " : "✕ "}${esc(label)}</span>`;
                     }).join("")
-                    : `<span class="text-xs text-slate-400">No employees found in DataBase.</span>`;
+                    : `<span class="text-xs text-slate-400">No employees found in Employees sheet.</span>`;
             }
 
             const renderBars = (hostId, countsObj, barColor) => {
@@ -442,7 +504,8 @@
             const empCounts = {};
             dpState.filtered.forEach(r => {
                 projCounts[r.project || "Unspecified"] = (projCounts[r.project || "Unspecified"] || 0) + 1;
-                empCounts[r.employee || "Unknown"] = (empCounts[r.employee || "Unknown"] || 0) + 1;
+                const empLabel = r.employeeId ? `${r.employee || "Unknown"} (${r.employeeId})` : (r.employee || "Unknown");
+                empCounts[empLabel] = (empCounts[empLabel] || 0) + 1;
             });
 
             renderBars("dp-project-bars", projCounts, "bg-blue-600");
@@ -451,12 +514,12 @@
 
         function computeRangeMatrixRows(fromIso, toIso) {
             const dates = buildDateRangeIsoList(fromIso, toIso);
-            const allEmps = dpState.employees.slice();
+            const allPeople = dpState.roster.slice();
             return dates.map(iso => {
                 const dayRecs = dpState.records.filter(r => parseIndianToIso(r.workingDate) === iso);
-                const markedSet = new Set(dayRecs.map(r => r.employee.toLowerCase()));
-                const marked = allEmps.filter(e => markedSet.has(e.toLowerCase()));
-                const notMarked = allEmps.filter(e => !markedSet.has(e.toLowerCase()));
+                const daySets = getDaySubmissionSets(dayRecs);
+                const marked = allPeople.filter(p => isPersonMarked(p, daySets)).map(p => p.name);
+                const notMarked = allPeople.filter(p => !isPersonMarked(p, daySets)).map(p => p.name);
                 return {
                     iso,
                     indianDate: isoToIndian(iso),
@@ -482,7 +545,7 @@
             dpState.rangeRows = computeRangeMatrixRows(fromIso, toIso);
             wrap.classList.remove("hidden");
             if (sub) {
-                sub.textContent = `${isoToIndian(fromIso)} to ${isoToIndian(toIso)} · ${dpState.rangeRows.length} day(s) · ${dpState.employees.length} employee(s)`;
+                sub.textContent = `${isoToIndian(fromIso)} to ${isoToIndian(toIso)} · ${dpState.rangeRows.length} day(s) · ${dpState.roster.length} employee(s)`;
             }
 
             const bodyHtml = dpState.rangeRows.map(row => `
@@ -533,7 +596,10 @@
                         <div>${esc(r.workingDate || "--")}</div>
                         <div class="text-[10px] text-slate-400">${esc(r.workingDay || "")}</div>
                     </td>
-                    <td class="px-3 py-3 font-black text-slate-900 whitespace-nowrap">${esc(r.employee)}</td>
+                    <td class="px-3 py-3 whitespace-nowrap">
+                        <div class="font-black text-slate-900">${esc(r.employee || "--")}</div>
+                        <div class="font-mono text-[10px] text-slate-400">${esc(r.employeeId || "--")}</div>
+                    </td>
                     <td class="px-3 py-3 whitespace-nowrap">
                         <span class="px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-blue-800 text-[10px] font-black">${esc(r.project || "--")}</span>
                     </td>
@@ -560,7 +626,7 @@
                         <thead class="sticky top-0 z-10 bg-slate-950 text-white uppercase text-[10px] tracking-wider font-black">
                             <tr>
                                 <th class="px-3 py-3">Date / Day</th>
-                                <th class="px-3 py-3">Employee</th>
+                                <th class="px-3 py-3">Employee / ID</th>
                                 <th class="px-3 py-3">Project</th>
                                 <th class="px-3 py-3">Sub_Head / District</th>
                                 <th class="px-3 py-3">Detail of Work Undertaken</th>
@@ -580,7 +646,7 @@
             const rec = dpState.records.find(r => r.rowNumber === rowNumber);
             if (!rec) return;
             document.getElementById("dp-modal-row").value = String(rec.rowNumber);
-            document.getElementById("dp-modal-meta").textContent = `Row ${rec.rowNumber} · ${rec.employee} · ${rec.workingDate} (${rec.workingDay})`;
+            document.getElementById("dp-modal-meta").textContent = `Row ${rec.rowNumber} · ${rec.employee}${rec.employeeId ? ` (${rec.employeeId})` : ""} · ${rec.workingDate} (${rec.workingDay})`;
             document.getElementById("dp-modal-project").value = rec.project || "";
             document.getElementById("dp-modal-subhead").value = rec.subHead || "";
             document.getElementById("dp-modal-detail").value = rec.detail || "";
@@ -667,7 +733,7 @@
                 <div style="font-family:Arial,sans-serif;padding:8mm;color:#0f172a;">
                     <div style="border-bottom:2px solid #0f172a;padding-bottom:6px;margin-bottom:8px;">
                         <div style="font-size:13px;font-weight:900;text-transform:uppercase;">Daily Work Progress — Submission Compliance Summary</div>
-                        <div style="font-size:8.5px;color:#475569;">Period: ${esc(label)} · ${dpState.employees.length} employee(s) · Generated on ${esc(dpState.todayDate || isoToIndian(new Date().toISOString().slice(0, 10)))}</div>
+                        <div style="font-size:8.5px;color:#475569;">Period: ${esc(label)} · ${dpState.roster.length} employee(s) · Generated on ${esc(dpState.todayDate || isoToIndian(new Date().toISOString().slice(0, 10)))}</div>
                     </div>
                     <table style="width:100%;border-collapse:collapse;font-size:8.5px;">
                         <thead style="display:table-header-group;">
@@ -709,7 +775,7 @@
                 <tr style="break-inside:avoid;page-break-inside:avoid;">
                     <td style="border:1px solid #94a3b8;padding:4px 5px;text-align:center;">${i + 1}</td>
                     <td style="border:1px solid #94a3b8;padding:4px 5px;white-space:nowrap;">${esc(r.workingDate)}<br><span style="font-size:7px;color:#475569;">${esc(r.workingDay)}</span></td>
-                    <td style="border:1px solid #94a3b8;padding:4px 5px;font-weight:700;">${esc(r.employee)}</td>
+                    <td style="border:1px solid #94a3b8;padding:4px 5px;font-weight:700;">${esc(r.employee)}${r.employeeId ? `<br><span style="font-size:7px;color:#475569;font-family:monospace;">${esc(r.employeeId)}</span>` : ""}</td>
                     <td style="border:1px solid #94a3b8;padding:4px 5px;">${esc(r.project)}</td>
                     <td style="border:1px solid #94a3b8;padding:4px 5px;">${esc(r.subHead)}</td>
                     <td style="border:1px solid #94a3b8;padding:4px 5px;">${esc(r.detail)}</td>
@@ -729,7 +795,7 @@
                             <tr style="background:#0f172a;color:#fff;">
                                 <th style="border:1px solid #0f172a;padding:5px;">#</th>
                                 <th style="border:1px solid #0f172a;padding:5px;">Date / Day</th>
-                                <th style="border:1px solid #0f172a;padding:5px;">Employee</th>
+                                <th style="border:1px solid #0f172a;padding:5px;">Employee / ID</th>
                                 <th style="border:1px solid #0f172a;padding:5px;">Project</th>
                                 <th style="border:1px solid #0f172a;padding:5px;">Sub_Head / District</th>
                                 <th style="border:1px solid #0f172a;padding:5px;">Detail of Work Undertaken</th>
