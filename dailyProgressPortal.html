@@ -1,0 +1,391 @@
+<div class="w-full max-w-2xl mx-auto p-2 sm:p-4 animate-fade-in">
+    <div class="bg-white border border-slate-200 rounded-3xl shadow-xl p-5 sm:p-6">
+      <div class="border-b border-slate-200 pb-3.5 mb-4">
+        <h2 class="text-lg font-black text-slate-900 tracking-tight">Daily Progress Entry</h2>
+        <p class="text-[11px] font-bold text-slate-500 mt-0.5">
+          daily Work Completed By Report Team · Auto Date/Day &amp; Timestamp Log
+        </p>
+      </div>
+  
+      <div id="dp-edit-banner"
+        class="hidden mb-4 px-3.5 py-2.5 rounded-xl text-[11px] font-bold bg-amber-50 text-amber-900 border border-amber-200">
+      </div>
+  
+      <form id="dp-form" onsubmit="window.dpHandleSave(event)" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="dp-date" class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">
+              Working Date (Locked)
+            </label>
+            <input id="dp-date" type="text" readonly value="Loading..."
+              class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono font-semibold bg-slate-100 text-slate-700 cursor-not-allowed">
+          </div>
+          <div>
+            <label for="dp-day" class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">
+              Working Day (Locked)
+            </label>
+            <input id="dp-day" type="text" readonly value="Loading..."
+              class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono font-semibold bg-slate-100 text-slate-700 cursor-not-allowed">
+          </div>
+          <div>
+            <label for="dp-time" class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">
+              Current Time (Locked)
+            </label>
+            <input id="dp-time" type="text" readonly value="--:--"
+              class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono font-semibold bg-slate-100 text-slate-700 cursor-not-allowed">
+          </div>
+        </div>
+  
+        <div>
+          <label for="dp-employee" class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">
+            Name of Employee (Locked)
+          </label>
+          <input id="dp-employee" type="text" readonly required value=""
+            class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-xs font-bold bg-slate-100 text-slate-800 cursor-not-allowed">
+        </div>
+  
+        <div>
+          <label for="dp-project" class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">
+            Project *
+          </label>
+          <select id="dp-project" required
+            class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+            <option value="">-- Loading projects... --</option>
+          </select>
+        </div>
+  
+        <div>
+          <label for="dp-subhead" class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">
+            Sub_Head / District / Project Description
+          </label>
+          <input id="dp-subhead" type="text" placeholder="e.g. Sitapur / Feeder name / Section"
+            class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+        </div>
+  
+        <div>
+          <label for="dp-detail" class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">
+            Detail of Work Undertaken *
+          </label>
+          <textarea id="dp-detail" rows="4" required placeholder="Describe the work completed today..."
+            class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 bg-white focus:ring-2 focus:ring-blue-500 outline-none resize-y"></textarea>
+        </div>
+  
+        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-200">
+          <button type="button" onclick="window.dpResetFormFields()"
+            class="px-4 py-2.5 rounded-xl text-xs font-black bg-slate-100 text-slate-700 border border-slate-300 hover:bg-slate-200 transition cursor-pointer">
+            Clear
+          </button>
+          <button type="submit" id="dp-save-btn"
+            class="px-5 py-2.5 rounded-xl text-xs font-black bg-slate-950 text-white hover:bg-slate-800 disabled:bg-slate-400 transition cursor-pointer">
+            Save Progress
+          </button>
+        </div>
+      </form>
+  
+      <div id="dp-msg" class="hidden mt-3 px-3.5 py-2.5 rounded-xl text-xs font-bold"></div>
+    </div>
+  </div>
+  
+  <script>
+    (() => {
+      const dpApiUrl =
+        (typeof DAILY_PROGRESS_ENTRY_API_URL !== "undefined" && DAILY_PROGRESS_ENTRY_API_URL) ||
+        (typeof DAILY_PROGRESS_API_URL !== "undefined" && DAILY_PROGRESS_API_URL) ||
+        "";
+  
+      let existingTodayRow = null;
+      let lookupSeq = 0;
+  
+      if (window.dpClockInterval) {
+        clearInterval(window.dpClockInterval);
+      }
+  
+      function getLoggedInEmployeeName() {
+        let user = window.currentUser || (typeof currentUser !== "undefined" ? currentUser : null);
+        if (!user) {
+          try {
+            const cached = localStorage.getItem("current_user_cache");
+            if (cached) user = JSON.parse(cached);
+          } catch (_) {}
+        }
+        if (!user) return "";
+        return String(
+          user.employeeName ||
+          user["Employee Name"] ||
+          user.name ||
+          user.fullName ||
+          user.username ||
+          ""
+        ).trim();
+      }
+  
+      function syncLockedEmployeeField() {
+        const empInput = document.getElementById("dp-employee");
+        const name = getLoggedInEmployeeName();
+        if (empInput) {
+          empInput.value = name;
+          empInput.readOnly = true;
+        }
+        return name;
+      }
+  
+      function showMsg(text, isError) {
+        const box = document.getElementById("dp-msg");
+        if (!box) return;
+        box.textContent = text;
+        box.className = "mt-3 px-3.5 py-2.5 rounded-xl text-xs font-bold border " + (isError
+          ? "bg-rose-50 text-rose-800 border-rose-200"
+          : "bg-emerald-50 text-emerald-800 border-emerald-200");
+      }
+  
+      function clearMsg() {
+        const box = document.getElementById("dp-msg");
+        if (!box) return;
+        box.textContent = "";
+        box.className = "hidden mt-3 px-3.5 py-2.5 rounded-xl text-xs font-bold";
+      }
+  
+      function setEditMode(exists, rowNumber, logDetails) {
+        const banner = document.getElementById("dp-edit-banner");
+        const btn = document.getElementById("dp-save-btn");
+        if (!banner || !btn) return;
+  
+        if (exists) {
+          existingTodayRow = rowNumber;
+          banner.textContent = `Existing entry found for today (Row ${rowNumber})${logDetails ? ` · Last logged: ${logDetails}` : ""}. Editing will overwrite this row.`;
+          banner.classList.remove("hidden");
+          btn.textContent = "Overwrite Progress";
+          btn.className = "px-5 py-2.5 rounded-xl text-xs font-black bg-amber-700 text-white hover:bg-amber-800 disabled:bg-slate-400 transition cursor-pointer";
+        } else {
+          existingTodayRow = null;
+          banner.textContent = "";
+          banner.classList.add("hidden");
+          btn.textContent = "Save Progress";
+          btn.className = "px-5 py-2.5 rounded-xl text-xs font-black bg-slate-950 text-white hover:bg-slate-800 disabled:bg-slate-400 transition cursor-pointer";
+        }
+      }
+  
+      function updateLiveClock() {
+        const el = document.getElementById("dp-time");
+        if (!el) {
+          clearInterval(window.dpClockInterval);
+          return;
+        }
+        el.value = new Date().toLocaleTimeString("en-IN", {
+          timeZone: "Asia/Kolkata",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: true
+        }).toUpperCase();
+      }
+  
+      function escapeHtml(s) {
+        return String(s ?? "").replace(/[&<>"']/g, m => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[m]));
+      }
+  
+      function populateContext(res) {
+        const lockedEmp = syncLockedEmployeeField();
+  
+        if (!res || !res.status) {
+          showMsg((res && res.message) || "Failed to load DataBase lists.", true);
+          return;
+        }
+  
+        const dateEl = document.getElementById("dp-date");
+        const dayEl = document.getElementById("dp-day");
+        const timeEl = document.getElementById("dp-time");
+        if (dateEl) dateEl.value = res.todayDate || "";
+        if (dayEl) dayEl.value = res.todayDay || "";
+        if (timeEl) timeEl.value = res.todayTime || "";
+  
+        const projSel = document.getElementById("dp-project");
+        if (projSel) {
+          projSel.innerHTML = '<option value="">-- Select Project --</option>' +
+            (res.projects || []).map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
+        }
+  
+        if (!lockedEmp) {
+          showMsg("Logged-in employee name not found in session. Please log in again.", true);
+          const btn = document.getElementById("dp-save-btn");
+          if (btn) btn.disabled = true;
+          return;
+        }
+  
+        window.dpLookupTodayEntry();
+      }
+  
+      function applyEmployeeEntry(res, seq) {
+        if (seq !== lookupSeq) return;
+        const projSel = document.getElementById("dp-project");
+        const subInp = document.getElementById("dp-subhead");
+        const detInp = document.getElementById("dp-detail");
+        if (!projSel || !subInp || !detInp) return;
+  
+        if (!res || !res.status) {
+          setEditMode(false);
+          showMsg((res && res.message) || "Could not check today's entry.", true);
+          return;
+        }
+  
+        if (res.exists && res.entry) {
+          const projVal = res.entry.project || "";
+          if (projVal && !Array.from(projSel.options).some(o => o.value === projVal)) {
+            const opt = document.createElement("option");
+            opt.value = projVal;
+            opt.textContent = projVal;
+            projSel.appendChild(opt);
+          }
+          projSel.value = projVal;
+          subInp.value = res.entry.subHead || "";
+          detInp.value = res.entry.detail || "";
+          setEditMode(true, res.rowNumber, res.entry.logDetails);
+        } else {
+          projSel.value = "";
+          subInp.value = "";
+          detInp.value = "";
+          setEditMode(false);
+        }
+      }
+  
+      window.dpLookupTodayEntry = function () {
+        const emp = syncLockedEmployeeField();
+        const seq = ++lookupSeq;
+        if (!emp) return;
+  
+        if (typeof google !== "undefined" && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler(res => applyEmployeeEntry(res, seq))
+            .withFailureHandler(err => showMsg("Lookup error: " + err.message, true))
+            .getEmployeeTodayEntry(emp);
+        } else if (dpApiUrl) {
+          fetch(`${dpApiUrl}?action=getTodayEntry&employee=${encodeURIComponent(emp)}`, { redirect: "follow" })
+            .then(r => r.json())
+            .then(res => applyEmployeeEntry(res, seq))
+            .catch(err => showMsg("Lookup error: " + err.message, true));
+        }
+      };
+  
+      window.dpResetFormFields = function () {
+        lookupSeq++;
+        clearMsg();
+        syncLockedEmployeeField();
+        const projSel = document.getElementById("dp-project");
+        const subInp = document.getElementById("dp-subhead");
+        const detInp = document.getElementById("dp-detail");
+        if (projSel) projSel.value = "";
+        if (subInp) subInp.value = "";
+        if (detInp) detInp.value = "";
+        setEditMode(false);
+      };
+  
+      function loadContext() {
+        syncLockedEmployeeField();
+        if (typeof google !== "undefined" && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler(populateContext)
+            .withFailureHandler(err => showMsg("Error: " + err.message, true))
+            .getDailyProgressContext();
+        } else if (dpApiUrl) {
+          fetch(dpApiUrl + "?action=getContext", { redirect: "follow" })
+            .then(r => r.json())
+            .then(populateContext)
+            .catch(err => showMsg("Error: " + err.message, true));
+        } else {
+          showMsg("Configure DAILY_PROGRESS_ENTRY_API_URL in index.html for portal mode.", true);
+        }
+      }
+  
+      window.dpHandleSave = function (e) {
+        e.preventDefault();
+        const btn = document.getElementById("dp-save-btn");
+        const employee = syncLockedEmployeeField();
+        const payload = {
+          action: "saveEntry",
+          employee,
+          project: (document.getElementById("dp-project")?.value || "").trim(),
+          subHead: (document.getElementById("dp-subhead")?.value || "").trim(),
+          detail: (document.getElementById("dp-detail")?.value || "").trim()
+        };
+  
+        if (!payload.employee) {
+          showMsg("Logged-in employee name is missing. Please log in again.", true);
+          return;
+        }
+        if (!payload.project || !payload.detail) {
+          showMsg("Please fill all required fields.", true);
+          return;
+        }
+  
+        const dateVal = document.getElementById("dp-date")?.value || "";
+        const dayVal = document.getElementById("dp-day")?.value || "";
+        const actionLabel = existingTodayRow ? `OVERWRITE existing entry (Row ${existingTodayRow})` : "save new Daily Progress entry";
+        const summary = [
+          `Confirm to ${actionLabel}?`,
+          "",
+          `Date / Day: ${dateVal} (${dayVal})`,
+          `Employee: ${payload.employee}`,
+          `Project: ${payload.project}`,
+          `Description: ${payload.subHead || "-"}`,
+          `Detail: ${payload.detail}`
+        ].join("\n");
+  
+        if (!window.confirm(summary)) return;
+  
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = existingTodayRow ? "Overwriting..." : "Saving...";
+        }
+  
+        const onDone = (res) => {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = existingTodayRow ? "Overwrite Progress" : "Save Progress";
+          }
+          if (res && res.status) {
+            const verb = res.mode === "OVERWRITE" ? "Overwritten" : "Saved";
+            showMsg(`${verb} (Row ${res.rowNumber}) · Logged at ${res.logDetails}`, false);
+            setTimeout(() => {
+              if (typeof google !== "undefined" && google.script && google.script.host && typeof google.script.host.close === "function") {
+                google.script.host.close();
+              } else if (typeof window.showWelcomeMessage === "function") {
+                window.showWelcomeMessage();
+              }
+            }, 900);
+          } else {
+            showMsg((res && res.message) || "Save failed.", true);
+          }
+        };
+  
+        const onErr = (err) => {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = existingTodayRow ? "Overwrite Progress" : "Save Progress";
+          }
+          showMsg("Error: " + err.message, true);
+        };
+  
+        if (typeof google !== "undefined" && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler(onDone)
+            .withFailureHandler(onErr)
+            .saveDailyProgressEntry(payload);
+        } else if (dpApiUrl) {
+          fetch(dpApiUrl, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            redirect: "follow",
+            body: JSON.stringify(payload)
+          })
+            .then(r => r.json())
+            .then(onDone)
+            .catch(onErr);
+        }
+      };
+  
+      loadContext();
+      window.dpClockInterval = setInterval(updateLiveClock, 1000);
+    })();
+  </script>
