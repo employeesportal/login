@@ -44,7 +44,7 @@
 
     <!-- 🎯 DUAL LAYOUT CONTAINER -->
     <div id="coordinator-data-container" class="w-full bg-white border border-slate-200 rounded-2xl shadow-inner sm:overflow-hidden p-2 sm:p-0 mb-4">
-        <div class="p-12 text-center text-slate-500 font-bold animate-pulse">Fetching today's logs & leave data...</div>
+        <div class="p-12 text-center text-slate-500 font-bold animate-pulse">Fetching today's logs &amp; leave data...</div>
     </div>
 </div>
 
@@ -62,7 +62,6 @@
 </div>
 
 <style>
-    /* 🎯 Draggable Column Divider Line & Container Rules */
     .resizer {
         position: absolute;
         top: 0;
@@ -86,7 +85,7 @@
         transition: background-color 0.2s, width 0.2s;
     }
     .resizer:hover::after, .resizer.resizing::after {
-        background-color: #6366f1; /* Indigo highlight */
+        background-color: #6366f1;
         width: 3px;
         height: 90%;
     }
@@ -99,37 +98,44 @@
     (() => {
         let activeRosterDataCache = [];
         let masterLeaveApplicationsCache = [];
-        
-        const d = new Date();
-        const todayDate = `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth()+1).padStart(2, '0')}-${d.getFullYear()}`;
+        let dailyProgressByEmployee = new Map();
 
-        window.toggleRosterAccordion = function(id) {
+        const d = new Date();
+        const todayDate = `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
+
+        window.toggleRosterAccordion = function (id) {
             const el = document.getElementById(id);
             if (el) el.classList.toggle('hidden');
         };
 
-        window.handleSummaryCardFilterClick = function(targetStatusValue) {
+        window.handleSummaryCardFilterClick = function (targetStatusValue) {
             const statusSelect = document.getElementById("roster-status-filter");
             if (!statusSelect) return;
 
-            if (statusSelect.value === targetStatusValue) {
-                statusSelect.value = "ALL";
-            } else {
-                statusSelect.value = targetStatusValue;
-            }
+            statusSelect.value = statusSelect.value === targetStatusValue ? "ALL" : targetStatusValue;
             window.renderRosterTable(statusSelect.value);
         };
 
+        function escapeHtml(s) {
+            return String(s ?? "").replace(/[&<>"']/g, m => ({
+                "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+            }[m]));
+        }
+
         function normalizeBackendObject(obj) {
             if (!obj || typeof obj !== 'object') return {};
-            let cleanObj = {};
-            for (let key in obj) {
+            const cleanObj = {};
+            for (const key in obj) {
                 if (Object.prototype.hasOwnProperty.call(obj, key)) {
-                    let normalizedKey = String(key).replace(/\s+/g, '').toLowerCase();
+                    const normalizedKey = String(key).replace(/\s+/g, '').toLowerCase();
                     cleanObj[normalizedKey] = obj[key];
                 }
             }
             return cleanObj;
+        }
+
+        function normalizeEmpKey(name) {
+            return String(name || "").trim().toLowerCase().replace(/\s+/g, " ");
         }
 
         function cleanToStandardISODate(dInput) {
@@ -139,7 +145,7 @@
             let parts = [];
             if (cleanStr.includes('/')) parts = cleanStr.split('/');
             else if (cleanStr.includes('-')) parts = cleanStr.split('-');
-            
+
             if (parts.length === 3) {
                 if (parts[0].length === 4) return `${parts[0]}-${String(parts[1]).padStart(2, '0')}-${String(parts[2]).padStart(2, '0')}`;
                 if (parts[2].length === 4) return `${parts[2]}-${String(parts[1]).padStart(2, '0')}-${String(parts[0]).padStart(2, '0')}`;
@@ -147,11 +153,37 @@
             return cleanStr;
         }
 
+        function buildLatestPastProgressMap(records, todayIso) {
+            const map = new Map();
+            if (!Array.isArray(records)) return map;
+
+            const grouped = new Map();
+            records.forEach(rec => {
+                const key = normalizeEmpKey(rec.employee);
+                if (!key) return;
+                const iso = cleanToStandardISODate(rec.workingDate);
+                if (!grouped.has(key)) grouped.set(key, []);
+                grouped.get(key).push({ ...rec, _iso: iso });
+            });
+
+            grouped.forEach((list, key) => {
+                const pastOnly = todayIso ? list.filter(item => item._iso && item._iso < todayIso) : list;
+                const pool = pastOnly.length ? pastOnly : list;
+                pool.sort((a, b) => {
+                    if (a._iso !== b._iso) return (b._iso || "").localeCompare(a._iso || "");
+                    return (Number(b.rowNumber) || 0) - (Number(a.rowNumber) || 0);
+                });
+                if (pool[0]) map.set(key, pool[0]);
+            });
+
+            return map;
+        }
+
         function parseToTimestamp(dateStr) {
             const normalized = cleanToStandardISODate(dateStr);
             if (!normalized) return 0;
             const dateObj = new Date(normalized);
-            dateObj.setHours(0,0,0,0);
+            dateObj.setHours(0, 0, 0, 0);
             return dateObj.getTime();
         }
 
@@ -160,100 +192,106 @@
             let startStr = cleanLv.fromdate || "";
             let endStr = cleanLv.todate || "";
             const status = String(cleanLv.status || cleanLv.admindecision || "").toUpperCase();
-            
+
             if (status === "APPROVED" || status === "SHORT") {
                 if (cleanLv.adminapproveddate && String(cleanLv.adminapproveddate).includes('to')) {
-                    let p = String(cleanLv.adminapproveddate).split('to');
-                    startStr = p[0].trim(); endStr = p[1].trim();
+                    const p = String(cleanLv.adminapproveddate).split('to');
+                    startStr = p[0].trim();
+                    endStr = p[1].trim();
                 } else if (cleanLv.adminapproveddate && String(cleanLv.adminapproveddate).trim() !== "") {
-                    startStr = cleanLv.adminapproveddate; endStr = cleanLv.adminapproveddate;
+                    startStr = cleanLv.adminapproveddate;
+                    endStr = cleanLv.adminapproveddate;
                 }
             }
-            
+
             const startT = parseToTimestamp(startStr);
-            const endT = parseToTimestamp(endStr) || startT; 
+            const endT = parseToTimestamp(endStr) || startT;
             if (!startT) return false;
-            return (checkTime >= startT && checkTime <= endT);
+            return checkTime >= startT && checkTime <= endT;
         }
 
         window.recalculateRosterStatistics = () => {
             const total = activeRosterDataCache.length;
             let empM = 0, coordPres = 0, coordAbs = 0, coordLeave = 0, onLeave = 0, appliedLeave = 0, notM = 0;
-            
+
             activeRosterDataCache.forEach(r => {
                 const remarkUpper = String(r.coordinatorRemark || "").trim().toUpperCase();
-                
-                if (r.isLeaveApproved) {
-                    onLeave++;
-                } else if (r.isLeaveApplied) {
-                    appliedLeave++;
-                } else if (r.trackingState === "MARKED_UNVERIFIED" || r.trackingState === "MARKED_BY_COORDINATOR") {
-                    empM++;
-                } else if (r.trackingState === "MARKED_BY_COORDINATOR_ONLY") {
-                    if (remarkUpper === "ABSENT" || remarkUpper === "REJECTED" || remarkUpper === "C-AB") {
-                        coordAbs++;
-                    } else if (remarkUpper === "ON LEAVE" || remarkUpper === "LEAVE APPLIED" || remarkUpper === "HALF-DAY") {
-                        coordLeave++;
-                    } else {
-                        coordPres++;
-                    }
-                } else {
-                    notM++;
-                }
+                if (r.isLeaveApproved) onLeave++;
+                else if (r.isLeaveApplied) appliedLeave++;
+                else if (r.trackingState === "MARKED_UNVERIFIED" || r.trackingState === "MARKED_BY_COORDINATOR") empM++;
+                else if (r.trackingState === "MARKED_BY_COORDINATOR_ONLY") {
+                    if (remarkUpper === "ABSENT" || remarkUpper === "REJECTED" || remarkUpper === "C-AB") coordAbs++;
+                    else if (remarkUpper === "ON LEAVE" || remarkUpper === "LEAVE APPLIED" || remarkUpper === "HALF-DAY") coordLeave++;
+                    else coordPres++;
+                } else notM++;
             });
-            
-            const currentFilter = document.getElementById("roster-status-filter") ? document.getElementById("roster-status-filter").value : "ALL";
+
+            const currentFilter = document.getElementById("roster-status-filter")?.value || "ALL";
             const getCardStyle = (val) => currentFilter === val ? 'ring-2 ring-indigo-600 scale-[1.02] shadow-md' : 'hover:opacity-90';
 
             const cardsWrapper = document.getElementById("stat-cards-wrapper");
             if (cardsWrapper) {
                 cardsWrapper.innerHTML = `
-                    <div onclick="window.handleSummaryCardFilterClick('ALL')" class="bg-blue-50/50 border border-blue-100 p-2.5 rounded-2xl shadow-inner cursor-pointer transition-all ${getCardStyle('ALL')}" title="Click to show all">
-                        <span class="text-[8px] font-black text-blue-500 uppercase tracking-wider block mb-1">Total Staff</span>
-                        <strong class="text-base font-black text-blue-700 font-mono">${total}</strong>
-                    </div>
-                    <div onclick="window.handleSummaryCardFilterClick('EMP_MARKED')" class="bg-amber-50/60 border border-amber-100 p-2.5 rounded-2xl shadow-inner cursor-pointer transition-all ${getCardStyle('EMP_MARKED')}" title="Click to filter Emp Marked">
-                        <span class="text-[8px] font-black text-amber-700 uppercase tracking-wider block mb-1">Emp Marked</span>
-                        <strong class="text-base font-black text-amber-700 font-mono">${empM}</strong>
-                    </div>
-                    <div onclick="window.handleSummaryCardFilterClick('COORD_MARKED_PRESENT')" class="bg-purple-50/50 border border-purple-100 p-2.5 rounded-2xl shadow-inner cursor-pointer transition-all ${getCardStyle('COORD_MARKED_PRESENT')}" title="Click to filter Coord Marked Present">
-                        <span class="text-[8px] font-black text-purple-600 uppercase tracking-wider block mb-1">Coord (Pres)</span>
-                        <strong class="text-base font-black text-purple-700 font-mono">${coordPres}</strong>
-                    </div>
-                    <div onclick="window.handleSummaryCardFilterClick('COORD_MARKED_ABSENT')" class="bg-rose-50/50 border border-rose-100 p-2.5 rounded-2xl shadow-inner cursor-pointer transition-all ${getCardStyle('COORD_MARKED_ABSENT')}" title="Click to filter Coord Marked Absent">
-                        <span class="text-[8px] font-black text-rose-600 uppercase tracking-wider block mb-1">Coord (Abs)</span>
-                        <strong class="text-base font-black text-rose-700 font-mono">${coordAbs}</strong>
-                    </div>
-                    <div onclick="window.handleSummaryCardFilterClick('COORD_MARKED_LEAVE')" class="bg-fuchsia-50/50 border border-fuchsia-100 p-2.5 rounded-2xl shadow-inner cursor-pointer transition-all ${getCardStyle('COORD_MARKED_LEAVE')}" title="Click to filter Coord Marked Leave">
-                        <span class="text-[8px] font-black text-fuchsia-600 uppercase tracking-wider block mb-1">Coord (Leave)</span>
-                        <strong class="text-base font-black text-fuchsia-700 font-mono">${coordLeave}</strong>
-                    </div>
-                    <div onclick="window.handleSummaryCardFilterClick('ON_LEAVE')" class="bg-emerald-50/50 border border-emerald-100 p-2.5 rounded-2xl shadow-inner cursor-pointer transition-all ${getCardStyle('ON_LEAVE')}" title="Click to filter On Leave">
-                        <span class="text-[8px] font-black text-emerald-600 uppercase tracking-wider block mb-1">On Leave</span>
-                        <strong class="text-base font-black text-emerald-700 font-mono">${onLeave}</strong>
-                    </div>
-                    <div onclick="window.handleSummaryCardFilterClick('APPLIED_LEAVE')" class="bg-orange-50/50 border border-orange-100 p-2.5 rounded-2xl shadow-inner cursor-pointer transition-all ${getCardStyle('APPLIED_LEAVE')}" title="Click to filter Applied Leave">
-                        <span class="text-[8px] font-black text-orange-600 uppercase tracking-wider block mb-1">Appl Leave</span>
-                        <strong class="text-base font-black text-orange-700 font-mono">${appliedLeave}</strong>
-                    </div>
-                    <div onclick="window.handleSummaryCardFilterClick('NOT_MARKED')" class="bg-slate-50 border border-slate-200 p-2.5 rounded-2xl shadow-inner cursor-pointer transition-all ${getCardStyle('NOT_MARKED')}" title="Click to filter Not Marked">
-                        <span class="text-[8px] font-black text-slate-500 uppercase tracking-wider block mb-1">Not Marked</span>
-                        <strong class="text-base font-black text-slate-700 font-mono">${notM}</strong>
-                    </div>
+                    <div onclick="window.handleSummaryCardFilterClick('ALL')" class="bg-blue-50/50 border border-blue-100 p-2.5 rounded-2xl shadow-inner cursor-pointer transition-all ${getCardStyle('ALL')}"><span class="text-[8px] font-black text-blue-500 uppercase tracking-wider block mb-1">Total Staff</span><strong class="text-base font-black text-blue-700 font-mono">${total}</strong></div>
+                    <div onclick="window.handleSummaryCardFilterClick('EMP_MARKED')" class="bg-amber-50/60 border border-amber-100 p-2.5 rounded-2xl shadow-inner cursor-pointer transition-all ${getCardStyle('EMP_MARKED')}"><span class="text-[8px] font-black text-amber-700 uppercase tracking-wider block mb-1">Emp Marked</span><strong class="text-base font-black text-amber-700 font-mono">${empM}</strong></div>
+                    <div onclick="window.handleSummaryCardFilterClick('COORD_MARKED_PRESENT')" class="bg-purple-50/50 border border-purple-100 p-2.5 rounded-2xl shadow-inner cursor-pointer transition-all ${getCardStyle('COORD_MARKED_PRESENT')}"><span class="text-[8px] font-black text-purple-600 uppercase tracking-wider block mb-1">Coord (Pres)</span><strong class="text-base font-black text-purple-700 font-mono">${coordPres}</strong></div>
+                    <div onclick="window.handleSummaryCardFilterClick('COORD_MARKED_ABSENT')" class="bg-rose-50/50 border border-rose-100 p-2.5 rounded-2xl shadow-inner cursor-pointer transition-all ${getCardStyle('COORD_MARKED_ABSENT')}"><span class="text-[8px] font-black text-rose-600 uppercase tracking-wider block mb-1">Coord (Abs)</span><strong class="text-base font-black text-rose-700 font-mono">${coordAbs}</strong></div>
+                    <div onclick="window.handleSummaryCardFilterClick('COORD_MARKED_LEAVE')" class="bg-fuchsia-50/50 border border-fuchsia-100 p-2.5 rounded-2xl shadow-inner cursor-pointer transition-all ${getCardStyle('COORD_MARKED_LEAVE')}"><span class="text-[8px] font-black text-fuchsia-600 uppercase tracking-wider block mb-1">Coord (Leave)</span><strong class="text-base font-black text-fuchsia-700 font-mono">${coordLeave}</strong></div>
+                    <div onclick="window.handleSummaryCardFilterClick('ON_LEAVE')" class="bg-emerald-50/50 border border-emerald-100 p-2.5 rounded-2xl shadow-inner cursor-pointer transition-all ${getCardStyle('ON_LEAVE')}"><span class="text-[8px] font-black text-emerald-600 uppercase tracking-wider block mb-1">On Leave</span><strong class="text-base font-black text-emerald-700 font-mono">${onLeave}</strong></div>
+                    <div onclick="window.handleSummaryCardFilterClick('APPLIED_LEAVE')" class="bg-orange-50/50 border border-orange-100 p-2.5 rounded-2xl shadow-inner cursor-pointer transition-all ${getCardStyle('APPLIED_LEAVE')}"><span class="text-[8px] font-black text-orange-600 uppercase tracking-wider block mb-1">Appl Leave</span><strong class="text-base font-black text-orange-700 font-mono">${appliedLeave}</strong></div>
+                    <div onclick="window.handleSummaryCardFilterClick('NOT_MARKED')" class="bg-slate-50 border border-slate-200 p-2.5 rounded-2xl shadow-inner cursor-pointer transition-all ${getCardStyle('NOT_MARKED')}"><span class="text-[8px] font-black text-slate-500 uppercase tracking-wider block mb-1">Not Marked</span><strong class="text-base font-black text-slate-700 font-mono">${notM}</strong></div>
                 `;
             }
         };
 
+        function buildHistoryHtml(historyObj, isModal = false) {
+            if (!historyObj || !historyObj.hasHistory) {
+                return `<span class="text-slate-400 italic ${isModal ? 'text-[10px]' : ''}">${isModal ? 'No history' : 'No history found'}</span>`;
+            }
+
+            const commentText = String(historyObj.adminComment || "").trim();
+            const adminCommentHtml = commentText
+                ? `<div class="border-t border-slate-200/80 pt-1.5 mt-1.5">
+                       <span class="inline-block px-1.5 py-0.5 rounded bg-blue-100 border border-blue-200 text-blue-800 text-[8px] font-black uppercase tracking-wider mb-0.5">Admin Comment</span>
+                       <div class="text-slate-800 font-semibold ${isModal ? 'text-[10px]' : 'text-[11px]'} whitespace-pre-wrap break-words">${escapeHtml(commentText)}</div>
+                   </div>`
+                : "";
+
+            if (isModal) {
+                return `
+                    <div class="bg-slate-50 p-2 rounded border border-slate-100 leading-tight">
+                        <b class="text-slate-400 uppercase text-[8px]">Date:</b> ${escapeHtml(historyObj.date)}<br>
+                        <b class="text-slate-400 uppercase text-[8px] block mt-1">Work Progress:</b>${escapeHtml(historyObj.progress)}<br>
+                        <b class="text-slate-400 uppercase text-[8px] block mt-1">Ref:</b> ${escapeHtml(historyObj.logout)}
+                        ${adminCommentHtml}
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="space-y-1 text-[11px] leading-normal font-medium text-slate-600">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div><span class="font-black text-slate-400 text-[9px] uppercase tracking-wider block">Date</span><span class="font-mono text-slate-900 font-bold">${escapeHtml(historyObj.date)}</span></div>
+                        <div><span class="font-black text-slate-400 text-[9px] uppercase tracking-wider block">Day / Ref</span><span class="font-mono text-slate-900 font-bold">${escapeHtml(historyObj.logout)}</span></div>
+                    </div>
+                    ${historyObj.project ? `<div class="text-[10px] font-bold text-indigo-700">${escapeHtml(historyObj.project)}${historyObj.subHead ? ` · ${escapeHtml(historyObj.subHead)}` : ''}</div>` : ''}
+                    <div class="border-t border-slate-200/60 pt-1 mt-1">
+                        <span class="font-black text-slate-400 text-[9px] uppercase tracking-wider block">Progress</span>
+                        <span class="italic text-slate-700">${escapeHtml(historyObj.progress)}</span>
+                    </div>
+                    ${adminCommentHtml}
+                </div>
+            `;
+        }
+
         window.renderRosterTable = (filterStatus = "ALL") => {
             const container = document.getElementById("coordinator-data-container");
             const selectEl = document.getElementById("roster-status-filter");
-            if (selectEl && selectEl.value !== filterStatus) {
-                selectEl.value = filterStatus;
-            }
+            if (selectEl && selectEl.value !== filterStatus) selectEl.value = filterStatus;
 
             window.recalculateRosterStatistics();
-            
-            if (activeRosterDataCache.length === 0) {
+
+            if (!activeRosterDataCache.length) {
                 container.innerHTML = `<div class="p-10 text-center text-slate-400 font-bold bg-slate-50 rounded-2xl">No records found.</div>`;
                 return;
             }
@@ -266,44 +304,28 @@
                 const remarkUpper = String(r.coordinatorRemark || "").trim().toUpperCase();
                 let category = "NOT_MARKED";
 
-                if (r.isLeaveApproved) {
-                    category = "ON_LEAVE";
-                } else if (r.isLeaveApplied) {
-                    category = "APPLIED_LEAVE";
-                } else if (r.trackingState === "MARKED_UNVERIFIED" || r.trackingState === "MARKED_BY_COORDINATOR") {
-                    category = "EMP_MARKED";
-                } else if (r.trackingState === "MARKED_BY_COORDINATOR_ONLY") {
-                    if (remarkUpper === "ABSENT" || remarkUpper === "REJECTED" || remarkUpper === "C-AB") {
-                        category = "COORD_MARKED_ABSENT";
-                    } else if (remarkUpper === "ON LEAVE" || remarkUpper === "LEAVE APPLIED" || remarkUpper === "HALF-DAY") {
-                        category = "COORD_MARKED_LEAVE";
-                    } else {
-                        category = "COORD_MARKED_PRESENT";
-                    }
+                if (r.isLeaveApproved) category = "ON_LEAVE";
+                else if (r.isLeaveApplied) category = "APPLIED_LEAVE";
+                else if (r.trackingState === "MARKED_UNVERIFIED" || r.trackingState === "MARKED_BY_COORDINATOR") category = "EMP_MARKED";
+                else if (r.trackingState === "MARKED_BY_COORDINATOR_ONLY") {
+                    if (remarkUpper === "ABSENT" || remarkUpper === "REJECTED" || remarkUpper === "C-AB") category = "COORD_MARKED_ABSENT";
+                    else if (remarkUpper === "ON LEAVE" || remarkUpper === "LEAVE APPLIED" || remarkUpper === "HALF-DAY") category = "COORD_MARKED_LEAVE";
+                    else category = "COORD_MARKED_PRESENT";
                 }
 
                 if (filterStatus !== "ALL" && filterStatus !== category) return;
                 displayedCount++;
 
                 let stateBadge = "";
-                if (r.isLeaveApproved) {
-                    stateBadge = `<span class="bg-emerald-100 border border-emerald-400 text-emerald-800 px-2 py-1 rounded-md font-black text-[10px] block whitespace-normal">ON APPROVED LEAVE</span>`;
-                } else if (r.isLeaveApplied) {
-                    stateBadge = `<span class="bg-orange-100 border border-orange-400 text-orange-800 px-2 py-1 rounded-md font-black text-[10px] block whitespace-normal">APPLIED FOR LEAVE</span>`;
-                } else if (r.trackingState === "MARKED_UNVERIFIED") {
-                    stateBadge = `<span class="bg-amber-100 border border-amber-300 text-amber-800 px-2 py-1 rounded-md font-bold text-[10px] block whitespace-normal">MARKED / PENDING</span>`;
-                } else if (r.trackingState === "NOT_MARKED") {
-                    stateBadge = `<span class="bg-rose-100 border border-rose-300 text-rose-800 px-2 py-1 rounded-md font-bold text-[10px] block whitespace-normal">NOT MARKED</span>`;
-                } else if (r.trackingState === "MARKED_BY_COORDINATOR") {
-                    stateBadge = `<span class="bg-purple-100 border border-purple-300 text-purple-800 px-2 py-1 rounded-md font-bold text-[10px] block whitespace-normal">VERIFIED BY COORD</span>`;
-                } else if (r.trackingState === "MARKED_BY_COORDINATOR_ONLY") {
-                    if (remarkUpper === "ABSENT" || remarkUpper === "REJECTED" || remarkUpper === "C-AB") {
-                        stateBadge = `<span class="bg-rose-100 border border-rose-300 text-rose-900 px-2 py-1 rounded-md font-bold text-[10px] block whitespace-normal">COORD MARKED (ABSENT)</span>`;
-                    } else if (remarkUpper === "ON LEAVE" || remarkUpper === "LEAVE APPLIED" || remarkUpper === "HALF-DAY") {
-                        stateBadge = `<span class="bg-fuchsia-100 border border-fuchsia-300 text-fuchsia-900 px-2 py-1 rounded-md font-bold text-[10px] block whitespace-normal">COORD MARKED (LEAVE)</span>`;
-                    } else {
-                        stateBadge = `<span class="bg-purple-100 border border-purple-300 text-purple-900 px-2 py-1 rounded-md font-bold text-[10px] block whitespace-normal">COORD MARKED (PRESENT)</span>`;
-                    }
+                if (r.isLeaveApproved) stateBadge = `<span class="bg-emerald-100 border border-emerald-400 text-emerald-800 px-2 py-1 rounded-md font-black text-[10px] block whitespace-normal">ON APPROVED LEAVE</span>`;
+                else if (r.isLeaveApplied) stateBadge = `<span class="bg-orange-100 border border-orange-400 text-orange-800 px-2 py-1 rounded-md font-black text-[10px] block whitespace-normal">APPLIED FOR LEAVE</span>`;
+                else if (r.trackingState === "MARKED_UNVERIFIED") stateBadge = `<span class="bg-amber-100 border border-amber-300 text-amber-800 px-2 py-1 rounded-md font-bold text-[10px] block whitespace-normal">MARKED / PENDING</span>`;
+                else if (r.trackingState === "NOT_MARKED") stateBadge = `<span class="bg-rose-100 border border-rose-300 text-rose-800 px-2 py-1 rounded-md font-bold text-[10px] block whitespace-normal">NOT MARKED</span>`;
+                else if (r.trackingState === "MARKED_BY_COORDINATOR") stateBadge = `<span class="bg-purple-100 border border-purple-300 text-purple-800 px-2 py-1 rounded-md font-bold text-[10px] block whitespace-normal">VERIFIED BY COORD</span>`;
+                else if (r.trackingState === "MARKED_BY_COORDINATOR_ONLY") {
+                    if (remarkUpper === "ABSENT" || remarkUpper === "REJECTED" || remarkUpper === "C-AB") stateBadge = `<span class="bg-rose-100 border border-rose-300 text-rose-900 px-2 py-1 rounded-md font-bold text-[10px] block whitespace-normal">COORD MARKED (ABSENT)</span>`;
+                    else if (remarkUpper === "ON LEAVE" || remarkUpper === "LEAVE APPLIED" || remarkUpper === "HALF-DAY") stateBadge = `<span class="bg-fuchsia-100 border border-fuchsia-300 text-fuchsia-900 px-2 py-1 rounded-md font-bold text-[10px] block whitespace-normal">COORD MARKED (LEAVE)</span>`;
+                    else stateBadge = `<span class="bg-purple-100 border border-purple-300 text-purple-900 px-2 py-1 rounded-md font-bold text-[10px] block whitespace-normal">COORD MARKED (PRESENT)</span>`;
                 }
 
                 let currentRemark = r.coordinatorRemark || "Pending";
@@ -317,46 +339,22 @@
                 const customDistrictVal = isDistrictOther ? String(r.district).replace("OTHER-", "") : "";
 
                 const generateControls = (prefix) => {
-                    let projSelect = `<select id="${prefix}_proj_sel_${idx}" class="w-full px-2 py-2 sm:py-1.5 border border-slate-300 rounded-lg text-xs bg-white font-bold outline-none focus:ring-2 focus:ring-indigo-500" onchange="window.handleCoordRowProjectChange(${idx}, this.value, '${prefix}')">`;
-                    projSelect += `<option value="">-- Choose Project --</option>`;
+                    let projSelect = `<select id="${prefix}_proj_sel_${idx}" class="w-full px-2 py-2 sm:py-1.5 border border-slate-300 rounded-lg text-xs bg-white font-bold outline-none focus:ring-2 focus:ring-indigo-500" onchange="window.handleCoordRowProjectChange(${idx}, this.value, '${prefix}')"><option value="">-- Choose Project --</option>`;
                     r.appointedProjectsList.forEach(p => {
                         projSelect += `<option value="${p}" ${p === r.currentProject ? "selected" : ""}>${p}</option>`;
                     });
                     projSelect += `</select>`;
 
-                    let distSelect = `
-                        <div class="space-y-1.5 w-full">
-                            <select id="${prefix}_dist_sel_${idx}" class="w-full px-2 py-2 sm:py-1.5 border border-slate-300 rounded-lg text-xs bg-white font-bold outline-none focus:ring-2 focus:ring-indigo-500" onchange="window.toggleRowCustomDistrictField(${idx}, this.value, '${prefix}')">
-                                <option value="">-- Choose District --</option>`;
+                    let distSelect = `<div class="space-y-1.5 w-full"><select id="${prefix}_dist_sel_${idx}" class="w-full px-2 py-2 sm:py-1.5 border border-slate-300 rounded-lg text-xs bg-white font-bold outline-none focus:ring-2 focus:ring-indigo-500" onchange="window.toggleRowCustomDistrictField(${idx}, this.value, '${prefix}')"><option value="">-- Choose District --</option>`;
                     r.availableDistrictsList.forEach(d => {
                         distSelect += `<option value="${d}" ${d === baseDistrictVal ? "selected" : ""}>${d}</option>`;
                     });
-                    distSelect += `
-                            </select>
-                            <input type="text" id="${prefix}_custom_dist_name_${idx}" value="${customDistrictVal}" placeholder="Specify sub-district name" 
-                                   class="w-full px-2 py-2 sm:py-1.5 border border-orange-300 rounded-lg text-xs ${isDistrictOther ? '' : 'hidden'} focus:ring-2 focus:ring-orange-500 font-bold bg-white outline-none">
-                        </div>`;
+                    distSelect += `</select><input type="text" id="${prefix}_custom_dist_name_${idx}" value="${customDistrictVal}" placeholder="Specify sub-district name" class="w-full px-2 py-2 sm:py-1.5 border border-orange-300 rounded-lg text-xs ${isDistrictOther ? '' : 'hidden'} focus:ring-2 focus:ring-orange-500 font-bold bg-white outline-none"></div>`;
 
-                    let remarkSelect = `
-                        <select id="${prefix}_remark_${idx}" class="w-full px-2 py-2.5 sm:py-1.5 border border-slate-300 rounded-xl bg-white font-black text-xs outline-none focus:ring-2 focus:ring-indigo-500">
-                            <option value="Pending" ${currentRemark === "Pending" ? "selected" : ""}>Pending</option>
-                            <option value="Verified" ${currentRemark === "Verified" ? "selected" : ""}>Verified</option>
-                            <option value="Present" ${currentRemark === "Present" ? "selected" : ""}>Present</option>
-                            <option value="Absent" ${currentRemark === "Absent" ? "selected" : ""}>Absent</option>
-                            <option value="On Leave" ${currentRemark === "On Leave" ? "selected" : ""}>On Leave</option>
-                            <option value="Leave Applied" ${currentRemark === "Leave Applied" ? "selected" : ""}>Leave Applied</option>
-                            <option value="Half-Day" ${currentRemark === "Half-Day" ? "selected" : ""}>Half-Day</option>
-                            <option value="Holiday" ${currentRemark === "Holiday" ? "selected" : ""}>Holiday</option>
-                            <option value="On Duty" ${currentRemark === "On Duty" ? "selected" : ""}>On Duty</option>
-                            <option value="Field Visit" ${currentRemark === "Field Visit" ? "selected" : ""}>Field Visit</option>
-                            <option value="Location Wrongly Marked" ${currentRemark === "Location Wrongly Marked" ? "selected" : ""}>Location Wrongly Marked</option>
-                            <option value="Status Unknown-Audit Please" ${currentRemark === "Status Unknown-Audit Please" ? "selected" : ""}>Status Unknown-Audit Please</option>
-                        </select>
-                    `;
-
-                    let commentArea = `<textarea id="${prefix}_comment_${idx}" rows="3" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Provide descriptions...">${r.coordinatorComment || ''}</textarea>`;
-
-                    let saveBtn = `<button onclick="window.saveSingleRowDirectly(${idx}, '${prefix}')" class="w-full sm:w-auto px-4 py-3 sm:py-2 bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-700 font-bold rounded-xl transition cursor-pointer shadow-md flex items-center justify-center gap-1.5"><i data-lucide="save" class="w-4 h-4"></i> Save Row</button>`;
+                    const remarks = ["Pending", "Verified", "Present", "Absent", "On Leave", "Leave Applied", "Half-Day", "Holiday", "On Duty", "Field Visit", "Location Wrongly Marked", "Status Unknown-Audit Please"];
+                    const remarkSelect = `<select id="${prefix}_remark_${idx}" class="w-full px-2 py-2.5 sm:py-1.5 border border-slate-300 rounded-xl bg-white font-black text-xs outline-none focus:ring-2 focus:ring-indigo-500">${remarks.map(rm => `<option value="${rm}" ${currentRemark === rm ? "selected" : ""}>${rm}</option>`).join("")}</select>`;
+                    const commentArea = `<textarea id="${prefix}_comment_${idx}" rows="3" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Provide descriptions...">${r.coordinatorComment || ''}</textarea>`;
+                    const saveBtn = `<button onclick="window.saveSingleRowDirectly(${idx}, '${prefix}')" class="w-full sm:w-auto px-4 py-3 sm:py-2 bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-700 font-bold rounded-xl transition cursor-pointer shadow-md flex items-center justify-center gap-1.5"><i data-lucide="save" class="w-4 h-4"></i> Save Row</button>`;
 
                     return { projSelect, distSelect, remarkSelect, commentArea, saveBtn };
                 };
@@ -365,11 +363,12 @@
                 const mobCtrls = generateControls('mob');
 
                 let locationLink = '<span class="text-slate-400 font-normal italic">No Geo Record</span>';
-                let locStr = String(r.location || "").trim();
+                const locStr = String(r.location || "").trim();
                 if (locStr && locStr !== "--" && locStr !== "undefined") {
                     const btnClass = "w-28 px-2 py-1 bg-blue-50 hover:bg-blue-100 border border-blue-300 text-blue-700 font-black rounded text-[10px] inline-flex items-center justify-center gap-0.5 transition shadow-sm";
                     if (locStr.includes("||")) {
-                        let segments = locStr.split("||"); let parsedUrl = segments[1] ? segments[1].trim() : segments[0].trim();
+                        const segments = locStr.split("||");
+                        const parsedUrl = segments[1] ? segments[1].trim() : segments[0].trim();
                         locationLink = `<a href="${parsedUrl}" target="_blank" class="${btnClass}"><i data-lucide="map-pin" class="w-2.5 h-2.5"></i> View Map</a>`;
                     } else if (locStr.startsWith("http://") || locStr.startsWith("https://")) {
                         locationLink = `<a href="${locStr}" target="_blank" class="${btnClass}"><i data-lucide="map-pin" class="w-2.5 h-2.5"></i> View Map</a>`;
@@ -380,37 +379,16 @@
                     }
                 }
 
-                let historyHtml = '<span class="text-slate-400 italic">No history found</span>';
-                if (r.historyObj && r.historyObj.hasHistory) {
-                    historyHtml = `
-                        <div class="space-y-1 text-[11px] leading-normal font-medium text-slate-600">
-                            <div class="grid grid-cols-2 gap-2">
-                                <div><span class="font-black text-slate-400 text-[9px] uppercase tracking-wider block">Date</span><span class="font-mono text-slate-900 font-bold">${r.historyObj.date}</span></div>
-                                <div><span class="font-black text-slate-400 text-[9px] uppercase tracking-wider block">Logout</span><span class="font-mono text-slate-900 font-bold">${r.historyObj.logout}</span></div>
-                            </div>
-                            <div class="border-t border-slate-200/60 pt-1 mt-1">
-                                <span class="font-black text-slate-400 text-[9px] uppercase tracking-wider block">Progress</span>
-                                <span class="italic text-slate-700">${r.historyObj.progress}</span>
-                            </div>
-                        </div>
-                    `;
-                }
-
+                const historyHtml = buildHistoryHtml(r.historyObj, false);
                 const rowId = `roster_mob_row_${idx}`;
 
                 desktopRowsHtml += `
                     <tr class="hover:bg-slate-50/50 transition-colors align-top hidden lg:table-row">
-                        <td class="px-3 py-3 whitespace-nowrap">
-                            <strong class="text-slate-900 block font-semibold text-xs">${r.employeeName}</strong>
-                            <span class="font-mono text-[11px] text-slate-400 block mt-0.5">ID: ${r.employeeId}</span>
-                        </td>
+                        <td class="px-3 py-3 whitespace-nowrap"><strong class="text-slate-900 block font-semibold text-xs">${r.employeeName}</strong><span class="font-mono text-[11px] text-slate-400 block mt-0.5">ID: ${r.employeeId}</span></td>
                         <td class="px-3 py-3 whitespace-nowrap">${stateBadge}</td>
                         <td class="px-3 py-3">${deskCtrls.projSelect}</td>
-                        <td class="px-3 py-3">
-                            ${deskCtrls.distSelect}
-                            <div class="text-[10px] font-mono text-slate-500 bg-slate-100 px-1 mt-1 rounded border border-slate-200 w-max" title="GPS Accuracy Delta">± ${r.accuracy || '--'} m</div>
-                        </td>
-                        <td class="px-3 py-3 text-center align-middle">${locationLink}</td> 
+                        <td class="px-3 py-3">${deskCtrls.distSelect}<div class="text-[10px] font-mono text-slate-500 bg-slate-100 px-1 mt-1 rounded border border-slate-200 w-max" title="GPS Accuracy Delta">± ${r.accuracy || '--'} m</div></td>
+                        <td class="px-3 py-3 text-center align-middle">${locationLink}</td>
                         <td class="px-3 py-3 break-words font-medium text-slate-600 italic text-[11px]" title="${r.todaysPlan || 'None'}">"${r.todaysPlan || 'None'}"</td>
                         <td class="px-3 py-3 font-mono text-[11px] text-emerald-600 font-bold whitespace-nowrap">${r.loginTime || '--:--:--'}</td>
                         <td class="px-3 py-3 bg-slate-50/50 rounded-lg border border-slate-100 shadow-inner m-1 block">${historyHtml}</td>
@@ -426,62 +404,35 @@
                             <div class="pr-2 w-[85%]">
                                 <strong class="text-slate-950 block text-sm truncate font-black">${r.employeeName}</strong>
                                 <span class="text-slate-500 font-mono text-[10px] font-bold block mt-0.5">ID: ${r.employeeId}</span>
-                                <div class="mt-1.5 flex flex-wrap items-center gap-2">
-                                    ${stateBadge.replace('block', 'inline-block').replace('text-[10px]', 'text-[9px]')}
-                                </div>
+                                <div class="mt-1.5 flex flex-wrap items-center gap-2">${stateBadge.replace('block', 'inline-block').replace('text-[10px]', 'text-[9px]')}</div>
                             </div>
-                            <div class="flex flex-col items-end justify-center w-[15%] pt-2">
-                                <i data-lucide="chevron-down" class="w-5 h-5 text-slate-400"></i>
-                            </div>
+                            <div class="flex flex-col items-end justify-center w-[15%] pt-2"><i data-lucide="chevron-down" class="w-5 h-5 text-slate-400"></i></div>
                         </div>
-                        
                         <div id="${rowId}" class="hidden p-4 space-y-4 text-xs border-t border-slate-100 bg-white">
                             <div class="pb-3 border-b border-slate-100 space-y-3">
-                                <div>
-                                    <label class="text-[9px] font-black uppercase text-slate-400 tracking-wider block mb-1">Project</label>
-                                    ${mobCtrls.projSelect}
-                                </div>
-                                <div>
-                                    <label class="text-[9px] font-black uppercase text-slate-400 tracking-wider block mb-1">District</label>
-                                    ${mobCtrls.distSelect}
-                                </div>
+                                <div><label class="text-[9px] font-black uppercase text-slate-400 tracking-wider block mb-1">Project</label>${mobCtrls.projSelect}</div>
+                                <div><label class="text-[9px] font-black uppercase text-slate-400 tracking-wider block mb-1">District</label>${mobCtrls.distSelect}</div>
                             </div>
-
                             <div class="pb-3 border-b border-slate-100 space-y-3">
-                                <div>
-                                    <span class="text-[9px] font-black uppercase text-slate-400 tracking-wider block mb-1">Today's Plan</span>
-                                    <div class="text-slate-700 italic text-[11px] leading-relaxed bg-slate-50 p-2.5 rounded-lg border border-slate-200">"${r.todaysPlan || 'None'}"</div>
-                                </div>
-                                <div>
-                                    <span class="text-[9px] font-black uppercase text-slate-400 tracking-wider block mb-1">Last Progress Log</span>
-                                    <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200 shadow-inner">${historyHtml}</div>
-                                </div>
+                                <div><span class="text-[9px] font-black uppercase text-slate-400 tracking-wider block mb-1">Today's Plan</span><div class="text-slate-700 italic text-[11px] leading-relaxed bg-slate-50 p-2.5 rounded-lg border border-slate-200">"${r.todaysPlan || 'None'}"</div></div>
+                                <div><span class="text-[9px] font-black uppercase text-slate-400 tracking-wider block mb-1">Last Progress Log</span><div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200 shadow-inner">${historyHtml}</div></div>
                                 <div class="grid grid-cols-2 gap-3 text-[10px] font-mono mt-1 border-t border-slate-50 pt-3">
                                     <div><span class="text-slate-400 uppercase tracking-wider font-black text-[9px] block mb-0.5">Login</span> <span class="font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-100">${r.loginTime || '--:--'}</span></div>
                                     <div><span class="text-slate-400 uppercase tracking-wider font-black text-[9px] block mb-0.5">Geo Tag</span> ${locationLink} <div class="text-[9px] text-slate-400 mt-1">Acc: ±${r.accuracy || '--'}m</div></div>
                                 </div>
                             </div>
-
                             <div class="pt-1 space-y-3">
                                 <span class="text-[10px] font-black uppercase text-indigo-700 tracking-wider flex items-center gap-1.5 mb-2"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Coordinator Audit Input</span>
-                                <div>
-                                    <label class="block text-[9px] uppercase text-slate-600 font-black mb-1">Audit Remark Status</label>
-                                    ${mobCtrls.remarkSelect}
-                                </div>
-                                <div>
-                                    <label class="block text-[9px] uppercase text-slate-600 font-black mb-1">Audit Comments</label>
-                                    ${mobCtrls.commentArea}
-                                </div>
-                                <div class="pt-2">
-                                    ${mobCtrls.saveBtn}
-                                </div>
+                                <div><label class="block text-[9px] uppercase text-slate-600 font-black mb-1">Audit Remark Status</label>${mobCtrls.remarkSelect}</div>
+                                <div><label class="block text-[9px] uppercase text-slate-600 font-black mb-1">Audit Comments</label>${mobCtrls.commentArea}</div>
+                                <div class="pt-2">${mobCtrls.saveBtn}</div>
                             </div>
                         </div>
                     </div>
                 `;
             });
 
-            if (displayedCount === 0) {
+            if (!displayedCount) {
                 container.innerHTML = `<div class="p-10 text-center text-slate-400 font-bold bg-slate-50 rounded-2xl">No records match the selected filter.</div>`;
             } else {
                 container.innerHTML = `
@@ -502,62 +453,41 @@
                                     <th class="px-3 py-3.5 text-center resizable-th" style="width: 40px;">Action</th>
                                 </tr>
                             </thead>
-                            <tbody class="text-xs divide-y divide-slate-100 text-slate-700 font-bold bg-white">
-                                ${desktopRowsHtml}
-                            </tbody>
+                            <tbody class="text-xs divide-y divide-slate-100 text-slate-700 font-bold bg-white">${desktopRowsHtml}</tbody>
                         </table>
                     </div>
-                    <div class="lg:hidden flex flex-col w-full pt-1">
-                        ${mobileCardsHtml}
-                    </div>
+                    <div class="lg:hidden flex flex-col w-full pt-1">${mobileCardsHtml}</div>
                 `;
-                
-                // Initialize Column Drag-to-Resize Logic
                 setTimeout(() => window.initTableColumnResizer(), 100);
             }
             if (window.lucide) window.lucide.createIcons();
         };
 
-        // 🎯 DRAG-TO-RESIZE COLUMN ENGINE SET TO 40PX INITIAL WIDTH
-        window.initTableColumnResizer = function() {
+        window.initTableColumnResizer = function () {
             const table = document.getElementById('resizable-roster-table');
             if (!table) return;
             const cols = table.querySelectorAll('th.resizable-th');
-
-            // Restore saved column widths from localStorage if available
             const savedWidths = JSON.parse(localStorage.getItem('roster_table_col_widths') || '{}');
             cols.forEach((col, idx) => {
-                if (savedWidths[idx]) {
-                    col.style.width = savedWidths[idx] + 'px';
-                }
+                if (savedWidths[idx]) col.style.width = savedWidths[idx] + 'px';
             });
 
             cols.forEach((col, idx) => {
                 const resizer = col.querySelector('.resizer');
                 if (!resizer) return;
-
                 let x = 0, w = 0;
-
-                const mouseMoveHandler = function (e) {
-                    const dx = e.clientX - x;
-                    const newWidth = Math.max(35, w + dx); // Minimum width 35px
-                    col.style.width = `${newWidth}px`;
+                const mouseMoveHandler = (e) => {
+                    col.style.width = `${Math.max(35, w + (e.clientX - x))}px`;
                 };
-
-                const mouseUpHandler = function () {
+                const mouseUpHandler = () => {
                     resizer.classList.remove('resizing');
                     document.removeEventListener('mousemove', mouseMoveHandler);
                     document.removeEventListener('mouseup', mouseUpHandler);
-
-                    // Save current widths to localStorage
-                    let currentWidths = {};
-                    cols.forEach((c, i) => {
-                        currentWidths[i] = parseInt(c.style.width, 10) || c.offsetWidth;
-                    });
+                    const currentWidths = {};
+                    cols.forEach((c, i) => { currentWidths[i] = parseInt(c.style.width, 10) || c.offsetWidth; });
                     localStorage.setItem('roster_table_col_widths', JSON.stringify(currentWidths));
                 };
-
-                resizer.addEventListener('mousedown', function (e) {
+                resizer.addEventListener('mousedown', (e) => {
                     x = e.clientX;
                     w = col.offsetWidth;
                     resizer.classList.add('resizing');
@@ -572,26 +502,30 @@
             const container = document.getElementById("coordinator-data-container");
             document.getElementById("display-date-header").innerText = `Audit Date: ${todayDate.replace(/-/g, '/')}`;
             const todayTimestamp = parseToTimestamp(todayDate);
+            const todayIso = cleanToStandardISODate(todayDate);
+            const dpEndpoint = (typeof DAILY_PROGRESS_API_URL !== "undefined" && DAILY_PROGRESS_API_URL) || "";
 
             try {
-                const [rosterRes, leaveRes] = await Promise.all([
-                    fetch(`${API_URL}?action=getRosterForCoordinator&coordinatorId=${currentUser.employeeId}&date=${todayDate}`),
-                    fetch(`${API_URL}?action=getAdminLeaveDataBundles`)
+                const [rosterRes, leaveRes, dpRes] = await Promise.all([
+                    fetch(`${API_URL}?action=getRosterForCoordinator&coordinatorId=${encodeURIComponent(currentUser.employeeId)}&date=${todayDate}`),
+                    fetch(`${API_URL}?action=getAdminLeaveDataBundles`),
+                    dpEndpoint
+                        ? fetch(`${dpEndpoint}?action=getDailyProgressBundle&actorRole=ADMIN`, { redirect: "follow" }).catch(() => null)
+                        : Promise.resolve(null)
                 ]);
-                
+
                 const result = await rosterRes.json();
                 const leaveResult = await leaveRes.json();
+                const dpBundle = dpRes && dpRes.ok ? await dpRes.json().catch(() => null) : null;
 
-                if (!result.data || result.data.length === 0) {
-                    activeRosterDataCache = [];
-                    window.renderRosterTable();
-                    return;
-                } else {
-                    activeRosterDataCache = result.data;
-                }
-                
+                dailyProgressByEmployee = buildLatestPastProgressMap(
+                    dpBundle && dpBundle.status ? dpBundle.records : [],
+                    todayIso
+                );
+
+                activeRosterDataCache = Array.isArray(result.data) ? result.data : [];
                 masterLeaveApplicationsCache = leaveResult.status ? leaveResult.data : [];
-                
+
                 activeRosterDataCache.forEach(r => {
                     let isLeaveApplied = false;
                     let isLeaveApproved = false;
@@ -613,12 +547,24 @@
 
                     r.isLeaveApproved = isLeaveApproved;
                     r.isLeaveApplied = isLeaveApplied;
+
+                    const dpRec = dailyProgressByEmployee.get(normalizeEmpKey(r.employeeName));
+                    if (dpRec && dpRec.detail) {
+                        r.historyObj = {
+                            hasHistory: true,
+                            date: dpRec.workingDate || "-",
+                            logout: dpRec.workingDay || "Daily Progress",
+                            project: dpRec.project || "",
+                            subHead: dpRec.subHead || "",
+                            progress: dpRec.detail,
+                            adminComment: dpRec.adminComment || ""
+                        };
+                    }
                 });
 
                 window.recalculateRosterStatistics();
                 const currentFilter = document.getElementById("roster-status-filter").value;
                 window.renderRosterTable(currentFilter);
-
             } catch (err) {
                 container.innerHTML = `<div class="p-8 text-center text-rose-500 font-bold bg-rose-50 rounded-2xl border border-rose-200">Failed syncing data. Check connection.</div>`;
             }
@@ -631,9 +577,7 @@
             if (!newProjectValue) { distSel.innerHTML = '<option value="">-- Choose District --</option>'; return; }
 
             const dList = cacheItem.projectDistrictsMap[newProjectValue] || ["OTHER"];
-            let dOptions = '<option value="">-- Choose District --</option>';
-            dList.forEach(d => { dOptions += `<option value="${d}">${d}</option>`; });
-            distSel.innerHTML = dOptions;
+            distSel.innerHTML = '<option value="">-- Choose District --</option>' + dList.map(d => `<option value="${d}">${d}</option>`).join('');
             window.toggleRowCustomDistrictField(index, distSel.value, prefix);
         };
 
@@ -645,7 +589,6 @@
 
         window.saveSingleRowDirectly = async function (idx, prefix = 'desk') {
             const r = activeRosterDataCache[idx];
-
             const selectedProj = document.getElementById(`${prefix}_proj_sel_${idx}`).value;
             let selectedDist = document.getElementById(`${prefix}_dist_sel_${idx}`).value;
             const customDistName = document.getElementById(`${prefix}_custom_dist_name_${idx}`).value.trim();
@@ -653,21 +596,17 @@
             const typedComment = document.getElementById(`${prefix}_comment_${idx}`).value.trim();
 
             if (selectedDist === "OTHER") selectedDist = "OTHER-" + customDistName;
-
-            const confirmSubmission = confirm(`Confirm Audit Changes for ${r.employeeName}?`);
-            if (!confirmSubmission) return;
-
-            const targetRowPayload = [{
-                employeeId: r.employeeId, employeeName: r.employeeName, currentProject: selectedProj, district: selectedDist,
-                trackingState: r.trackingState, rowIndex: r.rowIndex, coordinatorRemark: selectedRemark, coordinatorComment: typedComment
-            }];
+            if (!confirm(`Confirm Audit Changes for ${r.employeeName}?`)) return;
 
             const singleSubmitPayload = {
                 action: "processCoordinatorVerificationData",
-                date: todayDate, 
+                date: todayDate,
                 coordinatorId: currentUser.employeeId,
                 coordinatorName: currentUser.employeeName,
-                records: targetRowPayload
+                records: [{
+                    employeeId: r.employeeId, employeeName: r.employeeName, currentProject: selectedProj, district: selectedDist,
+                    trackingState: r.trackingState, rowIndex: r.rowIndex, coordinatorRemark: selectedRemark, coordinatorComment: typedComment
+                }]
             };
 
             try {
@@ -697,8 +636,7 @@
                     if (remarkUpper === "ABSENT" || remarkUpper === "REJECTED" || remarkUpper === "C-AB") coordAbs++;
                     else if (remarkUpper === "ON LEAVE" || remarkUpper === "LEAVE APPLIED" || remarkUpper === "HALF-DAY") coordLeave++;
                     else coordPres++;
-                }
-                else notM++;
+                } else notM++;
             });
 
             body.innerHTML = `
@@ -740,7 +678,6 @@
                                     const locLink = hasLocation
                                         ? `<a href="${r.location}" target="_blank" class="text-blue-600 underline text-[10px] font-bold">View Map</a>`
                                         : `<span class="text-slate-400 text-[10px] italic">No location</span>`;
-                                    
                                     let displayState = r.trackingState;
                                     if (r.isLeaveApproved) displayState = "ON APPROVED LEAVE";
                                     else if (r.isLeaveApplied) displayState = "APPLIED FOR LEAVE";
@@ -750,31 +687,16 @@
                                             <td class="py-4 px-3 font-bold truncate">${r.employeeName}<br><span class="text-[10px] text-slate-400 font-mono">${r.employeeId}</span></td>
                                             <td class="py-4 px-3 break-words whitespace-wrap"><span class="whitespace-wrap px-1.5 py-0.5 bg-slate-100 rounded border border-slate-200 text-[9px] block font-bold">${displayState.replace(/_/g, ' ')}</span></td>
                                             <td class="py-4 px-3 font-medium break-words leading-tight">${r.currentProject || '-'}<br><span class="text-[9px] font-slate-500 block mt-1">${r.district || '-'}</span></td>
-                                            <td class="py-4 px-3 text-slate-600 break-words leading-snug">
-                                                <div class="italic mb-1 text-[11px]">"${r.todaysPlan || '-'}"</div>
-                                                <div class="font-mono text-emerald-600 font-bold mb-1">In: ${r.loginTime || '--:--'}</div>
-                                                ${locLink}
-                                            </td>
-                                            <td class="py-4 px-3 text-[10px] text-slate-600">
-                                                ${r.historyObj?.hasHistory ? `
-                                                    <div class="bg-slate-50 p-2 rounded border border-slate-100 leading-tight">
-                                                        <b class="text-slate-400 uppercase text-[8px]">Date:</b> ${r.historyObj.date}<br>
-                                                        <b class="text-slate-400 uppercase text-[8px] block mt-1">Work Progress:</b>${r.historyObj.progress}<br>
-                                                        <b class="text-slate-400 uppercase text-[8px] block mt-1">Logout:</b> ${r.historyObj.logout}
-                                                    </div>
-                                                ` : '<span class="italic text-slate-400">No history</span>'}
-                                            </td>
-                                            <td class="py-4 px-3 font-bold text-slate-800 break-words leading-snug">
-                                                <div class="text-indigo-700 uppercase text-[10px]">${r.coordinatorRemark || '-'}</div>
-                                                <div class="text-[10px] font-normal text-slate-500 italic mt-1">"${r.coordinatorComment || ''}"</div>
-                                            </td>
+                                            <td class="py-4 px-3 text-slate-600 break-words leading-snug"><div class="italic mb-1 text-[11px]">"${r.todaysPlan || '-'}"</div><div class="font-mono text-emerald-600 font-bold mb-1">In: ${r.loginTime || '--:--'}</div>${locLink}</td>
+                                            <td class="py-4 px-3 text-[10px] text-slate-600">${buildHistoryHtml(r.historyObj, true)}</td>
+                                            <td class="py-4 px-3 font-bold text-slate-800 break-words leading-snug"><div class="text-indigo-700 uppercase text-[10px]">${r.coordinatorRemark || '-'}</div><div class="text-[10px] font-normal text-slate-500 italic mt-1">"${r.coordinatorComment || ''}"</div></td>
                                         </tr>`;
                                 }).join('')}
                             </tbody>
                         </table>
                     </div>
                 </div>
-                
+
                 <div class="mt-6 border-t pt-4">
                     <button onclick="window.downloadReportPDF()" class="w-full py-3 sm:py-2.5 bg-emerald-600 text-white font-black rounded-xl hover:bg-emerald-700 transition cursor-pointer">
                         Download PDF Report
@@ -788,14 +710,13 @@
 
         window.downloadReportPDF = () => {
             const element = document.getElementById('pdf-content-area');
-            const opt = {
+            html2pdf().set({
                 margin: 0.5,
                 filename: `Audit_Report_${todayDate}.pdf`,
                 image: { type: 'jpeg', quality: 0.98 },
                 html2canvas: { scale: 2 },
                 jsPDF: { unit: 'in', format: 'letter', orientation: 'landscape' }
-            };
-            html2pdf().set(opt).from(element).save();
+            }).from(element).save();
         };
 
         window.fetchCoordinatorVerificationRoster();
