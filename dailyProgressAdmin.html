@@ -1,0 +1,758 @@
+<div class="w-full max-w-7xl mx-auto p-4 sm:p-6 bg-white rounded-3xl border border-slate-200 shadow-xl space-y-5 fade-in-up">
+    <!-- Header -->
+    <div class="border-b border-slate-200 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+            <h3 class="text-lg sm:text-xl font-black tracking-tight text-slate-900 flex items-center gap-2">
+                <i data-lucide="clipboard-list" class="text-blue-600 w-5 h-5"></i> Daily Work Progress &amp; Analysis
+            </h3>
+            <p class="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">
+                Admin Only · Report Team Activity Log, Compliance Tracker &amp; Admin Comments
+            </p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" onclick="window.exportRangeCompliancePdf()"
+                class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+                <i data-lucide="calendar-check-2" class="w-4 h-4"></i> Compliance PDF (A4)
+            </button>
+            <button type="button" onclick="window.exportDailyProgressPdf()"
+                class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+                <i data-lucide="file-down" class="w-4 h-4"></i> Export Logs PDF (A4)
+            </button>
+            <button type="button" onclick="window.refreshDailyProgressAdmin()"
+                class="px-3.5 py-2 bg-slate-950 hover:bg-slate-800 text-white font-black text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh
+            </button>
+        </div>
+    </div>
+
+    <!-- Admin Gate Warning (hidden for Admins) -->
+    <div id="dp-admin-denied" class="hidden p-8 text-center bg-rose-50 border border-rose-200 rounded-2xl text-rose-900">
+        <h4 class="font-black text-sm uppercase tracking-wider">Access Restricted</h4>
+        <p class="text-xs mt-1 font-medium">This Daily Work Progress console is strictly for Global Admin users.</p>
+    </div>
+
+    <!-- Main Admin Workspace -->
+    <div id="dp-admin-workspace" class="space-y-5">
+        <!-- KPI Cards -->
+        <div id="dp-kpi-strip" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+        <!-- Analysis Panel (Date-Wise Submission Tracker + Project & Employee Breakdown) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-5 bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h4 class="text-xs font-black uppercase tracking-wider text-slate-800">Submission Tracker</h4>
+                    <div class="flex items-center gap-1.5">
+                        <input type="date" id="dp-tracker-date" onchange="window.onTrackerDateChange()"
+                            title="Select date to check submissions"
+                            class="px-2 py-1 border border-slate-300 rounded-lg text-[11px] bg-white font-mono font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500">
+                        <button type="button" onclick="window.syncTableToTrackerDate()"
+                            title="Filter main table to this date"
+                            class="px-2 py-1 bg-slate-900 hover:bg-slate-700 text-white font-black text-[10px] rounded-lg cursor-pointer whitespace-nowrap">
+                            View Data
+                        </button>
+                    </div>
+                </div>
+                <div id="dp-tracker-counts" class="text-[10px] font-bold text-slate-500"></div>
+                <div id="dp-today-compliance" class="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto"></div>
+            </div>
+
+            <div class="lg:col-span-3 bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5">
+                <h4 class="text-xs font-black uppercase tracking-wider text-slate-800">Entries by Project</h4>
+                <div id="dp-project-bars" class="space-y-2 text-xs"></div>
+            </div>
+
+            <div class="lg:col-span-4 bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5">
+                <h4 class="text-xs font-black uppercase tracking-wider text-slate-800">Top Contributors (Filtered)</h4>
+                <div id="dp-employee-bars" class="space-y-2 text-xs max-h-40 overflow-y-auto pr-1"></div>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex flex-col lg:flex-row lg:items-center gap-2.5 flex-wrap">
+            <div class="relative flex-1 min-w-[200px]">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400">
+                    <i data-lucide="search" class="w-4 h-4"></i>
+                </span>
+                <input type="text" id="dp-filter-search" oninput="window.applyDailyProgressFilters()"
+                    placeholder="Search employee, district, work detail, comment..."
+                    class="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl text-xs bg-white font-bold outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+
+            <select id="dp-filter-employee" onchange="window.applyDailyProgressFilters()"
+                class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white font-bold outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="">All Employees</option>
+            </select>
+
+            <select id="dp-filter-project" onchange="window.applyDailyProgressFilters()"
+                class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white font-bold outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="">All Projects</option>
+            </select>
+
+            <select id="dp-filter-review" onchange="window.applyDailyProgressFilters()"
+                class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white font-bold outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="ALL">All Reviews</option>
+                <option value="PENDING">Pending Comment</option>
+                <option value="COMMENTED">Commented</option>
+            </select>
+
+            <div class="flex items-center gap-1.5">
+                <input type="date" id="dp-filter-from" onchange="window.applyDailyProgressFilters()"
+                    title="From Date"
+                    class="px-2.5 py-2 border border-slate-300 rounded-xl text-xs bg-white font-mono font-bold outline-none">
+                <span class="text-slate-400 font-bold text-xs">to</span>
+                <input type="date" id="dp-filter-to" onchange="window.applyDailyProgressFilters()"
+                    title="To Date"
+                    class="px-2.5 py-2 border border-slate-300 rounded-xl text-xs bg-white font-mono font-bold outline-none">
+            </div>
+
+            <button type="button" onclick="window.clearDailyProgressFilters()"
+                class="px-3 py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-black text-xs rounded-xl cursor-pointer">
+                Clear
+            </button>
+        </div>
+
+        <!-- Date-Range Compliance Matrix (shown when From & To dates are selected) -->
+        <div id="dp-range-summary-wrap" class="hidden border border-indigo-200 rounded-2xl overflow-hidden bg-white">
+            <div class="bg-indigo-50 border-b border-indigo-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h4 class="text-xs font-black uppercase tracking-wider text-indigo-900">Date-Range Submission Summary</h4>
+                    <p id="dp-range-summary-subtitle" class="text-[10px] font-bold text-indigo-700"></p>
+                </div>
+                <button type="button" onclick="window.exportRangeCompliancePdf()"
+                    class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[11px] rounded-lg cursor-pointer flex items-center gap-1">
+                    <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Download Matrix PDF
+                </button>
+            </div>
+            <div id="dp-range-summary-host" class="overflow-x-auto max-h-72"></div>
+        </div>
+
+        <!-- Data Table -->
+        <div id="dp-table-host" class="w-full border border-slate-200 rounded-2xl overflow-hidden bg-white">
+            <div class="p-10 text-center text-slate-500 font-bold animate-pulse text-xs">Loading daily work progress...</div>
+        </div>
+    </div>
+</div>
+
+<!-- Admin Comment / Edit Modal -->
+<div id="dp-comment-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div class="bg-white w-full max-w-xl rounded-3xl shadow-2xl p-6 relative border border-slate-200 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div>
+                <h4 class="text-base font-black text-slate-900">Review &amp; Admin Comment</h4>
+                <p id="dp-modal-meta" class="text-[11px] font-mono font-bold text-blue-700"></p>
+            </div>
+            <button type="button" onclick="window.closeDpCommentModal()"
+                class="p-1.5 bg-slate-100 hover:bg-slate-200 rounded-full cursor-pointer">
+                <i data-lucide="x" class="w-4 h-4 text-slate-600"></i>
+            </button>
+        </div>
+
+        <form onsubmit="window.submitDpAdminComment(event)" class="space-y-3 text-xs">
+            <input type="hidden" id="dp-modal-row">
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-[10px] uppercase font-black text-slate-500 mb-1">Project</label>
+                    <select id="dp-modal-project"
+                        class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold bg-slate-50"></select>
+                </div>
+                <div>
+                    <label class="block text-[10px] uppercase font-black text-slate-500 mb-1">Sub_Head / District</label>
+                    <input type="text" id="dp-modal-subhead"
+                        class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold bg-slate-50">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-[10px] uppercase font-black text-slate-500 mb-1">Detail of Work Undertaken</label>
+                <textarea id="dp-modal-detail" rows="3"
+                    class="w-full px-3 py-2 border border-slate-300 rounded-xl font-semibold bg-slate-50 resize-y"></textarea>
+            </div>
+
+            <div>
+                <label class="block text-[10px] uppercase font-black text-blue-800 mb-1">Admin Comment *</label>
+                <textarea id="dp-modal-comment" rows="3" placeholder="Enter feedback, verification remark, or follow-up instruction..."
+                    class="w-full px-3 py-2 border-2 border-blue-200 focus:border-blue-500 rounded-xl font-bold bg-white outline-none resize-y"></textarea>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+                <button type="button" onclick="window.closeDpCommentModal()"
+                    class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-black rounded-xl cursor-pointer">
+                    Cancel
+                </button>
+                <button type="submit" id="dp-modal-save-btn"
+                    class="px-5 py-2 bg-slate-950 hover:bg-slate-800 text-white font-black rounded-xl cursor-pointer">
+                    Save Comment
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    (() => {
+        const dpEndpoint = (typeof DAILY_PROGRESS_API_URL !== "undefined" && DAILY_PROGRESS_API_URL) || "";
+
+        let dpState = {
+            todayDate: "",
+            employees: [],
+            projects: [],
+            records: [],
+            filtered: [],
+            rangeRows: []
+        };
+
+        function dpIsAdmin() {
+            const u = window.currentUser || {};
+            const roles = String(u.role || "")
+                .split(",")
+                .map(r => r.trim().toUpperCase().replace(/[^A-Z0-9]/g, ""));
+            return roles.includes("ADMIN");
+        }
+
+        function esc(s) {
+            return String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+        }
+
+        function parseIndianToIso(str) {
+            const raw = String(str || "").trim();
+            const m = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+            if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+            if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+            return "";
+        }
+
+        function isoToIndian(iso) {
+            const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso || "");
+        }
+
+        function buildDateRangeIsoList(fromIso, toIso) {
+            const out = [];
+            if (!fromIso || !toIso || fromIso > toIso) return out;
+            const cur = new Date(`${fromIso}T00:00:00Z`);
+            const end = new Date(`${toIso}T00:00:00Z`);
+            let guard = 0;
+            while (cur <= end && guard < 366) {
+                const y = cur.getUTCFullYear();
+                const m = String(cur.getUTCMonth() + 1).padStart(2, "0");
+                const d = String(cur.getUTCDate()).padStart(2, "0");
+                out.push(`${y}-${m}-${d}`);
+                cur.setUTCDate(cur.getUTCDate() + 1);
+                guard++;
+            }
+            return out;
+        }
+
+        window.refreshDailyProgressAdmin = async function () {
+            const host = document.getElementById("dp-table-host");
+            if (!dpIsAdmin()) {
+                document.getElementById("dp-admin-workspace")?.classList.add("hidden");
+                document.getElementById("dp-admin-denied")?.classList.remove("hidden");
+                return;
+            }
+
+            if (!dpEndpoint) {
+                if (host) host.innerHTML = `<div class="p-8 text-center text-amber-800 bg-amber-50 font-bold text-xs">Set <code>DAILY_PROGRESS_API_URL</code> in <code>index.html</code> to your deployed backend Web App URL.</div>`;
+                return;
+            }
+
+            if (host) host.innerHTML = `<div class="p-10 text-center text-blue-700 font-bold animate-pulse text-xs">Fetching Daily Progress records...</div>`;
+
+            try {
+                const role = encodeURIComponent((window.currentUser && window.currentUser.role) || "");
+                const res = await fetch(`${dpEndpoint}?action=getDailyProgressBundle&actorRole=${role}`, { redirect: "follow" }).then(r => r.json());
+                if (!res || !res.status) throw new Error((res && res.message) || "Failed to load data.");
+
+                dpState.todayDate = res.todayDate || "";
+                dpState.employees = Array.isArray(res.employees) ? res.employees : [];
+                dpState.projects = Array.isArray(res.projects) ? res.projects : [];
+                dpState.records = Array.isArray(res.records) ? res.records : [];
+
+                const trackerDateEl = document.getElementById("dp-tracker-date");
+                if (trackerDateEl && !trackerDateEl.value) {
+                    trackerDateEl.value = parseIndianToIso(dpState.todayDate) || new Date().toISOString().slice(0, 10);
+                }
+
+                populateFilterSelects();
+                window.applyDailyProgressFilters();
+            } catch (err) {
+                if (host) host.innerHTML = `<div class="p-8 text-center text-rose-700 bg-rose-50 font-bold text-xs">Error: ${esc(err.message)}</div>`;
+            }
+        };
+
+        function populateFilterSelects() {
+            const empSel = document.getElementById("dp-filter-employee");
+            const projSel = document.getElementById("dp-filter-project");
+            const modalProjSel = document.getElementById("dp-modal-project");
+
+            if (empSel) {
+                const prev = empSel.value;
+                const allEmps = Array.from(new Set([...dpState.employees, ...dpState.records.map(r => r.employee).filter(Boolean)])).sort();
+                empSel.innerHTML = `<option value="">All Employees</option>` + allEmps.map(e => `<option value="${esc(e)}" ${prev === e ? "selected" : ""}>${esc(e)}</option>`).join("");
+            }
+            if (projSel) {
+                const prev = projSel.value;
+                const allProjs = Array.from(new Set([...dpState.projects, ...dpState.records.map(r => r.project).filter(Boolean)])).sort();
+                projSel.innerHTML = `<option value="">All Projects</option>` + allProjs.map(p => `<option value="${esc(p)}" ${prev === p ? "selected" : ""}>${esc(p)}</option>`).join("");
+            }
+            if (modalProjSel) {
+                const allProjs = Array.from(new Set([...dpState.projects, ...dpState.records.map(r => r.project).filter(Boolean)])).sort();
+                modalProjSel.innerHTML = allProjs.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
+            }
+        }
+
+        window.onTrackerDateChange = function () {
+            renderKpisAndAnalysis();
+        };
+
+        window.syncTableToTrackerDate = function () {
+            const trackerIso = document.getElementById("dp-tracker-date")?.value || "";
+            if (!trackerIso) return;
+            const fromEl = document.getElementById("dp-filter-from");
+            const toEl = document.getElementById("dp-filter-to");
+            if (fromEl) fromEl.value = trackerIso;
+            if (toEl) toEl.value = trackerIso;
+            window.applyDailyProgressFilters();
+        };
+
+        window.clearDailyProgressFilters = function () {
+            ["dp-filter-search", "dp-filter-employee", "dp-filter-project", "dp-filter-from", "dp-filter-to"].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = "";
+            });
+            const rev = document.getElementById("dp-filter-review");
+            if (rev) rev.value = "ALL";
+            const trackerEl = document.getElementById("dp-tracker-date");
+            if (trackerEl) trackerEl.value = parseIndianToIso(dpState.todayDate) || "";
+            window.applyDailyProgressFilters();
+        };
+
+        window.applyDailyProgressFilters = function () {
+            const q = (document.getElementById("dp-filter-search")?.value || "").trim().toLowerCase();
+            const emp = (document.getElementById("dp-filter-employee")?.value || "").trim().toLowerCase();
+            const proj = (document.getElementById("dp-filter-project")?.value || "").trim().toLowerCase();
+            const review = (document.getElementById("dp-filter-review")?.value || "ALL");
+            const fromIso = (document.getElementById("dp-filter-from")?.value || "").trim();
+            const toIso = (document.getElementById("dp-filter-to")?.value || "").trim();
+
+            dpState.filtered = dpState.records.filter(r => {
+                if (emp && r.employee.toLowerCase() !== emp) return false;
+                if (proj && r.project.toLowerCase() !== proj) return false;
+                if (review === "PENDING" && r.adminComment) return false;
+                if (review === "COMMENTED" && !r.adminComment) return false;
+
+                if (fromIso || toIso) {
+                    const iso = parseIndianToIso(r.workingDate);
+                    if (fromIso && (!iso || iso < fromIso)) return false;
+                    if (toIso && (!iso || iso > toIso)) return false;
+                }
+
+                if (q) {
+                    const blob = [r.workingDate, r.workingDay, r.employee, r.project, r.subHead, r.detail, r.adminComment].join(" ").toLowerCase();
+                    if (!blob.includes(q)) return false;
+                }
+                return true;
+            });
+
+            dpState.filtered.sort((a, b) => {
+                const da = parseIndianToIso(a.workingDate);
+                const db = parseIndianToIso(b.workingDate);
+                if (da !== db) return db.localeCompare(da);
+                return b.rowNumber - a.rowNumber;
+            });
+
+            renderKpisAndAnalysis();
+            renderRangeComplianceSummary(fromIso, toIso);
+            renderTable();
+        };
+
+        function getTrackerIsoDate() {
+            const el = document.getElementById("dp-tracker-date");
+            if (el && el.value) return el.value;
+            return parseIndianToIso(dpState.todayDate) || "";
+        }
+
+        function renderKpisAndAnalysis() {
+            const trackerIso = getTrackerIsoDate();
+            const trackerIndian = isoToIndian(trackerIso);
+            const trackerRecords = dpState.records.filter(r => parseIndianToIso(r.workingDate) === trackerIso);
+            const submittedSet = new Set(trackerRecords.map(r => r.employee.toLowerCase()));
+            const pendingCount = dpState.employees.filter(e => !submittedSet.has(e.toLowerCase())).length;
+            const pendingComments = dpState.records.filter(r => !r.adminComment).length;
+
+            const kpi = document.getElementById("dp-kpi-strip");
+            if (kpi) {
+                kpi.innerHTML = `
+                    <div class="bg-slate-900 text-white p-3.5 rounded-2xl">
+                        <span class="text-[9px] font-black uppercase text-slate-400 block">Filtered / Total Logs</span>
+                        <strong class="text-xl font-mono font-black">${dpState.filtered.length} <span class="text-xs text-slate-400">/ ${dpState.records.length}</span></strong>
+                    </div>
+                    <div class="bg-emerald-50 border border-emerald-200 p-3.5 rounded-2xl">
+                        <span class="text-[9px] font-black uppercase text-emerald-700 block">Marked (${esc(trackerIndian || "--")})</span>
+                        <strong class="text-xl font-mono font-black text-emerald-900">${submittedSet.size}</strong>
+                    </div>
+                    <div class="bg-rose-50 border border-rose-200 p-3.5 rounded-2xl">
+                        <span class="text-[9px] font-black uppercase text-rose-700 block">Not Marked (${esc(trackerIndian || "--")})</span>
+                        <strong class="text-xl font-mono font-black text-rose-900">${pendingCount}</strong>
+                    </div>
+                    <div class="bg-amber-50 border border-amber-200 p-3.5 rounded-2xl">
+                        <span class="text-[9px] font-black uppercase text-amber-700 block">Pending Admin Comments</span>
+                        <strong class="text-xl font-mono font-black text-amber-900">${pendingComments}</strong>
+                    </div>
+                `;
+            }
+
+            const countsEl = document.getElementById("dp-tracker-counts");
+            if (countsEl) {
+                countsEl.textContent = `Showing ${trackerIndian || "--"}: ${submittedSet.size} marked · ${pendingCount} pending (of ${dpState.employees.length})`;
+            }
+
+            const compEl = document.getElementById("dp-today-compliance");
+            if (compEl) {
+                compEl.innerHTML = dpState.employees.length
+                    ? dpState.employees.map(name => {
+                        const done = submittedSet.has(name.toLowerCase());
+                        return `<span class="px-2 py-1 rounded-lg text-[10px] font-black border ${done ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-rose-50 text-rose-700 border-rose-200"}">${done ? "✓ " : "✕ "}${esc(name)}</span>`;
+                    }).join("")
+                    : `<span class="text-xs text-slate-400">No employees found in DataBase.</span>`;
+            }
+
+            const renderBars = (hostId, countsObj, barColor) => {
+                const el = document.getElementById(hostId);
+                if (!el) return;
+                const entries = Object.entries(countsObj).sort((a, b) => b[1] - a[1]);
+                const max = entries.length ? entries[0][1] : 1;
+                el.innerHTML = entries.length
+                    ? entries.map(([label, count]) => `
+                        <div>
+                            <div class="flex justify-between text-[11px] font-bold text-slate-700 mb-0.5">
+                                <span class="truncate pr-2">${esc(label || "Unspecified")}</span>
+                                <span class="font-mono text-slate-900">${count}</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                                <div class="h-full ${barColor} rounded-full" style="width:${Math.round((count / max) * 100)}%"></div>
+                            </div>
+                        </div>
+                    `).join("")
+                    : `<span class="text-slate-400 italic text-[11px]">No matching data.</span>`;
+            };
+
+            const projCounts = {};
+            const empCounts = {};
+            dpState.filtered.forEach(r => {
+                projCounts[r.project || "Unspecified"] = (projCounts[r.project || "Unspecified"] || 0) + 1;
+                empCounts[r.employee || "Unknown"] = (empCounts[r.employee || "Unknown"] || 0) + 1;
+            });
+
+            renderBars("dp-project-bars", projCounts, "bg-blue-600");
+            renderBars("dp-employee-bars", empCounts, "bg-slate-800");
+        }
+
+        function computeRangeMatrixRows(fromIso, toIso) {
+            const dates = buildDateRangeIsoList(fromIso, toIso);
+            const allEmps = dpState.employees.slice();
+            return dates.map(iso => {
+                const dayRecs = dpState.records.filter(r => parseIndianToIso(r.workingDate) === iso);
+                const markedSet = new Set(dayRecs.map(r => r.employee.toLowerCase()));
+                const marked = allEmps.filter(e => markedSet.has(e.toLowerCase()));
+                const notMarked = allEmps.filter(e => !markedSet.has(e.toLowerCase()));
+                return {
+                    iso,
+                    indianDate: isoToIndian(iso),
+                    marked,
+                    notMarked
+                };
+            });
+        }
+
+        function renderRangeComplianceSummary(fromIso, toIso) {
+            const wrap = document.getElementById("dp-range-summary-wrap");
+            const sub = document.getElementById("dp-range-summary-subtitle");
+            const host = document.getElementById("dp-range-summary-host");
+            if (!wrap || !host) return;
+
+            if (!fromIso || !toIso || fromIso > toIso) {
+                dpState.rangeRows = [];
+                wrap.classList.add("hidden");
+                host.innerHTML = "";
+                return;
+            }
+
+            dpState.rangeRows = computeRangeMatrixRows(fromIso, toIso);
+            wrap.classList.remove("hidden");
+            if (sub) {
+                sub.textContent = `${isoToIndian(fromIso)} to ${isoToIndian(toIso)} · ${dpState.rangeRows.length} day(s) · ${dpState.employees.length} employee(s)`;
+            }
+
+            const bodyHtml = dpState.rangeRows.map(row => `
+                <tr class="hover:bg-slate-50 align-top">
+                    <td class="px-3 py-2.5 font-mono font-black text-slate-900 whitespace-nowrap">${esc(row.indianDate)}</td>
+                    <td class="px-3 py-2.5">
+                        <div class="text-[10px] font-black text-emerald-700 mb-1">Marked (${row.marked.length})</div>
+                        <div class="flex flex-wrap gap-1">
+                            ${row.marked.length ? row.marked.map(n => `<span class="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold">${esc(n)}</span>`).join("") : `<span class="text-[10px] text-slate-400 italic">None</span>`}
+                        </div>
+                    </td>
+                    <td class="px-3 py-2.5">
+                        <div class="text-[10px] font-black text-rose-700 mb-1">Not Marked (${row.notMarked.length})</div>
+                        <div class="flex flex-wrap gap-1">
+                            ${row.notMarked.length ? row.notMarked.map(n => `<span class="px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold">${esc(n)}</span>`).join("") : `<span class="text-[10px] text-emerald-700 font-bold">All Marked</span>`}
+                        </div>
+                    </td>
+                </tr>
+            `).join("");
+
+            host.innerHTML = `
+                <table class="w-full text-left border-collapse text-xs min-w-[700px]">
+                    <thead class="sticky top-0 z-10 bg-slate-900 text-white uppercase text-[10px] font-black">
+                        <tr>
+                            <th class="px-3 py-2.5 w-32">Date</th>
+                            <th class="px-3 py-2.5">Marked</th>
+                            <th class="px-3 py-2.5">Not Marked</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200 bg-white">${bodyHtml}</tbody>
+                </table>
+            `;
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function renderTable() {
+            const host = document.getElementById("dp-table-host");
+            if (!host) return;
+
+            if (!dpState.filtered.length) {
+                host.innerHTML = `<div class="p-10 text-center text-slate-500 font-bold bg-slate-50 text-xs">No progress records match your filters.</div>`;
+                return;
+            }
+
+            const rowsHtml = dpState.filtered.map(r => `
+                <tr class="hover:bg-slate-50 align-top">
+                    <td class="px-3 py-3 font-mono whitespace-nowrap font-bold text-slate-800">
+                        <div>${esc(r.workingDate || "--")}</div>
+                        <div class="text-[10px] text-slate-400">${esc(r.workingDay || "")}</div>
+                    </td>
+                    <td class="px-3 py-3 font-black text-slate-900 whitespace-nowrap">${esc(r.employee)}</td>
+                    <td class="px-3 py-3 whitespace-nowrap">
+                        <span class="px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-blue-800 text-[10px] font-black">${esc(r.project || "--")}</span>
+                    </td>
+                    <td class="px-3 py-3 text-slate-700 font-semibold max-w-[180px] break-words">${esc(r.subHead || "--")}</td>
+                    <td class="px-3 py-3 text-slate-800 font-semibold max-w-[280px] whitespace-pre-wrap break-words">${esc(r.detail || "--")}</td>
+                    <td class="px-3 py-3 font-mono text-[10px] text-slate-500 whitespace-nowrap">${esc(r.logDetails || "--")}</td>
+                    <td class="px-3 py-3 max-w-[220px] break-words">
+                        ${r.adminComment
+                            ? `<div class="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-950 font-bold text-[11px] whitespace-pre-wrap">${esc(r.adminComment)}</div>`
+                            : `<span class="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-black uppercase">Pending</span>`}
+                    </td>
+                    <td class="px-3 py-3 text-center whitespace-nowrap">
+                        <button type="button" onclick="window.openDpCommentModal(${r.rowNumber})"
+                            class="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-700 text-white font-black text-[11px] rounded-lg cursor-pointer">
+                            Review / Edit
+                        </button>
+                    </td>
+                </tr>
+            `).join("");
+
+            host.innerHTML = `
+                <div class="overflow-x-auto max-h-[540px]">
+                    <table class="w-full text-left border-collapse text-xs min-w-[1100px]">
+                        <thead class="sticky top-0 z-10 bg-slate-950 text-white uppercase text-[10px] tracking-wider font-black">
+                            <tr>
+                                <th class="px-3 py-3">Date / Day</th>
+                                <th class="px-3 py-3">Employee</th>
+                                <th class="px-3 py-3">Project</th>
+                                <th class="px-3 py-3">Sub_Head / District</th>
+                                <th class="px-3 py-3">Detail of Work Undertaken</th>
+                                <th class="px-3 py-3">Log Details</th>
+                                <th class="px-3 py-3">Admin Comment</th>
+                                <th class="px-3 py-3 text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 bg-white">${rowsHtml}</tbody>
+                    </table>
+                </div>
+            `;
+            if (window.lucide) lucide.createIcons();
+        }
+
+        window.openDpCommentModal = function (rowNumber) {
+            const rec = dpState.records.find(r => r.rowNumber === rowNumber);
+            if (!rec) return;
+            document.getElementById("dp-modal-row").value = String(rec.rowNumber);
+            document.getElementById("dp-modal-meta").textContent = `Row ${rec.rowNumber} · ${rec.employee} · ${rec.workingDate} (${rec.workingDay})`;
+            document.getElementById("dp-modal-project").value = rec.project || "";
+            document.getElementById("dp-modal-subhead").value = rec.subHead || "";
+            document.getElementById("dp-modal-detail").value = rec.detail || "";
+            document.getElementById("dp-modal-comment").value = rec.adminComment || "";
+            document.getElementById("dp-comment-modal")?.classList.remove("hidden");
+            if (window.lucide) lucide.createIcons();
+        };
+
+        window.closeDpCommentModal = function () {
+            document.getElementById("dp-comment-modal")?.classList.add("hidden");
+        };
+
+        window.submitDpAdminComment = async function (e) {
+            e.preventDefault();
+            const btn = document.getElementById("dp-modal-save-btn");
+            const rowNumber = parseInt(document.getElementById("dp-modal-row").value, 10);
+            const payload = {
+                action: "saveAdminComment",
+                actorRole: (window.currentUser && window.currentUser.role) || "",
+                rowNumber,
+                updateFields: true,
+                project: document.getElementById("dp-modal-project").value.trim(),
+                subHead: document.getElementById("dp-modal-subhead").value.trim(),
+                detail: document.getElementById("dp-modal-detail").value.trim(),
+                adminComment: document.getElementById("dp-modal-comment").value.trim()
+            };
+
+            if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
+            try {
+                const res = await fetch(dpEndpoint, {
+                    method: "POST",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    redirect: "follow",
+                    body: JSON.stringify(payload)
+                }).then(r => r.json());
+
+                if (!res || !res.status) throw new Error((res && res.message) || "Failed to save.");
+
+                const target = dpState.records.find(r => r.rowNumber === rowNumber);
+                if (target) {
+                    target.project = payload.project;
+                    target.subHead = payload.subHead;
+                    target.detail = payload.detail;
+                    target.adminComment = payload.adminComment;
+                }
+                window.closeDpCommentModal();
+                window.applyDailyProgressFilters();
+            } catch (err) {
+                alert("Save Error: " + err.message);
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = "Save Comment"; }
+            }
+        };
+
+        window.exportRangeCompliancePdf = function () {
+            const fromIso = (document.getElementById("dp-filter-from")?.value || "").trim();
+            const toIso = (document.getElementById("dp-filter-to")?.value || "").trim();
+            const trackerIso = getTrackerIsoDate();
+
+            const useFrom = (fromIso && toIso && fromIso <= toIso) ? fromIso : trackerIso;
+            const useTo = (fromIso && toIso && fromIso <= toIso) ? toIso : trackerIso;
+            if (!useFrom || !useTo) {
+                alert("Select a tracker date or From/To date range first.");
+                return;
+            }
+
+            const rows = computeRangeMatrixRows(useFrom, useTo);
+            const label = useFrom === useTo ? isoToIndian(useFrom) : `${isoToIndian(useFrom)} to ${isoToIndian(useTo)}`;
+            if (!window.confirm(`Download Compliance Summary A4 PDF for ${label} (${rows.length} day(s))?`)) {
+                return;
+            }
+
+            const trHtml = rows.map((row, idx) => `
+                <tr style="break-inside:avoid;page-break-inside:avoid;">
+                    <td style="border:1px solid #94a3b8;padding:5px;text-align:center;font-family:monospace;">${idx + 1}</td>
+                    <td style="border:1px solid #94a3b8;padding:5px;font-family:monospace;font-weight:700;white-space:nowrap;">${esc(row.indianDate)}</td>
+                    <td style="border:1px solid #94a3b8;padding:5px;color:#065f46;"><strong>(${row.marked.length})</strong> ${esc(row.marked.join(", ") || "None")}</td>
+                    <td style="border:1px solid #94a3b8;padding:5px;color:#991b1b;"><strong>(${row.notMarked.length})</strong> ${esc(row.notMarked.join(", ") || "All Marked")}</td>
+                </tr>
+            `).join("");
+
+            const wrapper = document.createElement("div");
+            wrapper.innerHTML = `
+                <div style="font-family:Arial,sans-serif;padding:8mm;color:#0f172a;">
+                    <div style="border-bottom:2px solid #0f172a;padding-bottom:6px;margin-bottom:8px;">
+                        <div style="font-size:13px;font-weight:900;text-transform:uppercase;">Daily Work Progress — Submission Compliance Summary</div>
+                        <div style="font-size:8.5px;color:#475569;">Period: ${esc(label)} · ${dpState.employees.length} employee(s) · Generated on ${esc(dpState.todayDate || isoToIndian(new Date().toISOString().slice(0, 10)))}</div>
+                    </div>
+                    <table style="width:100%;border-collapse:collapse;font-size:8.5px;">
+                        <thead style="display:table-header-group;">
+                            <tr style="background:#0f172a;color:#fff;">
+                                <th style="border:1px solid #0f172a;padding:5px;width:30px;">#</th>
+                                <th style="border:1px solid #0f172a;padding:5px;width:85px;">Date</th>
+                                <th style="border:1px solid #0f172a;padding:5px;">Marked</th>
+                                <th style="border:1px solid #0f172a;padding:5px;">Not Marked</th>
+                            </tr>
+                        </thead>
+                        <tbody>${trHtml}</tbody>
+                    </table>
+                </div>
+            `;
+
+            const filename = `Daily_Progress_Compliance_${useFrom}_to_${useTo}.pdf`;
+            if (typeof html2pdf === "function") {
+                html2pdf().set({
+                    margin: [4, 4, 4, 4],
+                    filename,
+                    image: { type: "jpeg", quality: 0.98 },
+                    html2canvas: { scale: 2, scrollY: 0 },
+                    jsPDF: { unit: "mm", format: "a4", orientation: "landscape" }
+                }).from(wrapper).save();
+            }
+        };
+
+        window.exportDailyProgressPdf = function () {
+            if (!dpState.filtered.length) {
+                alert("No rows to export.");
+                return;
+            }
+            const dateLabel = dpState.todayDate || new Date().toLocaleDateString("en-IN");
+            if (!window.confirm(`Download Daily Work Progress A4 PDF for ${dpState.filtered.length} record(s) (${dateLabel})?`)) {
+                return;
+            }
+
+            const rowsHtml = dpState.filtered.map((r, i) => `
+                <tr style="break-inside:avoid;page-break-inside:avoid;">
+                    <td style="border:1px solid #94a3b8;padding:4px 5px;text-align:center;">${i + 1}</td>
+                    <td style="border:1px solid #94a3b8;padding:4px 5px;white-space:nowrap;">${esc(r.workingDate)}<br><span style="font-size:7px;color:#475569;">${esc(r.workingDay)}</span></td>
+                    <td style="border:1px solid #94a3b8;padding:4px 5px;font-weight:700;">${esc(r.employee)}</td>
+                    <td style="border:1px solid #94a3b8;padding:4px 5px;">${esc(r.project)}</td>
+                    <td style="border:1px solid #94a3b8;padding:4px 5px;">${esc(r.subHead)}</td>
+                    <td style="border:1px solid #94a3b8;padding:4px 5px;">${esc(r.detail)}</td>
+                    <td style="border:1px solid #94a3b8;padding:4px 5px;">${esc(r.adminComment || "-")}</td>
+                </tr>
+            `).join("");
+
+            const wrapper = document.createElement("div");
+            wrapper.innerHTML = `
+                <div style="font-family:Arial,sans-serif;padding:8mm;color:#0f172a;">
+                    <div style="border-bottom:2px solid #0f172a;padding-bottom:6px;margin-bottom:8px;">
+                        <div style="font-size:13px;font-weight:900;text-transform:uppercase;">Daily Work Completed By Report Team</div>
+                        <div style="font-size:8.5px;color:#475569;">Generated on ${esc(dpState.todayDate)} · ${dpState.filtered.length} record(s)</div>
+                    </div>
+                    <table style="width:100%;border-collapse:collapse;font-size:8px;">
+                        <thead style="display:table-header-group;">
+                            <tr style="background:#0f172a;color:#fff;">
+                                <th style="border:1px solid #0f172a;padding:5px;">#</th>
+                                <th style="border:1px solid #0f172a;padding:5px;">Date / Day</th>
+                                <th style="border:1px solid #0f172a;padding:5px;">Employee</th>
+                                <th style="border:1px solid #0f172a;padding:5px;">Project</th>
+                                <th style="border:1px solid #0f172a;padding:5px;">Sub_Head / District</th>
+                                <th style="border:1px solid #0f172a;padding:5px;">Detail of Work Undertaken</th>
+                                <th style="border:1px solid #0f172a;padding:5px;">Admin Comment</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                </div>
+            `;
+
+            const filename = `Daily_Work_Progress_${new Date().toISOString().slice(0, 10)}.pdf`;
+            if (typeof html2pdf === "function") {
+                html2pdf().set({
+                    margin: [4, 4, 4, 4],
+                    filename,
+                    image: { type: "jpeg", quality: 0.98 },
+                    html2canvas: { scale: 2, scrollY: 0 },
+                    jsPDF: { unit: "mm", format: "a4", orientation: "landscape" }
+                }).from(wrapper).save();
+            }
+        };
+
+        window.refreshDailyProgressAdmin();
+    })();
+</script>
