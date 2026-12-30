@@ -28,9 +28,8 @@
         const API_URL = "https://script.google.com/macros/s/AKfycbzTsEsZah7LX5cmC14IdU6MFP1UQzrjhzaPlQjVmKKr6NWuhTbwrQgp8Wnajb6qtW55/exec";
         const HIRING_API_URL = "https://script.google.com/macros/s/AKfycbwICewUC3Prrm53U3AjeHRjMddupUphE9e-91AauricPjDUoQAfM46IKn28JIPCLqlYmg/exec";
         const FWQI_API_URL = "https://script.google.com/macros/s/AKfycbxtfzU79pCD4CrS5MUjHQaYxClgWtrYQv0YE0Br60OaLF5rxA1r7A6vMzugzD8zXRM/exec";
-         const DAILY_PROGRESS_API_URL = "https://script.google.com/macros/s/AKfycbzcnB0SvbQ7w6xaVzef1ivCWre9UGBNjsIBwKgcfb2A6GZLfu6wAsolxKNJAu93t65v/exec";
-      
-        
+        const DAILY_PROGRESS_API_URL = "https://script.google.com/macros/s/AKfycbzcnB0SvbQ7w6xaVzef1ivCWre9UGBNjsIBwKgcfb2A6GZLfu6wAsolxKNJAu93t65v/exec";
+        const DAILY_PROGRESS_ENTRY_API_URL = "https://script.google.com/macros/s/AKfycbzcnB0SvbQ7w6xaVzef1ivCWre9UGBNjsIBwKgcfb2A6GZLfu6wAsolxKNJAu93t65v/exec";
         let currentUser = null;
     </script>
 
@@ -303,7 +302,7 @@
                 <button onclick="loadTabModule('attendanceHistory.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left"><i data-lucide="history" class="w-4 h-4 shrink-0"></i> Attendance History</button>
                 <button onclick="loadTabModule('leavePortal.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left"><i data-lucide="plane-takeoff" class="w-4 h-4 text-rose-500 shrink-0"></i> Leave Portal</button>
                 <button onclick="loadTabModule('holidayCalendar.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left"><i data-lucide="calendar-days" class="w-4 h-4 text-indigo-400 shrink-0"></i> Holiday Calendar</button>
-            `;
+                <button onclick="loadTabModule('dailyProgressPortal.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left"><i data-lucide="notebook-pen" class="w-4 h-4 text-blue-400 shrink-0"></i> Daily Progress Entry</button>     `;
 
             outputHtml += `
                 <div class="px-4 mb-2 mt-4 border-t border-slate-800 pt-4"><span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">FWQI Progress Tracker</span></div>
