@@ -338,7 +338,7 @@
         var pdfLibLoadingPromise = null;
 
         var OPTION_LISTS = {
-            "status": ["Scheduled", "Interviewed", "Completed", "Selected", "Rejected", "Hold", "Rescheduled", "No Show", "Cancelled", "Form Submitted"],
+           "status": ["Scheduled", "Interviewed", "Completed", "Selected", "Mail send for Documents", "Rejected", "Hold", "Rescheduled", "No Show", "Cancelled", "Form Submitted"],
             "admin verdit": ["Pending", "Selected", "Rejected", "Hold", "Approved for Offer", "Negotiation", "Offer Sent", "Joined", "Dropped"],
             "recommendation": ["Strong Hire", "Hire", "Hold", "Reject"],
             "mode": ["Video Conference", "Telephonic", "In-person (HO)", "In-person (RO)"],
@@ -1577,6 +1577,8 @@
             if (!confirm("Send selection email to " + to + (cc ? "\nCC: " + cc : "") + "?")) return;
 
             var u = getCurrentUserSafe();
+            var actorName = (u && (u.employeeName || u["Employee Name"])) || "Admin/HR";
+            var actorRole = (u && u.role) || "ADMIN";
             var btn = document.getElementById("sch-mail-send-btn");
             var prevHtml = btn ? btn.innerHTML : "Send Email";
             if (btn) { btn.disabled = true; btn.textContent = "Sending..."; }
@@ -1593,21 +1595,54 @@
                         cc: cc,
                         subject: subject,
                         body: body,
-                        actorName: (u && (u.employeeName || u["Employee Name"])) || "Admin/HR",
-                        actorRole: (u && u.role) || "ADMIN"
+                        actorName: actorName,
+                        actorRole: actorRole
                     })
                 });
                 var rawText = await resRaw.text();
                 var res = JSON.parse(rawText);
                 if (!res || !res.status) throw new Error((res && res.message) || "Failed to send email.");
-                alert("Selection email sent successfully to " + to + ".");
+
+                // Update Status in Hiring_Interviews to "Mail send for Documents"
+                var row = schCache.find(function (r) {
+                    return String(findKey(r, "Candidate ID")).trim() === String(activeMailCandidateId).trim();
+                });
+                var statusHdr = schHeaders.find(function (h) { return h.toLowerCase() === "status"; }) || "Status";
+                var updateData = { "Candidate ID": activeMailCandidateId };
+                updateData[statusHdr] = "Mail send for Documents";
+
+                if (row) {
+                    var roundVal = String(findKey(row, "Round") || "").trim();
+                    if (roundVal) updateData["Round"] = roundVal;
+                }
+
+                var saveRaw = await fetch(endpoint, {
+                    method: "POST",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    redirect: "follow",
+                    body: JSON.stringify({
+                        action: "saveHiringRecord",
+                        sheetKey: "INTERVIEWS",
+                        data: updateData,
+                        actorName: actorName,
+                        actorRole: actorRole
+                    })
+                });
+                var saveRes = JSON.parse(await saveRaw.text());
+                if (!saveRes || !saveRes.status) {
+                    throw new Error("Mail sent, but failed to update Status: " + ((saveRes && saveRes.message) || "Unknown error"));
+                }
+
+                alert('Selection email sent to ' + to + ' and Status updated to "Mail send for Documents".');
                 window.closeSchMailModal();
+                window.refreshScheduledInterviews(false);
             } catch (err) {
                 alert("Mail Error: " + err.message);
             } finally {
                 if (btn) { btn.disabled = false; btn.innerHTML = prevHtml; }
             }
         };
+
 
         function hasValue(val) {
             return String(val == null ? "" : val).trim() !== "";
