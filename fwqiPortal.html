@@ -58,7 +58,7 @@
           <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-black uppercase tracking-wider">Live Tracker</span>
           <span id="fwqi-sync-lbl" class="text-[11px] font-mono text-slate-400">Syncing...</span>
         </div>
-        <h2 id="fwqi-title" class="text-xl font-black tracking-tight mt-1">FWQI Progress & District Dashboard</h2>
+        <h2 id="fwqi-title" class="text-xl font-black tracking-tight mt-1">FWQI Progress &amp; District Dashboard</h2>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
@@ -343,6 +343,7 @@
   let summaryDistrictFilter = "";
   let matrixDiscomFilter = "";
   let matrixSearchQuery = "";
+  let matrixStageFilter = "ALL"; // "ALL" | "STAGE_1" | "STAGE_2" | "STAGE_3"
 
   const STAGE_7_HEADERS = [
     { num: 1, label: "1. Inspection Call Issued", match: /1\.\s*(?:rec\s*letter|inspection\s*call)|inspection\s*call\s*issued/i },
@@ -460,6 +461,23 @@
     return null;
   }
 
+  function extractIntimatedStartDate(stageText) {
+    const raw = String(stageText || "");
+    if (!raw) return null;
+    const patterns = [
+      /intimated\s+start\s+date[^0-9]*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
+      /2\.\s*fwqi\s*start\s*intimation[\s\S]{0,120}?(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i
+    ];
+    for (let i = 0; i < patterns.length; i++) {
+      const m = raw.match(patterns[i]);
+      if (m) {
+        const dt = parseIndianDate(m[1]);
+        if (dt) return dt;
+      }
+    }
+    return null;
+  }
+
   function extractRecSubmissionDate(stageText) {
     const raw = String(stageText || "");
     if (!raw) return null;
@@ -479,28 +497,75 @@
     return null;
   }
 
+  function hasStage2IntimationData(stageText) {
+    const raw = String(stageText || "");
+    if (!raw.trim()) return false;
+
+    const sectionMatch = raw.match(
+      /(?:\[\s*2\.\s*FWQI\s*Start\s*Intimation[^\]]*\]|2\.\s*FWQI\s*Start\s*Intimation[^\r\n]*|Intimated\s*Start\s*Date[^\r\n]*)([\s\S]*?)(?=(?:\n\s*(?:\[\s*[1-7]\.|[1-7]\.\s)|$))/i
+    );
+    if (!sectionMatch) return false;
+
+    const body = String(sectionMatch[1] || "")
+      .replace(/^[\s:=-]+/, "")
+      .replace(/[☑☐]/g, "")
+      .trim();
+
+    if (body) return true;
+
+    const inlineMatch = raw.match(/(?:2\.\s*FWQI\s*Start\s*Intimation|Intimated\s*Start\s*Date)\s*[:=-]\s*([^\r\n]+)/i);
+    if (inlineMatch) {
+      const val = inlineMatch[1].replace(/[☑☐]/g, "").trim();
+      return Boolean(val && !/^(?:pending|na|n\/a|-)$/i.test(val));
+    }
+    return false;
+  }
+
+  function isStage6Submitted(stageText) {
+    const raw = String(stageText || "");
+    if (!raw.trim()) return false;
+    if (extractRecSubmissionDate(raw)) return true;
+
+    const sectionMatch = raw.match(
+      /(?:\[\s*6\.\s*REC\s*Report\s*Submission[^\]]*\]|6\.\s*REC\s*Report\s*Submission[^\r\n]*)([\s\S]*?)(?=(?:\n\s*(?:\[\s*[1-7]\.|[1-7]\.\s)|$))/i
+    );
+    if (!sectionMatch) return false;
+
+    const block = sectionMatch[1];
+    return /☑|submitted|completed|done|sent/i.test(block) && !/not\s*submitted|pending/i.test(block);
+  }
+
   function analyzeStageStatus(stageText) {
+    const hasIntimation = hasStage2IntimationData(stageText);
+    const isSubmitted = isStage6Submitted(stageText);
     const callDt = extractInspectionCallDate(stageText);
     const subDt = extractRecSubmissionDate(stageText);
-    if (!callDt) return { hasCall: false, callDt: null, subDt, isWip: false, daysLapsed: null };
-    if (subDt) {
-      return {
-        hasCall: true,
-        callDt,
-        subDt,
-        isWip: false,
-        daysLapsed: Math.max(0, daysBetween(callDt, subDt))
-      };
+
+    if (!hasIntimation || isSubmitted) {
+      return { hasCall: Boolean(callDt), callDt, subDt, isWip: false, daysLapsed: null };
     }
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+
+    const anchorDt = extractIntimatedStartDate(stageText) || callDt;
+    let daysLapsed = 0;
+    if (anchorDt) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      daysLapsed = Math.max(0, daysBetween(anchorDt, today));
+    }
+
     return {
-      hasCall: true,
+      hasCall: Boolean(callDt),
       callDt,
       subDt: null,
       isWip: true,
-      daysLapsed: Math.max(0, daysBetween(callDt, today))
+      daysLapsed
     };
+  }
+
+  function isStageReportSubmittedForRow(r, stageField) {
+    const txt = String(r[stageField] || "").trim();
+    if (!txt) return false;
+    return isStage6Submitted(txt) || parseStage7Steps(txt).filter(s => s.checked).length === 7;
   }
 
   function parseStage7Steps(stageText) {
@@ -1208,6 +1273,7 @@
       btn.onclick = () => {
         activePackageFilter = btn.dataset.pkgFilter;
         matrixDiscomFilter = "";
+        matrixStageFilter = "ALL";
         renderTabs();
         loadAllSheets(false);
       };
@@ -1462,8 +1528,12 @@
     const discomOptions = Array.from(new Set(combinedRows.map(r => r.discom))).sort((a, b) => a.localeCompare(b));
     const q = matrixSearchQuery.trim().toLowerCase();
 
-    const filteredRows = combinedRows.filter(r => {
-      if (matrixDiscomFilter && r.discom !== matrixDiscomFilter) return false;
+    const discomScopedRows = combinedRows.filter(r => !matrixDiscomFilter || r.discom === matrixDiscomFilter);
+
+    const filteredRows = discomScopedRows.filter(r => {
+      if (matrixStageFilter === "STAGE_1" && !isStageReportSubmittedForRow(r, "stage1")) return false;
+      if (matrixStageFilter === "STAGE_2" && !isStageReportSubmittedForRow(r, "stage2")) return false;
+      if (matrixStageFilter === "STAGE_3" && !isStageReportSubmittedForRow(r, "stage3")) return false;
       if (q && !(
         r.discom.toLowerCase().includes(q) ||
         r.district.toLowerCase().includes(q) ||
@@ -1495,7 +1565,7 @@
     const countStage = (stageField) => {
       let issued = 0;
       let submitted = 0;
-      filteredRows.forEach(r => {
+      discomScopedRows.forEach(r => {
         const txt = String(r[stageField] || "").trim();
         if (!txt) return;
         const hasCall = Boolean(extractInspectionCallDate(txt));
@@ -1507,21 +1577,25 @@
       return `${issued}/${submitted}`;
     };
 
+    const cardCls = (key, base, ring) =>
+      `${base} cursor-pointer transition-all select-none ` +
+      (matrixStageFilter === key ? `ring-2 ${ring} shadow-md scale-[1.01]` : "hover:opacity-90");
+
     const matrixSummaryHtml = `
       <div id="fwqi-matrix-stage-summary" class="mb-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50">
+        <div data-stage-filter="ALL" class="${cardCls("ALL", "border border-slate-200 rounded-2xl p-3 bg-slate-50", "ring-slate-700")}" title="Click to show all districts">
           <div class="text-[10px] font-black uppercase tracking-wider text-slate-500">Total Districts</div>
-          <div class="text-lg font-black text-slate-900 mt-0.5">${filteredRows.length}</div>
+          <div class="text-lg font-black text-slate-900 mt-0.5">${discomScopedRows.length}</div>
         </div>
-        <div class="border border-amber-200 rounded-2xl p-3 bg-amber-50/70">
+        <div data-stage-filter="STAGE_1" class="${cardCls("STAGE_1", "border border-amber-200 rounded-2xl p-3 bg-amber-50/70", "ring-amber-600")}" title="Click to filter Stage 1 Report Submitted districts">
           <div class="text-[10px] font-black uppercase tracking-wider text-amber-800">Stage 1 (Call Issued / Report Submitted)</div>
           <div class="text-lg font-black font-mono text-amber-900 mt-0.5">${esc(countStage("stage1"))}</div>
         </div>
-        <div class="border border-blue-200 rounded-2xl p-3 bg-blue-50/70">
+        <div data-stage-filter="STAGE_2" class="${cardCls("STAGE_2", "border border-blue-200 rounded-2xl p-3 bg-blue-50/70", "ring-blue-600")}" title="Click to filter Stage 2 Report Submitted districts">
           <div class="text-[10px] font-black uppercase tracking-wider text-blue-800">Stage 2 (Call Issued / Report Submitted)</div>
           <div class="text-lg font-black font-mono text-blue-900 mt-0.5">${esc(countStage("stage2"))}</div>
         </div>
-        <div class="border border-emerald-200 rounded-2xl p-3 bg-emerald-50/70">
+        <div data-stage-filter="STAGE_3" class="${cardCls("STAGE_3", "border border-emerald-200 rounded-2xl p-3 bg-emerald-50/70", "ring-emerald-600")}" title="Click to filter Stage 3 Report Submitted districts">
           <div class="text-[10px] font-black uppercase tracking-wider text-emerald-800">Stage 3 (Call Issued / Report Submitted)</div>
           <div class="text-lg font-black font-mono text-emerald-900 mt-0.5">${esc(countStage("stage3"))}</div>
         </div>
@@ -1604,7 +1678,7 @@
                   <td class="p-2.5 align-top">${renderStageMatrixCellHtml("Stage 3", r.stage3, r.deadlines)}</td>
                 </tr>
               `;
-            }).join("") : `<tr><td colspan="6" class="p-8 text-center text-slate-400 font-bold">No district rows match the current package / search filters.</td></tr>`}
+            }).join("") : `<tr><td colspan="6" class="p-8 text-center text-slate-400 font-bold">No district rows match the current package / stage / search filters.</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -1638,6 +1712,13 @@
     if (pdfBtn) {
       pdfBtn.onclick = exportMatrixPdf;
     }
+    container.querySelectorAll("[data-stage-filter]").forEach(card => {
+      card.onclick = () => {
+        const picked = card.dataset.stageFilter || "ALL";
+        matrixStageFilter = (matrixStageFilter === picked && picked !== "ALL") ? "ALL" : picked;
+        renderActiveContent();
+      };
+    });
   }
 
   function getSummaryHeadersDynamic(sumRows, sourceData) {
@@ -1808,7 +1889,7 @@
       <div class="mb-5 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2">
         <div>
           <div class="text-xs font-black text-amber-900 uppercase tracking-wider">Work in Progress — ${esc(getPackageLabel(activePackageFilter))}</div>
-          <div class="text-[11px] font-medium text-amber-800">Showing districts where REC Inspection Call (Section 1) is issued but REC Report Submission (Section 6) is still pending. Click any District to open its tab.</div>
+          <div class="text-[11px] font-medium text-amber-800">Showing districts where <strong>2. FWQI Start Intimation</strong> has data and <strong>6. REC Report Submission</strong> is still pending. Click any District to open its tab.</div>
         </div>
         <div class="px-3 py-1 rounded-xl bg-amber-600 text-white text-xs font-black">${totalWipRows} WIP Row(s)</div>
       </div>
@@ -2001,7 +2082,7 @@
 
     const tkcLevelHtml = (d.tkcDocs && d.tkcDocs.length) ? `
       <div class="mb-6">
-        <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">${esc(distName)} — TKC Level Summary (Docs & Total NCs)</h4>
+        <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">${esc(distName)} — TKC Level Summary (Docs &amp; Total NCs)</h4>
         <div class="${tableWrapCls}">
           <table data-resize-key="tkc_level" class="text-left">
             <thead>
@@ -2035,7 +2116,7 @@
     const groups = d.tkcSummary || [];
     const workLevelHtml = groups.length ? `
       <div class="mb-6">
-        <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">${esc(distName)} — Type of Work Level Summary (Qty, Progress & Deviation)</h4>
+        <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">${esc(distName)} — Type of Work Level Summary (Qty, Progress &amp; Deviation)</h4>
         <div class="${tableWrapCls}">
           <table data-resize-key="work_level" class="text-left">
             <thead>
