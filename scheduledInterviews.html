@@ -856,6 +856,44 @@
         function buildInterviewers(lookups) {
             var map = new Map();
             if (!lookups || !lookups.status) return [];
+
+            function pickList(containers, candidates) {
+                for (var i = 0; i < containers.length; i++) {
+                    var obj = containers[i];
+                    if (!obj || typeof obj !== "object") continue;
+                    var keys = Object.keys(obj);
+                    for (var j = 0; j < candidates.length; j++) {
+                        var target = candidates[j];
+                        var foundKey = keys.find(function (k) {
+                            return String(k || "").toLowerCase().replace(/[^a-z0-9]/g, "") === target;
+                        });
+                        if (foundKey && Array.isArray(obj[foundKey])) return obj[foundKey];
+                    }
+                }
+                return [];
+            }
+
+            var listsObj = lookups.lists || {};
+            var byKeyObj = lookups.byKey || {};
+            var names = pickList([listsObj, byKeyObj], ["interviewername", "interviwername"]);
+            var ids = pickList([listsObj, byKeyObj], ["interviewerid", "interviwerid"]);
+
+            if (names.length) {
+                names.forEach(function (rawName, idx) {
+                    var name = String(rawName || "").trim();
+                    if (!name) return;
+                    var id = String(ids[idx] || "").trim();
+                    var key = name.toLowerCase();
+                    if (!map.has(key)) {
+                        map.set(key, { id: id, name: name });
+                    } else if (!map.get(key).id && id) {
+                        map.get(key).id = id;
+                    }
+                });
+                return Array.from(map.values());
+            }
+
+            // Fallback if a backend ever returns rows[]
             var rows = Array.isArray(lookups.rows) ? lookups.rows : [];
             var headers = Array.isArray(lookups.headers) ? lookups.headers : [];
             var idHdr = headers.find(function (h) {
@@ -866,17 +904,19 @@
                 var c = String(h || "").toLowerCase().replace(/[^a-z0-9]/g, "");
                 return c === "interviwername" || c === "interviewername";
             });
-            if (idHdr && nameHdr && rows.length) {
+
+            if (nameHdr && rows.length) {
                 rows.forEach(function (r) {
                     var clean = {};
                     Object.keys(r || {}).forEach(function (k) {
                         clean[String(k).toLowerCase().replace(/[^a-z0-9]/g, "")] = r[k];
                     });
-                    var id = String(r[idHdr] ?? clean.interviwerid ?? clean.interviewerid ?? "").trim();
+                    var id = idHdr ? String(r[idHdr] ?? clean.interviwerid ?? clean.interviewerid ?? "").trim() : "";
                     var name = String(r[nameHdr] ?? clean.interviwername ?? clean.interviewername ?? "").trim();
                     if (name) map.set(name.toLowerCase(), { id: id, name: name });
                 });
             }
+
             return Array.from(map.values());
         }
 
@@ -1507,7 +1547,7 @@
                 "Please note that the documents may be verified by the issuer.",
                 "",
                 "Best Regards,",
-                "Emplpoyee Service Portal",
+                "Employee Service Portal",
                 "HR Department",
                 "Comopower Engineers Private Limited",
                 "Lucknow"
