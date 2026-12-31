@@ -89,7 +89,11 @@
                 </h4>
                 <p id="sch-modal-subtitle" class="text-[11px] font-mono text-slate-500 font-bold"></p>
             </div>
-            <div class="flex items-center gap-2 self-end sm:self-auto">
+            <div class="flex items-center gap-2 flex-wrap self-end sm:self-auto">
+                <button type="button" onclick="window.openSchSelectionMailModal(window.schActiveCandidateId)"
+                    class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[11px] font-black cursor-pointer flex items-center gap-1">
+                    <i data-lucide="mail" class="w-3.5 h-3.5"></i> Send Mail
+                </button>
                 <button type="button" onclick="window.openInterviewerHardcopyPdfModal(window.schActiveCandidateId)"
                     class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[11px] font-black cursor-pointer flex items-center gap-1">
                     <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Interviewer PDF Form
@@ -231,6 +235,65 @@
     </div>
 </div>
 
+<!-- Send Selection Email Modal -->
+<div id="sch-mail-modal"
+    class="hidden fixed inset-0 z-[70] flex items-center justify-center p-2 sm:p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div
+        class="bg-white w-full max-w-2xl max-h-[94vh] overflow-y-auto rounded-3xl shadow-2xl p-4 sm:p-6 border border-slate-200">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4 gap-2">
+            <div>
+                <h4 class="text-base font-black text-slate-900 flex items-center gap-2">
+                    <i data-lucide="mail" class="w-4 h-4 text-emerald-600"></i> Send Selection &amp; Document Request Mail
+                </h4>
+                <p id="sch-mail-subtitle" class="text-[11px] font-mono text-slate-500 font-bold"></p>
+            </div>
+            <button type="button" onclick="window.closeSchMailModal()"
+                class="p-2 bg-slate-100 hover:bg-slate-200 rounded-full cursor-pointer">
+                <i data-lucide="x" class="w-4 h-4 text-slate-600"></i>
+            </button>
+        </div>
+
+        <form id="sch-mail-form" onsubmit="window.sendSchSelectionEmail(event)" class="space-y-3 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">To (Candidate Email) *</label>
+                    <input type="email" id="sch-mail-to" required placeholder="candidate@example.com"
+                        class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold text-slate-900 focus:ring-2 focus:ring-emerald-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">CC</label>
+                    <input type="text" id="sch-mail-cc"
+                        value="hr@comopower.com, ceploperationswing@gmail.com"
+                        class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-slate-50 font-bold text-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">Subject *</label>
+                <input type="text" id="sch-mail-subject" required
+                    class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold text-slate-900 focus:ring-2 focus:ring-emerald-500 outline-none">
+            </div>
+
+            <div>
+                <label class="block text-[10px] uppercase font-black text-slate-600 mb-1">Email Body (Editable before sending) *</label>
+                <textarea id="sch-mail-body" rows="18" required
+                    class="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white font-medium text-slate-900 leading-relaxed focus:ring-2 focus:ring-emerald-500 outline-none resize-y"></textarea>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-slate-200">
+                <button type="button" onclick="window.closeSchMailModal()"
+                    class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs rounded-xl cursor-pointer">
+                    Cancel
+                </button>
+                <button type="submit" id="sch-mail-send-btn"
+                    class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl shadow-sm cursor-pointer flex items-center gap-1.5">
+                    <i data-lucide="send" class="w-3.5 h-3.5"></i> Send Email
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <style>
     .sch-pdf-page {
         background: #ffffff;
@@ -274,11 +337,6 @@
         var PDF_LIB_URL = "https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js";
         var pdfLibLoadingPromise = null;
 
-        // ============================================================
-        // SCHEMA-DRIVEN CONFIG (Add/override columns here only if needed)
-        // Any NEW column added in Google Sheets is automatically shown
-        // in its matching section without editing the rest of the code.
-        // ============================================================
         var OPTION_LISTS = {
             "status": ["Scheduled", "Interviewed", "Completed", "Selected", "Rejected", "Hold", "Rescheduled", "No Show", "Cancelled", "Form Submitted"],
             "admin verdit": ["Pending", "Selected", "Rejected", "Hold", "Approved for Offer", "Negotiation", "Offer Sent", "Joined", "Dropped"],
@@ -290,20 +348,14 @@
             "rating (1-5)": ["1", "2", "3", "4", "5"]
         };
 
-        // Optional manual section pins (lowercase header names)
         var SECTION_OVERRIDES = {
             "current / previous employer details with duration": "candidate",
             "qualification with passing year": "candidate",
             "qualification": "candidate"
         };
 
-        // Columns hidden from the Edit Modal dynamic loop (handled separately)
         var META_HEADERS = new Set(["admin updated by", "admin updated at"]);
-
-        // Requirement columns hidden from PDF "Requirement Details"
         var PDF_REQ_HIDDEN = new Set(["req id", "created by", "created at", "posted on (portals)", "posted -date"]);
-
-        // Interview columns already rendered in dedicated PDF blocks (so they don't duplicate)
         var PDF_EVAL_HANDLED = new Set([
             "rating (1-5)", "recommendation", "english language score", "computer skill score",
             "technical score", "communication score", "recommended ctc",
@@ -316,16 +368,13 @@
 
         var DATE_HEADERS = new Set(["interview date", "joining date"]);
         var TIME_HEADERS = new Set(["interview time"]);
-
         var APPOINTMENT_SECTION_HEADERS = new Set(["interview date", "interview time", "mode", "round"]);
-
         var CANDIDATE_SECTION_HEADERS = new Set([
             "timestamp", "candidate id", "candidate name", "phone", "email",
             "position applied", "qualification with passing year", "qualification",
             "total experience", "current / previous employer details with duration",
             "prefered location", "skill set", "current ctc", "expected ctc", "notice period (days)"
         ]);
-
         var INTERVIEWER_SECTION_HEADERS = new Set([
             "rating (1-5)", "english language score", "computer skill score",
             "technical score", "communication score", "interviewer feedback",
@@ -363,6 +412,7 @@
         var interviewersList = [];
         var lookupsCache = null;
         var activeRow = null;
+        var activeMailCandidateId = "";
         var activeSummaryFilter = "ALL";
         var unlockedSections = { candidate: false, interviewer: false };
         var sortState = { key: "", dir: "asc" };
@@ -482,7 +532,6 @@
             return '<div class="border border-indigo-300 rounded-lg p-1.5 bg-indigo-50/50 space-y-1 text-[9px] text-slate-900">' +
                 '<div class="flex items-center justify-between border-b border-indigo-200 pb-0.5">' +
                 '<span class="font-black uppercase text-indigo-900">AI Resume Brief</span>' +
-                
                 '</div>' +
                 '<div class="flex flex-wrap gap-x-3 gap-y-0.5">' +
                 '<span><strong>Total Exp:</strong> ' + escHtml(b.totalExperience || "--") + '</span>' +
@@ -1084,7 +1133,8 @@
                     '<td class="px-3.5 py-3 text-rose-700 font-bold max-w-[180px] truncate" title="' + escHtml(verdict) + '">' + escHtml(verdict) + '</td>' +
                     '<td class="px-3.5 py-3 text-center whitespace-nowrap sticky right-0 bg-white border-l border-slate-100">' +
                     '<button type="button" onclick="window.openScheduledEditModal(\'' + escHtml(cid) + '\')" class="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-black rounded-xl text-[11px] mr-1 cursor-pointer">Edit</button>' +
-                    '<button type="button" onclick="window.openInterviewerHardcopyPdfModal(\'' + escHtml(cid) + '\')" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-xl text-[11px] cursor-pointer">PDF</button>' +
+                    '<button type="button" onclick="window.openInterviewerHardcopyPdfModal(\'' + escHtml(cid) + '\')" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-xl text-[11px] mr-1 cursor-pointer">PDF</button>' +
+                    '<button type="button" onclick="window.openSchSelectionMailModal(\'' + escHtml(cid) + '\')" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-[11px] cursor-pointer">Mail</button>' +
                     '</td>' +
                     '</tr>';
 
@@ -1104,6 +1154,7 @@
                     '<div class="flex gap-2 pt-2">' +
                     '<button type="button" onclick="window.openScheduledEditModal(\'' + escHtml(cid) + '\')" class="flex-1 py-2 bg-slate-900 text-white font-black rounded-xl text-xs cursor-pointer">Edit</button>' +
                     '<button type="button" onclick="window.openInterviewerHardcopyPdfModal(\'' + escHtml(cid) + '\')" class="flex-1 py-2 bg-indigo-600 text-white font-black rounded-xl text-xs cursor-pointer">PDF</button>' +
+                    '<button type="button" onclick="window.openSchSelectionMailModal(\'' + escHtml(cid) + '\')" class="flex-1 py-2 bg-emerald-600 text-white font-black rounded-xl text-xs cursor-pointer">Mail</button>' +
                     '</div>' +
                     '</div>' +
                     '</div>';
@@ -1111,7 +1162,7 @@
 
             container.innerHTML =
                 '<div class="hidden md:block overflow-x-auto max-h-[560px] border border-slate-200 rounded-xl">' +
-                '<table class="w-full text-left border-collapse text-xs min-w-[1320px]">' +
+                '<table class="w-full text-left border-collapse text-xs min-w-[1380px]">' +
                 '<thead><tr class="bg-slate-950 text-white font-black uppercase text-[10px] tracking-wider sticky top-0 z-10">' +
                 '<th onclick="window.sortScheduledBy(\'cid\')" class="px-3.5 py-3 cursor-pointer hover:bg-slate-800 select-none whitespace-nowrap">Candidate ID' + sortIcon("cid") + '</th>' +
                 '<th onclick="window.sortScheduledBy(\'name\')" class="px-3.5 py-3 cursor-pointer hover:bg-slate-800 select-none whitespace-nowrap">Candidate &amp; Role' + sortIcon("name") + '</th>' +
@@ -1411,6 +1462,112 @@
             }
         };
 
+        window.openSchSelectionMailModal = function (cid) {
+            if (!hasAdminOrHRAccess()) return;
+            var targetCid = String(cid || window.schActiveCandidateId || "").trim();
+            var row = schCache.find(function (r) { return String(findKey(r, "Candidate ID")).trim() === targetCid; });
+            if (!row) {
+                alert("Candidate record not found.");
+                return;
+            }
+            activeMailCandidateId = targetCid;
+
+            var name = String(findKey(row, "Candidate Name") || "Candidate").trim();
+            var email = String(findKey(row, "Email") || "").trim();
+            var position = String(findKey(row, "Position Applied") || "the applied post").trim();
+
+            document.getElementById("sch-mail-subtitle").textContent = "Candidate ID: " + targetCid + " · " + name;
+            document.getElementById("sch-mail-to").value = email;
+            document.getElementById("sch-mail-cc").value = "hr@comopower.com, ceploperationswing@gmail.com";
+            document.getElementById("sch-mail-subject").value = "Selection & Document Request for Further Process – " + position + " (" + targetCid + ")";
+
+            var defaultBody = [
+                "Dear " + name + ",",
+                "",
+                "Congratulations! We are pleased to inform you that you have been selected for the post of " + position + " for further process.",
+                "",
+                "Kindly reply to this email with the following information and documents:",
+                "",
+                "Last Employer Details:",
+                "Name: ",
+                "Address: ",
+                "Contact Person: ",
+                "Email: ",
+                "Salary CTC (LPA): ",
+                "Salary In Hand per Month: ",
+                "Mode of Salary (Cash / Bank Transfer / Cheque): ",
+                "",
+                "Provide the following documents:",
+                "- Qualification mark sheet and degree",
+                "- Last employer offer letter",
+                "- Last 3 months salary slips",
+                "- Recommendation letter if any",
+                "",
+                "Please note that the documents may be verified by the issuer.",
+                "",
+                "Best Regards,",
+                "Emplpoyee Service Portal",
+                "HR Department",
+                "Comopower Engineers Private Limited",
+                "Lucknow"
+            ].join("\n");
+
+            document.getElementById("sch-mail-body").value = defaultBody;
+            document.getElementById("sch-mail-modal").classList.remove("hidden");
+            if (window.lucide) lucide.createIcons();
+        };
+
+        window.closeSchMailModal = function () {
+            document.getElementById("sch-mail-modal").classList.add("hidden");
+            activeMailCandidateId = "";
+        };
+
+        window.sendSchSelectionEmail = async function (event) {
+            event.preventDefault();
+            if (!hasAdminOrHRAccess()) return;
+
+            var to = (document.getElementById("sch-mail-to")?.value || "").trim();
+            var cc = (document.getElementById("sch-mail-cc")?.value || "").trim();
+            var subject = (document.getElementById("sch-mail-subject")?.value || "").trim();
+            var body = (document.getElementById("sch-mail-body")?.value || "").trim();
+
+            if (!to) { alert("Candidate email address is required."); return; }
+            if (!subject || !body) { alert("Subject and email body are required."); return; }
+            if (!confirm("Send selection email to " + to + (cc ? "\nCC: " + cc : "") + "?")) return;
+
+            var u = getCurrentUserSafe();
+            var btn = document.getElementById("sch-mail-send-btn");
+            var prevHtml = btn ? btn.innerHTML : "Send Email";
+            if (btn) { btn.disabled = true; btn.textContent = "Sending..."; }
+
+            try {
+                var resRaw = await fetch(endpoint, {
+                    method: "POST",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    redirect: "follow",
+                    body: JSON.stringify({
+                        action: "sendSelectionEmail",
+                        candidateId: activeMailCandidateId,
+                        to: to,
+                        cc: cc,
+                        subject: subject,
+                        body: body,
+                        actorName: (u && (u.employeeName || u["Employee Name"])) || "Admin/HR",
+                        actorRole: (u && u.role) || "ADMIN"
+                    })
+                });
+                var rawText = await resRaw.text();
+                var res = JSON.parse(rawText);
+                if (!res || !res.status) throw new Error((res && res.message) || "Failed to send email.");
+                alert("Selection email sent successfully to " + to + ".");
+                window.closeSchMailModal();
+            } catch (err) {
+                alert("Mail Error: " + err.message);
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerHTML = prevHtml; }
+            }
+        };
+
         function hasValue(val) {
             return String(val == null ? "" : val).trim() !== "";
         }
@@ -1473,9 +1630,7 @@
                 reqItems.push([label, findKey(reqRow, h)]);
             });
 
-            var cndItems = [
-                ["Source or Reference", sourceRefVal]
-            ];
+            var cndItems = [["Source or Reference", sourceRefVal]];
             var cndAdded = new Set(["source or reference"]);
             var activeIntHeaders = schHeaders.length ? schHeaders : Object.keys(row).filter(function (k) { return k.indexOf("_") !== 0; });
 
