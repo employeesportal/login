@@ -338,7 +338,7 @@
         var pdfLibLoadingPromise = null;
 
         var OPTION_LISTS = {
-           "status": ["Scheduled", "Interviewed", "Completed", "Selected", "Mail send for Documents", "Rejected", "Hold", "Rescheduled", "No Show", "Cancelled", "Form Submitted"],
+            "status": ["Scheduled", "Interviewed", "Completed", "Selected", "Mail send for Documents", "Rejected", "Hold", "Rescheduled", "No Show", "Cancelled", "Form Submitted"],
             "admin verdit": ["Pending", "Selected", "Rejected", "Hold", "Approved for Offer", "Negotiation", "Offer Sent", "Joined", "Dropped"],
             "recommendation": ["Strong Hire", "Hire", "Hold", "Reject"],
             "mode": ["Video Conference", "Telephonic", "In-person (HO)", "In-person (RO)"],
@@ -351,7 +351,8 @@
         var SECTION_OVERRIDES = {
             "current / previous employer details with duration": "candidate",
             "qualification with passing year": "candidate",
-            "qualification": "candidate"
+            "qualification": "candidate",
+            "personal information": "candidate"
         };
 
         var META_HEADERS = new Set(["admin updated by", "admin updated at"]);
@@ -373,7 +374,8 @@
             "timestamp", "candidate id", "candidate name", "phone", "email",
             "position applied", "qualification with passing year", "qualification",
             "total experience", "current / previous employer details with duration",
-            "prefered location", "skill set", "current ctc", "expected ctc", "notice period (days)"
+            "prefered location", "skill set", "current ctc", "expected ctc", "notice period (days)",
+            "personal information"
         ]);
         var INTERVIEWER_SECTION_HEADERS = new Set([
             "rating (1-5)", "english language score", "computer skill score",
@@ -388,7 +390,7 @@
             if (APPOINTMENT_SECTION_HEADERS.has(l)) return "appointment";
             if (CANDIDATE_SECTION_HEADERS.has(l)) return "candidate";
             if (INTERVIEWER_SECTION_HEADERS.has(l)) return "interviewer";
-            if (/employer|experience|qualif|skill|notice|ctc/.test(l) && !/offered|negotiat|recommended|final|approved/.test(l)) {
+            if (/employer|experience|qualif|skill|notice|ctc|personal\s*info/.test(l) && !/offered|negotiat|recommended|final|approved/.test(l)) {
                 return "candidate";
             }
             if (/score|rating|feedback|recommend/.test(l)) {
@@ -398,7 +400,7 @@
         }
 
         function isLongTextHeader(hdr) {
-            return /employer|feedback|remark|comment|address|description|detail|summary/i.test(String(hdr || ""));
+            return /employer|feedback|remark|comment|address|description|detail|summary|personal\s*info/i.test(String(hdr || ""));
         }
 
         var schHeaders = [];
@@ -408,6 +410,7 @@
         var reqMap = new Map();
         var candidatesRefMap = new Map();
         var candidatesQualMap = new Map();
+        var candidatesPersonalMap = new Map();
         var candidatesCvMap = new Map();
         var interviewersList = [];
         var lookupsCache = null;
@@ -893,7 +896,6 @@
                 return Array.from(map.values());
             }
 
-            // Fallback if a backend ever returns rows[]
             var rows = Array.isArray(lookups.rows) ? lookups.rows : [];
             var headers = Array.isArray(lookups.headers) ? lookups.headers : [];
             var idHdr = headers.find(function (h) {
@@ -988,15 +990,18 @@
 
                 candidatesRefMap = new Map();
                 candidatesQualMap = new Map();
+                candidatesPersonalMap = new Map();
                 candidatesCvMap = new Map();
                 if (cndRes && cndRes.status && Array.isArray(cndRes.data)) {
                     cndRes.data.forEach(function (c) {
                         var cid = String(findKey(c, "Candidate ID") || "").trim().toLowerCase();
                         var refVal = String(findKey(c, "Source or Reference") || findKey(c, "Source") || "").trim();
                         var qualYearVal = String(findKey(c, "Qualification with Passing Year") || findKey(c, "Qualification") || "").trim();
+                        var personalVal = String(findKey(c, "Personal Information") || "").trim();
                         var cvVal = String((c && c._cv && c._cv.viewUrl) || findKey(c, "Resume URL") || findKey(c, "CV URL") || findKey(c, "Upload Resume") || "").trim();
                         if (cid && refVal) candidatesRefMap.set(cid, refVal);
                         if (cid && qualYearVal) candidatesQualMap.set(cid, qualYearVal);
+                        if (cid && personalVal) candidatesPersonalMap.set(cid, personalVal);
                         if (cid && /^https?:\/\//i.test(cvVal)) candidatesCvMap.set(cid, cvVal);
                     });
                 }
@@ -1141,6 +1146,7 @@
             rows.forEach(function (row, idx) {
                 var cid = String(findKey(row, "Candidate ID") || "");
                 var name = String(findKey(row, "Candidate Name") || cid);
+                var personalInfo = String(findKey(row, "Personal Information") || candidatesPersonalMap.get(cid.toLowerCase()) || "").trim();
                 var reqId = String(findKey(row, "Req ID") || "--");
                 var intName = String(findKey(row, "Interviewer Name") || findKey(row, "Interviwer Name") || "Unassigned");
                 var intId = String(findKey(row, "Interviewer ID") || findKey(row, "Interviwer ID") || "--");
@@ -1163,7 +1169,7 @@
                 desktopRows +=
                     '<tr class="hover:bg-slate-50 align-top">' +
                     '<td class="px-3.5 py-3 font-mono font-black text-indigo-700 whitespace-nowrap">' + escHtml(cid) + '</td>' +
-                    '<td class="px-3.5 py-3"><strong class="text-slate-900 block">' + escHtml(name) + '</strong><span class="text-[11px] text-slate-500">' + escHtml(findKey(row, "Position Applied") || "--") + '</span></td>' +
+                    '<td class="px-3.5 py-3"><strong class="text-slate-900 block">' + escHtml(name) + '</strong><span class="text-[11px] text-slate-500 block">' + escHtml(findKey(row, "Position Applied") || "--") + '</span>' + (personalInfo ? '<span class="text-[10px] text-slate-600 font-medium block mt-0.5 whitespace-pre-wrap break-words" title="' + escHtml(personalInfo) + '">' + escHtml(personalInfo) + '</span>' : '') + '</td>' +
                     '<td class="px-3.5 py-3 font-mono text-[11px] whitespace-nowrap">' + escHtml(reqId) + '</td>' +
                     '<td class="px-3.5 py-3 whitespace-nowrap"><div class="font-bold text-slate-900">' + escHtml(intName) + '</div><div class="text-[10px] font-mono text-slate-500">' + escHtml(intId) + '</div></td>' +
                     '<td class="px-3.5 py-3 font-mono text-[11px] whitespace-nowrap">' + dtHtml + '</td>' +
@@ -1185,6 +1191,7 @@
                     '<i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>' +
                     '</div>' +
                     '<div id="' + cardId + '" class="hidden p-4 space-y-2 text-xs border-t border-slate-100">' +
+                    (personalInfo ? '<div class="bg-slate-50 border border-slate-200 rounded-lg p-2"><span class="text-[9px] uppercase font-black text-slate-400 block">Personal Information</span><span class="font-medium text-slate-800 whitespace-pre-wrap break-words">' + escHtml(personalInfo) + '</span></div>' : '') +
                     '<div class="flex justify-between"><span class="text-slate-400 font-bold">Req ID</span><span class="font-mono">' + escHtml(reqId) + '</span></div>' +
                     '<div class="flex justify-between"><span class="text-slate-400 font-bold">Interviewer</span><span>' + escHtml(intName) + ' (' + escHtml(intId) + ')</span></div>' +
                     '<div class="flex justify-between"><span class="text-slate-400 font-bold">' + (log.hasEnd ? 'Interview End' : 'Scheduled') + '</span><span class="font-mono">' + (log.hasEnd ? escHtml(log.endDateStr + ' ' + log.endTimeStr) : escHtml(formatIndianDate(findKey(row, "Interview Date")) + ' ' + formatIndianTimeAMPM(findKey(row, "Interview Time")))) + '</span></div>' +
@@ -1353,10 +1360,15 @@
             apptBox.innerHTML = ""; cndBox.innerHTML = ""; intBox.innerHTML = ""; admBox.innerHTML = "";
 
             var headers = schHeaders.length ? schHeaders : Object.keys(row).filter(function (k) { return k.indexOf("_") !== 0; });
+            var hasPersonalInHeaders = false;
             headers.forEach(function (h) {
                 var l = h.toLowerCase();
+                if (l === "personal information") hasPersonalInHeaders = true;
                 if (META_HEADERS.has(l) || l === "req id" || /interviewer\s*id|interviwer\s*id|interviewer\s*name|interviwer\s*name/.test(l)) return;
                 var val = row[h] == null ? "" : row[h];
+                if (l === "personal information" && !String(val).trim()) {
+                    val = candidatesPersonalMap.get(String(cid).trim().toLowerCase()) || "";
+                }
                 var section = classifyHeaderSection(h);
                 var card = renderFieldControl(h, val, section, section === "candidate" || section === "interviewer");
                 if (section === "appointment") apptBox.insertAdjacentHTML("beforeend", card);
@@ -1364,6 +1376,11 @@
                 else if (section === "interviewer") intBox.insertAdjacentHTML("beforeend", card);
                 else admBox.insertAdjacentHTML("beforeend", card);
             });
+
+            if (!hasPersonalInHeaders) {
+                var pVal = candidatesPersonalMap.get(String(cid).trim().toLowerCase()) || "";
+                cndBox.insertAdjacentHTML("beforeend", renderFieldControl("Personal Information", pVal, "candidate", true));
+            }
 
             var refVal = candidatesRefMap.get(String(cid).trim().toLowerCase()) || findKey(row, "Source or Reference") || "";
             cndBox.insertAdjacentHTML("beforeend",
@@ -1603,7 +1620,6 @@
                 var res = JSON.parse(rawText);
                 if (!res || !res.status) throw new Error((res && res.message) || "Failed to send email.");
 
-                // Update Status in Hiring_Interviews to "Mail send for Documents"
                 var row = schCache.find(function (r) {
                     return String(findKey(r, "Candidate ID")).trim() === String(activeMailCandidateId).trim();
                 });
@@ -1642,7 +1658,6 @@
                 if (btn) { btn.disabled = false; btn.innerHTML = prevHtml; }
             }
         };
-
 
         function hasValue(val) {
             return String(val == null ? "" : val).trim() !== "";
@@ -1718,10 +1733,16 @@
                     if (!hasValue(val) && (l === "qualification with passing year" || l === "qualification")) {
                         val = candidatesQualMap.get(targetCid.toLowerCase()) || "";
                     }
+                    if (!hasValue(val) && l === "personal information") {
+                        val = candidatesPersonalMap.get(targetCid.toLowerCase()) || "";
+                    }
                     cndItems.push([h, val]);
                     cndAdded.add(l);
                 }
             });
+            if (!cndAdded.has("personal information")) {
+                cndItems.push(["Personal Information", findKey(row, "Personal Information") || candidatesPersonalMap.get(targetCid.toLowerCase()) || ""]);
+            }
             cndItems.push([
                 log.hasEnd ? "Interview End" : "Schedule",
                 log.hasEnd ? (log.endDateStr + " " + log.endTimeStr) : (formatIndianDate(findKey(row, "Interview Date")) + " " + formatIndianTimeAMPM(findKey(row, "Interview Time")))
