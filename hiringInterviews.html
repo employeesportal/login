@@ -513,7 +513,7 @@
                                 ${(genQs.length ? genQs : [
                                     "What drew you to this role and our company right now?",
                                     "Walk me through a tough deadline or ownership moment where things didn't go as planned.",
-                                    "What are your expectations around location, travel, notice period, and compensation?"
+                                    "What are your expectations around location, travel, notice period (Days), and compensation?"
                                 ]).map(q => `<li>${escHtml(q)}</li>`).join("")}
                             </ul>
                         </div>
@@ -1317,7 +1317,7 @@
                 ["Skill Set", findKey(row, "Skill Set")],
                 ["Current CTC", findKey(row, "Current CTC")],
                 ["Expected CTC", findKey(row, "Expected CTC")],
-                ["Notice Period", findKey(row, "Notice Period (Days)")]
+                ["Notice Period (Days)", findKey(row, "Notice Period (Days)")]
             ];
 
             const seenSnapKeys = new Set(snapEntries.map(([lbl]) => compactKey(lbl)).concat(["sourceorreference", "candidateid", "candidatename", "totalexperience", "noticeperioddays"]));
