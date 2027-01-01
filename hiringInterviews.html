@@ -1,1493 +1,628 @@
-<div
-    class="w-full max-w-7xl mx-auto glass-panel p-4 sm:p-6 rounded-3xl border border-slate-200 shadow-xl bg-white fade-in-up">
-    <!-- Header Section -->
-    <div class="border-b border-slate-200 pb-4 mb-5 space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-                <h3 class="text-lg sm:text-xl font-black tracking-tight text-slate-900 flex items-center gap-2">
-                    <i data-lucide="clipboard-check" class="text-emerald-600 w-5 h-5"></i> Interviewer Portal
-                </h3>
-                <p class="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">
+<!DOCTYPE html>
+<html lang="en">
 
-                </p>
-            </div>
-            <div class="flex items-center gap-2 flex-wrap">
-                <span id="int-emp-badge"
-                    class="px-3 py-1.5 rounded-xl text-[10px] font-mono font-black uppercase bg-slate-100 text-slate-800 border border-slate-200"></span>
-                <button onclick="window.refreshHiringInterviews(true)"
-                    class="px-3.5 py-2.5 bg-slate-950 hover:bg-slate-900 text-white font-black text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
-                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh
-                </button>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Service Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        .sidebar-hidden {
+            display: none !important;
+        }
+
+        @media (min-width: 768px) {
+            .sidebar-hidden {
+                display: flex !important;
+            }
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex flex-col antialiased bg-slate-50">
+
+    <script>
+        const API_URL = "https://script.google.com/macros/s/AKfycbxg1dvpi4oRZi2Vd6OIftjcEn_utiqQxBHOxLJ8BZe7EmYdWgu8TzYJ4zzNsXuk3NaY/exec";
+        const HIRING_API_URL = "https://script.google.com/macros/s/AKfycbwPPnQPDsvPVDVyKM1hYJrhxfe2NCdzUZ8uLzkcNCWIVOU3u65-KxVsV0fKQJdHLsvulA/exec";
+        const FWQI_API_URL = "https://script.google.com/macros/s/AKfycbxtfzU79pCD4CrS5MUjHQaYxClgWtrYQv0YE0Br60OaLF5rxA1r7A6vMzugzD8zXRM/exec";
+        const DAILY_PROGRESS_API_URL = "https://script.google.com/macros/s/AKfycbzcnB0SvbQ7w6xaVzef1ivCWre9UGBNjsIBwKgcfb2A6GZLfu6wAsolxKNJAu93t65v/exec";
+        const DAILY_PROGRESS_ENTRY_API_URL = "https://script.google.com/macros/s/AKfycbzcnB0SvbQ7w6xaVzef1ivCWre9UGBNjsIBwKgcfb2A6GZLfu6wAsolxKNJAu93t65v/exec";
+        let currentUser = null;
+    </script>
+
+
+    <div id="app-root" class="flex-1 flex flex-col h-screen overflow-hidden"> </div>
+
+
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const cachedUserString = localStorage.getItem("current_user_cache");
+            if (cachedUserString) {
+                try {
+                    currentUser = JSON.parse(cachedUserString);
+                    currentUser.employeeId = currentUser.employeeId || currentUser["Employee ID"] || currentUser.empId || currentUser.empCode || "";
+                    window.currentUser = currentUser;
+                    mountDashboardShell();
+                } catch (e) {
+                    window.performManualLogout();
+                }
+            } else {
+                loadApplicationFrame("login.html");
+            }
+        });
+
+        async function loadApplicationFrame(fileUrl) {
+            const root = document.getElementById("app-root");
+            try {
+                const response = await fetch(fileUrl);
+                if (!response.ok) throw new Error();
+                root.innerHTML = await response.text();
+
+                const scripts = root.getElementsByTagName("script");
+                for (let script of scripts) {
+                    const newScript = document.createElement("script");
+                    newScript.text = script.innerText;
+                    document.head.appendChild(newScript).parentNode.removeChild(newScript);
+                }
+                lucide.createIcons();
+            } catch (e) {
+                root.innerHTML = `<div class="p-6 text-red-700 font-bold">Failed to render core interface bundle.</div>`;
+            }
+        }
+
+        function mountDashboardShell() {
+            const root = document.getElementById("app-root");
+            root.innerHTML = `
+        <div class="flex flex-1 h-screen overflow-hidden relative">
+            <!-- Sidebar -->
+            <aside id="sidebar" class="sidebar-hidden md:flex absolute md:relative w-64 h-full bg-slate-900 text-white flex-col justify-between border-r border-slate-800 z-50 shadow-2xl overflow-y-auto">
+                <div>
+                    <div class="p-5 border-b border-slate-800 bg-slate-950 flex items-center justify-between sticky top-0 z-20">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="layout-dashboard" class="text-blue-500 w-5 h-5"></i>
+                            <span class="font-black text-xs tracking-wider uppercase text-slate-200">Modules</span>
+                        </div>
+                        <button onclick="toggleSidebar()" class="md:hidden text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+                    </div>
+                    <nav id="dynamic-role-nav" class="mt-4 pr-3 space-y-1 pb-4"></nav>
+                </div>
+                <div class="p-4 bg-slate-950/80 sticky bottom-0 z-20 border-t border-slate-800">
+                    <button onclick="window.performManualLogout()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-black text-red-400 bg-red-500/5 hover:bg-red-500/10 border border-red-500/10 transition">
+                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Logout
+                    </button>
+                </div>
+            </aside>
+
+            <!-- Main Content Container -->
+            <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+                <!-- Mobile Navigation Bar with Sidebar Menu Toggle -->
+                <div class="bg-white border-b border-slate-200 flex items-center justify-between px-4 py-3 sticky top-0 z-40 shadow-sm md:hidden">
+                    <div class="flex items-center gap-3">
+                        <button onclick="toggleSidebar()" class="text-slate-800 p-1 rounded-lg hover:bg-slate-100 transition"><i data-lucide="menu" class="w-6 h-6"></i></button>
+                        <span class="font-black text-xs uppercase tracking-wider text-slate-800">Employee Portal</span>
+                    </div>
+                    <div id="mobile-topbar-mount-node" class="flex items-center gap-2"></div>
+                </div>
+
+                <!-- Desktop Topbar Mount Node -->
+                <div id="topbar-mount-node" class="shrink-0 w-full hidden md:block"></div> 
+
+                <!-- Scrollable Main Viewport Area -->
+                <main id="view-port" class="workspace-container flex-1 p-3 sm:p-6 overflow-y-auto bg-slate-50 flex flex-col justify-start items-center"></main>
             </div>
         </div>
+    `;
 
-        <!-- Filters -->
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full flex-wrap">
-            <div class="relative flex-1 min-w-[220px] sm:max-w-sm">
-                <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400">
-                    <i data-lucide="search" class="w-4 h-4"></i>
+            window.toggleSidebar = () => {
+                document.getElementById('sidebar').classList.toggle('sidebar-hidden');
+            };
+
+            buildNavigationMenuByRole();
+
+            loadComponentToContainer("topbar.html", "topbar-mount-node");
+            loadComponentToContainer("topbar.html", "mobile-topbar-mount-node");
+
+            window.showWelcomeMessage();
+            window.startGlobalSessionManager();
+        }
+
+        window.showWelcomeMessage = async function () {
+            document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("nav-btn-active"));
+            const view = document.getElementById("view-port");
+
+            const designationBadge = currentUser.designation ? `
+                <span class="inline-block mt-2 bg-blue-600 border border-blue-700 text-white font-black uppercase text-[10px] px-2.5 py-0.5 rounded shadow-sm tracking-wider">
+                    ${currentUser.designation}
                 </span>
-                <input type="text" id="int-search-input" oninput="window.filterHiringInterviews()"
-                    placeholder="Search Candidate ID, name, Req ID..."
-                    class="w-full pl-9 pr-4 py-2 border border-slate-300 rounded-xl text-xs bg-slate-50 font-bold focus:ring-2 focus:ring-emerald-500 outline-none text-slate-900">
-            </div>
+            ` : '';
 
-            <select id="int-status-filter" onchange="window.handleIntStatusSelect()"
-                class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-slate-50 font-bold focus:ring-2 focus:ring-emerald-500 outline-none">
-                <option value="">All Statuses</option>
-            </select>
-
-            <select id="int-rec-filter" onchange="window.filterHiringInterviews()"
-                class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-slate-50 font-bold focus:ring-2 focus:ring-emerald-500 outline-none">
-                <option value="">All Recommendations</option>
-            </select>
-
-            <button onclick="window.clearInterviewFilters()"
-                class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 shrink-0">
-                <i data-lucide="x-circle" class="w-4 h-4 text-emerald-600"></i> Clear
-            </button>
-        </div>
-    </div>
-
-    <!-- Clickable Summary Cards -->
-    <div id="int-summary-cards" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5"></div>
-
-    <!-- Dual Layout Data Container -->
-    <div id="int-data-container" class="w-full bg-white border border-slate-200 rounded-2xl shadow-inner p-2 sm:p-4">
-        <div class="p-10 text-center text-slate-500 font-bold animate-pulse">Loading allotted interviews...</div>
-    </div>
-</div>
-
-<!-- Interview Evaluation & Split CV Modal -->
-<div id="int-eval-modal"
-    class="hidden fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/70 backdrop-blur-sm">
-    <div
-        class="bg-white w-full max-w-[1440px] max-h-[96vh] overflow-y-auto rounded-3xl shadow-2xl p-4 sm:p-6 relative border border-slate-200">
-        <div
-            class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 pb-3 mb-4 gap-2">
-            <div>
-                <h4 id="int-modal-title" class="text-base sm:text-lg font-black text-slate-900">Interview Evaluation
-                </h4>
-                <p id="int-modal-subtitle" class="text-[11px] font-mono text-slate-500 font-bold"></p>
-            </div>
-            <div class="flex items-center gap-2 self-end sm:self-auto">
-                <button type="button" onclick="window.generateInterviewCvBrief(false)"
-                    class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[11px] font-black cursor-pointer flex items-center gap-1">
-                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Resume Brief
-                </button>
-                <button type="button" onclick="window.toggleCvExpandMode()"
-                    class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-[11px] font-black cursor-pointer flex items-center gap-1">
-                    <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> <span id="int-cv-expand-lbl">Bigger CV</span>
-                </button>
-                <button onclick="window.closeInterviewModal()"
-                    class="p-2 bg-slate-100 hover:bg-slate-200 rounded-full cursor-pointer">
-                    <i data-lucide="x" class="w-4 h-4 text-slate-600"></i>
-                </button>
-            </div>
-        </div>
-
-        <!-- Split View: Side-by-side on Laptop/Desktop, CV below Form on Mobile -->
-        <div id="int-split-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <form id="int-eval-form" onsubmit="window.submitInterviewEvaluation(event)" class="lg:col-span-5 space-y-4">
-                <div id="int-lock-warning"
-                    class="hidden p-3.5 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-950 text-xs font-bold space-y-1">
-                    <div class="flex items-center gap-1.5 font-black uppercase text-[11px] text-amber-800">
-                        <i data-lucide="lock" class="w-4 h-4"></i> Locked — Evaluation Already Submitted
-                    </div>
-                    <p id="int-lock-info" class="text-[11px] leading-relaxed"></p>
-                </div>
-
-                <!-- AI Resume Brief Panel (Interviewer Quick Analysis) -->
-                <div id="int-cv-brief-card"
-                    class="bg-indigo-50/50 border border-indigo-200 rounded-2xl p-3.5 space-y-2 text-xs">
-                    <div class="flex items-center justify-between gap-2 flex-wrap">
-                        <span
-                            class="text-[10px] font-black uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
-                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> AI Resume Brief
-                        </span>
-                        <div class="flex items-center gap-1.5">
-                            <button type="button" onclick="window.generateInterviewCvBrief(false)"
-                                class="px-2 py-0.5 bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-200 rounded-lg text-[10px] font-black cursor-pointer">
-                                Analyze CV
-                            </button>
-                            <button type="button" onclick="window.generateInterviewCvBrief(true)"
-                                class="px-2 py-0.5 bg-indigo-100 hover:bg-indigo-200 text-indigo-900 border border-indigo-200 rounded-lg text-[10px] font-black cursor-pointer">
-                                Re-run
-                            </button>
-                        </div>
-                    </div>
-                    <div id="int-cv-brief-body" class="text-[11px] text-slate-600">
-                        Click <strong>Resume Brief</strong> or <strong>Analyze CV</strong> to extract candidate expertise, positives, tenure, switching frequency, and suggested questions.
-                    </div>
-                </div>
-
-                <!-- Requirement Context by Req ID -->
-                <div class="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-3.5 space-y-2 text-xs">
-                    <div class="flex items-center justify-between">
-                        <span
-                            class="text-[10px] font-black uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
-                            <i data-lucide="briefcase" class="w-3.5 h-3.5"></i> Requirement Details
-                        </span>
-                        <span id="int-req-id-chip"
-                            class="font-mono text-[10px] font-black bg-white text-indigo-800 border border-indigo-200 px-2 py-0.5 rounded">--</span>
-                    </div>
-                    <div id="int-req-details-grid" class="grid grid-cols-2 gap-2"></div>
-                </div>
-
-                <!-- Candidate Reference Block (from Hiring_Candidates -> Source or Reference) -->
-                <div id="int-candidate-ref-block"
-                    class="bg-amber-50/70 border border-amber-200 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 flex-wrap text-xs">
-                    <span class="text-[10px] font-black uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
-                        <i data-lucide="tag" class="w-3.5 h-3.5"></i> Source or Reference
-                    </span>
-                    <span id="int-candidate-ref-value"
-                        class="font-bold text-amber-950 bg-white border border-amber-200 rounded-lg px-2.5 py-1 whitespace-pre-wrap break-words">--</span>
-                </div>
-
-                <!-- Candidate Interview Form Section -->
-                <div class="space-y-2">
-                    <div class="flex items-center justify-between px-1">
-                        <span class="text-[10px] font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                            <i data-lucide="user-check" class="w-3.5 h-3.5 text-slate-500"></i> Candidate Interview Form
-                        </span>
-                        <span class="text-[9px] font-bold uppercase text-slate-400">Read-Only</span>
-                    </div>
-
-                    <!-- Candidate Snapshot -->
-                    <div id="int-candidate-snapshot"
-                        class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs">
-                    </div>
-
-                    <!-- Scheduled Interview Details (Read-Only Filled) -->
-                    <div id="int-schedule-info"
-                        class="grid grid-cols-3 gap-2.5 bg-sky-50/60 border border-sky-200 rounded-2xl p-3.5 text-xs"></div>
-                </div>
-
-                <!-- Interviewer Evaluation Fields -->
-                <div class="bg-emerald-50/40 border border-emerald-200 rounded-2xl p-4 space-y-3.5 text-xs">
-                    <div class="flex items-center justify-between border-b border-emerald-200 pb-2 gap-2 flex-wrap">
-                        <span class="text-[10px] font-black uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
-                            <i data-lucide="clipboard-edit" class="w-3.5 h-3.5"></i> Interviewer Evaluation (One-Time Submission)
-                        </span>
-                        <span id="int-open-stamp" class="text-[10px] font-mono font-bold text-slate-600"></span>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Rating
-                                (1-5)</label>
-                            <select id="int-field-rating"
-                                class="int-eval-input w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold">
-                                <option value="">-- Select --</option>
-                                <option value="1">1</option>
-                                <option value="2">2</option>
-                                <option value="3">3</option>
-                                <option value="4">4</option>
-                                <option value="5">5</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label
-                                class="block text-[10px] uppercase font-black text-slate-700 mb-1">Recommendation</label>
-                            <select id="int-field-rec"
-                                class="int-eval-input w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold">
-                                <option value="">-- Select --</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-[10px] uppercase font-black text-slate-700 mb-1">English Language
-                                Score</label>
-                            <input type="text" id="int-field-english"
-                                class="int-eval-input w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold"
-                                placeholder="e.g., 8/10">
-                        </div>
-                        <div>
-                            <label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Computer Skill
-                                Score</label>
-                            <input type="text" id="int-field-computer"
-                                class="int-eval-input w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold"
-                                placeholder="e.g., 8/10">
-                        </div>
-                        <div>
-                            <label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Technical
-                                Score</label>
-                            <input type="text" id="int-field-technical"
-                                class="int-eval-input w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold"
-                                placeholder="e.g., 8/10">
-                        </div>
-                        <div>
-                            <label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Communication
-                                Score</label>
-                            <input type="text" id="int-field-comm"
-                                class="int-eval-input w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold"
-                                placeholder="e.g., 8/10">
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Recommended
-                                CTC</label>
-                            <input type="text" id="int-field-rec-ctc"
-                                class="int-eval-input w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold"
-                                placeholder="e.g., 4.8 LPA">
-                        </div>
-
-                        <!-- Accommandation & TA (Saved into single Google Sheet column: "Accommandation & TA") -->
-                        <div class="sm:col-span-2 bg-white border border-slate-300 rounded-xl p-3 space-y-3">
-                            <div class="flex items-center justify-between border-b border-slate-100 pb-1.5">
-                                <span class="text-[10px] uppercase font-black text-slate-800">Accommandation &amp; TA (Offer Section Format)</span>
-                                <span class="text-[9px] font-mono text-slate-500">Single Column</span>
+            view.innerHTML = `
+                <div class="w-full max-w-7xl mx-auto p-2 sm:p-6 animate-fade-in">
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                        
+                        <!-- LEFT COLUMN: Profile & Reminders -->
+                        <div class="lg:col-span-6 space-y-6">
+                            <div class="text-center p-5 sm:p-8 bg-white border border-slate-300 rounded-3xl shadow-xl w-full">
+                                <div class="inline-flex p-4 bg-slate-100 text-slate-950 border border-slate-200 rounded-2xl mb-4">
+                                    <i data-lucide="smile" class="w-10 h-10"></i>
+                                </div>
+                                <h2 class="text-2xl font-black text-slate-950 tracking-tight">Welcome Back!</h2>
+                                <p id="welcome-user-lbl" class="text-slate-900 font-black mt-1 text-sm">${currentUser.employeeName}</p>
+                                <div class="font-mono text-[11px] text-slate-700 mt-0.5 font-bold">ID: ${currentUser.employeeId}</div>
+                                
+                                ${designationBadge}
+                                
+                                <p class="text-slate-800 text-xs font-medium mt-4 leading-relaxed border-t border-slate-200 pt-3 mb-2">
+                                    Select a module from the left bar layout panel to begin managing your day.
+                                </p>
                             </div>
-
-                            <!-- Top Discussion Owner (Single selection) -->
-                            <div class="flex items-center gap-3 flex-wrap">
-                                <label class="inline-flex items-center gap-1.5 font-bold text-slate-900 cursor-pointer">
-                                    <input type="checkbox" name="int-acct-mode" value="Will Discussed By HR" onchange="window.handleSingleSelectAccommTa('mode', this)" class="int-eval-input accent-emerald-600 rounded">
-                                    <span>Will Discussed By HR</span>
-                                </label>
-                                <label class="inline-flex items-center gap-1.5 font-bold text-slate-900 cursor-pointer">
-                                    <input type="checkbox" name="int-acct-mode" value="Discussed by Interviewer" onchange="window.handleSingleSelectAccommTa('mode', this)" class="int-eval-input accent-emerald-600 rounded">
-                                    <span>Discussed by Interviewer</span>
-                                </label>
-                                <label class="inline-flex items-center gap-1.5 font-bold text-slate-900 cursor-pointer">
-                                    <input type="checkbox" name="int-acct-mode" value="Not Applicable" onchange="window.handleSingleSelectAccommTa('mode', this)" class="int-eval-input accent-emerald-600 rounded">
-                                    <span>Not Applicable</span>
-                                </label>
-                            </div>
-
-                            <!-- Shown only when "Discussed by Interviewer" is selected -->
-                            <div id="int-acct-details-wrap" class="hidden space-y-3 pt-2 border-t border-slate-100">
-                                <!-- Accommodation Row (Single selection) -->
-                                <div class="space-y-2">
-                                    <div class="flex items-center gap-2.5 flex-wrap">
-                                        <span class="text-[10px] uppercase font-black text-slate-700">Accommodation:</span>
-                                        <label class="inline-flex items-center gap-1 font-bold text-slate-800 cursor-pointer">
-                                            <input type="checkbox" name="int-acc-opt" value="Company Guest House" onchange="window.handleSingleSelectAccommTa('acc', this)" class="int-eval-input accent-emerald-600 rounded">
-                                            <span>Company Guest House</span>
-                                        </label>
-                                        <label class="inline-flex items-center gap-1 font-bold text-slate-800 cursor-pointer">
-                                            <input type="checkbox" name="int-acc-opt" value="Company Pay" onchange="window.handleSingleSelectAccommTa('acc', this)" class="int-eval-input accent-emerald-600 rounded">
-                                            <span>Company Pay</span>
-                                        </label>
-                                        <label class="inline-flex items-center gap-1 font-bold text-slate-800 cursor-pointer">
-                                            <input type="checkbox" name="int-acc-opt" value="Personal" onchange="window.handleSingleSelectAccommTa('acc', this)" class="int-eval-input accent-emerald-600 rounded">
-                                            <span>Personal</span>
-                                        </label>
-                                        <label class="inline-flex items-center gap-1 font-bold text-slate-800 cursor-pointer">
-                                            <input type="checkbox" name="int-acc-opt" value="Not Applicable" onchange="window.handleSingleSelectAccommTa('acc', this)" class="int-eval-input accent-emerald-600 rounded">
-                                            <span>Not Applicable</span>
-                                        </label>
-                                    </div>
-
-                                    <!-- Conditional sub-options for Company Pay only (Single selection) -->
-                                    <div id="int-acc-company-pay-box"
-                                        class="hidden bg-emerald-50/70 border border-emerald-200 rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-                                        <div class="flex items-center gap-3 flex-wrap">
-                                            <span class="text-[10px] uppercase font-black text-emerald-900">Company Pay:</span>
-                                            <label class="inline-flex items-center gap-1 font-bold text-slate-800 cursor-pointer">
-                                                <input type="checkbox" name="int-acc-pay-opt" value="As Actual" onchange="window.handleSingleSelectAccommTa('accPay', this)" class="int-eval-input accent-emerald-600 rounded">
-                                                <span>As Actual</span>
-                                            </label>
-                                            <label class="inline-flex items-center gap-1 font-bold text-slate-800 cursor-pointer">
-                                                <input type="checkbox" name="int-acc-pay-opt" value="Upto" onchange="window.handleSingleSelectAccommTa('accPay', this)" class="int-eval-input accent-emerald-600 rounded">
-                                                <span>Upto</span>
-                                            </label>
-                                        </div>
-                                        <div id="int-acc-upto-box" class="hidden flex items-center gap-1.5">
-                                            <span class="text-[10px] font-bold text-slate-700">₹/mo:</span>
-                                            <input type="text" id="int-acc-amount" inputmode="decimal"
-                                                class="int-eval-input w-24 px-2 py-1 border border-slate-300 rounded-lg bg-white font-mono text-xs font-bold"
-                                                placeholder="Amount">
-                                        </div>
+                       
+                            <!-- STATIC REMINDER BANNER -->
+                            <div class="bg-indigo-50 border-l-4 border-indigo-500 p-4 rounded-r-xl shadow-sm text-left">
+                                <div class="flex items-start gap-3">
+                                    <span class="text-indigo-600 text-xl leading-none mt-0.5">🔔</span>
+                                    <div class="w-full">
+                                        <h4 class="text-sm font-black uppercase tracking-wider text-indigo-900 mb-2">Daily Reminders</h4>
+                                        <ul class="text-[11px] font-bold text-indigo-950 leading-relaxed uppercase space-y-2">
+                                            <li>👉 <strong class="text-indigo-700">Update Contact Info:</strong> Ensure your Email and Phone Number are up to date in the "My Account Profile" tab.</li>
+                                            <li>👉 <strong class="text-indigo-700">Mark Attendance:</strong> Do not forget to submit your Log-In and Log-Out daily in the "Mark Attendance" module.</li>
+                                        </ul>
                                     </div>
                                 </div>
+                            </div>
 
-                                <!-- TA Row (Single selection) -->
-                                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                                    <div class="flex items-center gap-2.5 flex-wrap">
-                                        <span class="text-[10px] uppercase font-black text-slate-700">TA:</span>
-                                        <label class="inline-flex items-center gap-1 font-bold text-slate-800 cursor-pointer">
-                                            <input type="checkbox" name="int-ta-opt" value="Fixed" onchange="window.handleSingleSelectAccommTa('ta', this)" class="int-eval-input accent-emerald-600 rounded">
-                                            <span>Fixed</span>
-                                        </label>
-                                        <label class="inline-flex items-center gap-1 font-bold text-slate-800 cursor-pointer">
-                                            <input type="checkbox" name="int-ta-opt" value="As Actual" onchange="window.handleSingleSelectAccommTa('ta', this)" class="int-eval-input accent-emerald-600 rounded">
-                                            <span>As Actual</span>
-                                        </label>
-                                        <label class="inline-flex items-center gap-1 font-bold text-slate-800 cursor-pointer">
-                                            <input type="checkbox" name="int-ta-opt" value="Not Applicable" onchange="window.handleSingleSelectAccommTa('ta', this)" class="int-eval-input accent-emerald-600 rounded">
-                                            <span>Not Applicable</span>
-                                        </label>
-                                    </div>
-                                    <div id="int-ta-amount-box" class="hidden flex items-center gap-1.5">
-                                        <span class="text-[10px] font-bold text-slate-600">₹/mo:</span>
-                                        <input type="text" id="int-ta-amount" inputmode="decimal"
-                                            class="int-eval-input w-24 px-2 py-1 border border-slate-300 rounded-lg bg-slate-50 font-mono text-xs font-bold"
-                                            placeholder="Amount">
+                            <!-- MANDATORY NOTICE BANNER -->
+                            <div class="bg-slate-50 border-l-4 border-slate-500 p-4 rounded-r-xl shadow-sm text-left">
+                                <div class="flex items-start gap-3">
+                                    <span class="text-slate-600 text-lg leading-none mt-0.5">ℹ️</span>
+                                    <div>
+                                        <h4 class="text-xs font-black uppercase tracking-wider text-slate-800 mb-1">Mandatory Notice</h4>
+                                        <p class="text-[11px] font-bold text-slate-700 leading-relaxed mb-1.5">
+                                            All field activities, travel logs, and leave requests must be processed exclusively through this portal. 
+                                           <br> <strong class="bg-amber-200 px-1 rounded text-rose-700">Failure to mark your daily attendance (Log-In and Log-Out) will automatically result in being marked 'Absent' for the day.</strong>
+                                        </p>
+                                        <p class="text-[10px] font-black text-slate-500 italic border-t border-slate-200 pt-1.5 mt-1.5">
+                                            Coordinator: It is your responsibility to ensure these instructions are followed.
+                                        </p>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="sm:col-span-2">
-                            <label class="block text-[10px] uppercase font-black text-slate-700 mb-1">Interviewer
-                                Feedback</label>
-                            <textarea id="int-field-feedback" rows="3"
-                                class="int-eval-input w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-medium"
-                                placeholder="Write detailed interview notes..."></textarea>
+                        <!-- RIGHT COLUMN: Notice Board Container Card -->
+                        <div class="lg:col-span-6 space-y-6">
+                            <div class="bg-white border border-slate-300 rounded-3xl shadow-xl p-4 sm:p-6 flex flex-col h-full">
+                                <div id="notice-board-container" class="w-full">
+                                    <div class="p-6 text-center text-slate-400 font-bold animate-pulse text-xs">Loading notice board...</div>
+                                </div>
+                            </div>
                         </div>
+
                     </div>
                 </div>
 
-                <div class="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-slate-200">
-                    <button type="button" onclick="window.closeInterviewModal()"
-                        class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs rounded-xl cursor-pointer">
-                        Close
-                    </button>
-                    <button type="submit" id="int-submit-btn"
-                        class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl shadow-sm cursor-pointer">
-                        Submit Evaluation
-                    </button>
-                </div>
-            </form>
-
-            <!-- CV Preview Column (Side-by-side on Laptop, Below Form on Mobile) -->
-            <div id="int-cv-pane"
-                class="lg:col-span-7 bg-slate-900 border border-slate-700 rounded-2xl overflow-hidden shadow-inner flex flex-col min-h-[540px] lg:h-[84vh] lg:sticky lg:top-2">
-                <div
-                    class="px-4 py-2.5 bg-slate-950 text-white flex items-center justify-between border-b border-slate-800 text-xs">
-                    <span
-                        class="font-black uppercase tracking-wider text-[10px] text-sky-400 flex items-center gap-1.5">
-                        <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Candidate CV Preview
-                    </span>
-                    <a id="int-cv-external-link" href="#" target="_blank"
-                        class="hidden text-[11px] font-bold text-sky-300 hover:underline">
-                        Open in New Tab
-                    </a>
-                </div>
-                <div id="int-cv-viewer-body"
-                    class="flex-1 bg-slate-800 flex items-center justify-center p-4 text-center text-slate-300 text-xs font-bold">
-                    No CV linked for this Candidate ID.
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<script>
-    (() => {
-        const endpoint = (typeof HIRING_API_URL !== "undefined" && HIRING_API_URL)
-            || "https://script.google.com/macros/s/AKfycbxj23wlh4z5CgNUG6rZ4D6ShL9tmNjVGNzD15sroOw4LjVrNZtjNwafA2bfAPoYfL-H/exec";
-
-        const FALLBACK_RECOMMENDATIONS = ["Strong Hire", "Hire", "Hold", "Reject"];
-        const FALLBACK_STATUSES = ["Scheduled", "Interviewed", "Completed", "Rescheduled", "No Show", "Cancelled"];
-
-        const CV_BRIEF_CACHE_KEY = "cepl_int_cv_brief_v1";
-        let cvBriefCache = new Map();
-        try {
-            const saved = JSON.parse(sessionStorage.getItem(CV_BRIEF_CACHE_KEY) || "[]");
-            cvBriefCache = new Map(saved);
-        } catch (_) { }
-
-        const SNAPSHOT_KNOWN_KEYS = new Set([
-            "timestamp", "candidateid", "candidatename", "phone", "email", "reqid",
-            "positionapplied", "qualificationwithpassingyear", "qualification",
-            "totalexperience", "currentpreviousemployerdetailswithduration",
-            "preferedlocation", "preferredlocation", "skillset",
-            "currentctc", "expectedctc", "noticeperioddays"
-        ]);
-
-        const EVAL_OR_ADMIN_KEYS = new Set([
-            "mode", "round", "interviewerid", "interviwerid", "interviewername", "interviwername",
-            "rating15", "englishlanguagescore", "computerskillscore", "technicalscore",
-            "communicationscore", "interviewerfeedback", "recommendedctc", "accommandationta",
-            "accommodationta", "recommendation", "status", "adminverdit", "offeredctc",
-            "adminupdatedby", "adminupdatedat", "negotitatedctc", "negotiatedctc",
-            "finalstatusremark", "offerletterissuestatus", "reportingofficer",
-            "reportinglocation", "joiningstatus", "joiningdate",
-            "interviewersubmittedat", "interviewersubmittedby", "interviewdate", "interviewtime"
-        ]);
-
-        let intHeaders = [];
-        let reqHeaders = [];
-        let intCache = [];
-        let reqMap = new Map();
-        let candidatesCvMap = new Map();
-        let candidatesRefMap = new Map();
-        let candidatesQualMap = new Map();
-        let lookupsCache = null;
-        let activeRow = null;
-        let activeSummaryFilter = "ALL";
-        let cvExpanded = false;
-
-        function persistBriefCache() {
-            try {
-                sessionStorage.setItem(CV_BRIEF_CACHE_KEY, JSON.stringify(Array.from(cvBriefCache.entries()).slice(-100)));
-            } catch (_) { }
-        }
-
-        function renderCvBriefBody(brief) {
-            const body = document.getElementById("int-cv-brief-body");
-            if (!body) return;
-            const b = brief || {};
-            const skills = Array.isArray(b.topSkills) ? b.topSkills : (Array.isArray(b.expertise) ? b.expertise : []);
-            const positives = Array.isArray(b.positives) ? b.positives : [];
-            const concerns = Array.isArray(b.concerns) ? b.concerns : [];
-            const qs = Array.isArray(b.probeQuestions) ? b.probeQuestions : [];
-            const genQs = Array.isArray(b.generalFitQuestions) ? b.generalFitQuestions : [];
-            const last = (b.lastCompany && typeof b.lastCompany === "object") ? b.lastCompany : {};
-
-            const lastCompanyLine = [last.name, last.designation, last.duration, last.type]
-                .map(x => String(x || "").trim())
-                .filter(Boolean)
-                .join(" · ");
-
-            body.innerHTML = `
-                <div class="space-y-2.5">
-                    <!-- Quick Metrics -->
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                        <div class="bg-white border border-indigo-100 rounded-xl p-2"><span class="text-[8.5px] uppercase font-black text-slate-400 block">Total Exp</span><strong class="text-slate-900">${escHtml(b.totalExperience || "--")}</strong></div>
-                        <div class="bg-white border border-indigo-100 rounded-xl p-2"><span class="text-[8.5px] uppercase font-black text-slate-400 block">Exp Type</span><strong class="text-slate-900">${escHtml(b.experienceType || "--")}</strong></div>
-                        <div class="bg-white border border-indigo-100 rounded-xl p-2"><span class="text-[8.5px] uppercase font-black text-slate-400 block">Job Switches</span><strong class="text-slate-900">${escHtml(b.switchCount ?? "--")}</strong></div>
-                        <div class="bg-white border border-indigo-100 rounded-xl p-2"><span class="text-[8.5px] uppercase font-black text-slate-400 block">Internships</span><strong class="text-slate-900">${escHtml(b.internshipCount ?? "--")}</strong></div>
-                    </div>
-
-                    <!-- Last Company & Tenure -->
-                    <div class="bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-[9.5px] font-black uppercase tracking-wider text-slate-600">Last / Current Company</span>
-                            <span class="text-[9.5px] font-mono font-bold text-slate-500">Latest Tenure: ${escHtml(b.currentOrLastCompanyDuration || "--")} · Avg: ${escHtml(b.avgTenureMonths ? b.avgTenureMonths + " mo" : "--")}</span>
+                <!-- 🎯 GLOBAL MODAL FOR NOTICE DETAILS -->
+                <div id="notice-detail-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+                    <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl p-6 relative border border-slate-200">
+                        <button onclick="window.closeNoticeModal()" class="absolute top-4 right-4 p-2 bg-slate-100 rounded-full hover:bg-slate-200 transition cursor-pointer">
+                            <i data-lucide="x" class="w-4 h-4 text-slate-600"></i>
+                        </button>
+                        <div class="flex items-center gap-2 mb-3">
+                            <span id="modal-notice-badge" class="text-[10px] font-mono font-black px-2 py-0.5 rounded"></span>
+                            <span id="modal-notice-date" class="text-[10px] font-mono text-slate-400 font-bold"></span>
                         </div>
-                        <div class="text-[11px] font-bold text-slate-900">${escHtml(lastCompanyLine || "--")}</div>
-                    </div>
-
-                    <!-- Candidate Expertise -->
-                    <div class="bg-white border border-sky-200 rounded-xl p-2.5 space-y-1.5">
-                        <div class="text-[9.5px] font-black uppercase tracking-wider text-sky-800">Candidate Expertise</div>
-                        <div class="flex flex-wrap gap-1">
-                            ${skills.length
-                                ? skills.map(s => `<span class="px-2 py-0.5 bg-sky-50 border border-sky-200 rounded-lg text-[10px] font-bold text-sky-900">${escHtml(s)}</span>`).join("")
-                                : `<span class="text-[10.5px] text-slate-400 italic">Not extracted</span>`}
+                        <h3 id="modal-notice-author" class="text-xs font-black uppercase tracking-wider text-indigo-700 mb-3"></h3>
+                        <div class="max-h-64 overflow-y-auto pr-2 mb-4">
+                            <p id="modal-notice-body" class="text-xs text-slate-900 font-bold leading-relaxed whitespace-pre-wrap break-words bg-slate-50 p-4 rounded-2xl border border-slate-100"></p>
                         </div>
-                    </div>
-
-                    <!-- Positives & Gaps -->
-                    ${(positives.length || concerns.length) ? `
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-2.5 space-y-1">
-                            <div class="text-[9.5px] font-black uppercase tracking-wider text-emerald-800">Positives</div>
-                            ${positives.length
-                                ? `<ul class="list-disc pl-4 space-y-0.5 text-[10.5px] text-emerald-950 font-medium">${positives.map(p => `<li>${escHtml(p)}</li>`).join("")}</ul>`
-                                : `<span class="text-[10.5px] text-slate-500 italic">--</span>`}
+                        
+                        <div id="modal-delete-action-container" class="mb-3 hidden">
+                            <button id="modal-delete-btn" class="w-full py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 font-black text-xs rounded-xl border border-rose-200 transition flex items-center justify-center gap-1.5 cursor-pointer">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Delete This Notice
+                            </button>
                         </div>
-                        <div class="bg-rose-50/70 border border-rose-200 rounded-xl p-2.5 space-y-1">
-                            <div class="text-[9.5px] font-black uppercase tracking-wider text-rose-800">Gaps / Watchouts</div>
-                            ${concerns.length
-                                ? `<ul class="list-disc pl-4 space-y-0.5 text-[10.5px] text-rose-950 font-medium">${concerns.map(c => `<li>${escHtml(c)}</li>`).join("")}</ul>`
-                                : `<span class="text-[10.5px] text-slate-500 italic">--</span>`}
-                        </div>
-                    </div>` : ""}
 
-                    <!-- Switching & Role Fit -->
-                    ${b.switchingFlag ? `
-                    <div class="bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5 space-y-0.5">
-                        <div class="text-[9px] font-black uppercase tracking-wider text-amber-800">Switching &amp; Stability</div>
-                        <div class="text-[10.5px] font-bold text-amber-950">${escHtml(b.switchingFlag)}</div>
-                    </div>` : ""}
-
-                    ${b.roleFitSummary ? `
-                    <div class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 space-y-0.5">
-                        <div class="text-[9px] font-black uppercase tracking-wider text-slate-600">Role Fit Summary</div>
-                        <p class="text-[11px] font-medium text-slate-800 leading-snug">${escHtml(b.roleFitSummary)}</p>
-                    </div>` : ""}
-
-                    <!-- Suggested Questions -->
-                    <div class="bg-indigo-50/80 border border-indigo-200 rounded-xl p-2.5 space-y-2">
-                        <div>
-                            <div class="text-[9.5px] font-black uppercase tracking-wider text-indigo-900">Suggested Questions (Resume &amp; Tenure)</div>
-                            ${qs.length
-                                ? `<ul class="list-disc pl-4 space-y-0.5 text-[10.5px] text-slate-800 font-medium">${qs.map(q => `<li>${escHtml(q)}</li>`).join("")}</ul>`
-                                : `<span class="text-[10.5px] text-slate-500 italic">Click Re-run to generate suggested questions.</span>`}
-                        </div>
-                        <div class="pt-1.5 border-t border-indigo-200/80">
-                            <div class="text-[9.5px] font-black uppercase tracking-wider text-indigo-900">General Candidate-Fit Questions</div>
-                            <ul class="list-disc pl-4 space-y-0.5 text-[10.5px] text-slate-800 font-medium">
-                                ${(genQs.length ? genQs : [
-                                    "What drew you to this role and our company right now?",
-                                    "Walk me through a tough deadline or ownership moment where things didn't go as planned.",
-                                    "What are your expectations around location, travel, notice period, and compensation?"
-                                ]).map(q => `<li>${escHtml(q)}</li>`).join("")}
-                            </ul>
-                        </div>
+                        <button onclick="window.closeNoticeModal()" class="w-full py-2.5 bg-slate-900 text-white font-black text-xs rounded-xl hover:bg-slate-800 transition cursor-pointer">Close Notice</button>
                     </div>
                 </div>
             `;
-        }
-
-        window.generateInterviewCvBrief = async function (forceRefresh = false) {
-            if (!activeRow) return;
-            const cid = String(findKey(activeRow, "Candidate ID") || "").trim();
-            const cvUrl = getCvForCandidate(activeRow);
-            const body = document.getElementById("int-cv-brief-body");
-
-            if (!cvUrl) {
-                if (body) body.innerHTML = `<div class="text-amber-800 font-bold">No accessible CV link found for Candidate ID <span class="font-mono">${escHtml(cid)}</span>.</div>`;
-                return;
-            }
-
-            const reqId = String(findKey(activeRow, "Req ID") || "").trim();
-            const reqRow = reqMap.get(reqId.toLowerCase());
-            const roleTitle = (reqRow && (findKey(reqRow, "Job Title") || findKey(reqRow, "Department / Project")))
-                || findKey(activeRow, "Position Applied")
-                || "";
-            const cacheKey = `${cid}::${cvUrl}`;
-
-            if (!forceRefresh && cvBriefCache.has(cacheKey)) {
-                renderCvBriefBody(cvBriefCache.get(cacheKey));
-                return;
-            }
-
-            if (body) body.innerHTML = `<div class="py-3 text-center font-bold text-indigo-700 animate-pulse">Reading CV and generating interviewer brief...</div>`;
 
             try {
-                const resRaw = await fetch(endpoint, {
-                    method: "POST",
-                    headers: { "Content-Type": "text/plain;charset=utf-8" },
-                    redirect: "follow",
-                    body: JSON.stringify({
-                        action: "summarizeCandidateCV",
-                        candidateId: cid,
-                        resumeUrl: cvUrl,
-                        reqId: reqId,
-                        roleTitle: roleTitle,
-                        asOfDate: "2026-12-25"
-                    })
-                });
-                const rawText = await resRaw.text();
-                let res;
-                try {
-                    res = JSON.parse(rawText);
-                } catch (_) {
-                    throw new Error(`Non-JSON response (${resRaw.status}): ${rawText.slice(0, 180)}`);
-                }
-                if (!res.status || !res.brief) {
-                    throw new Error(res.message || "Failed to generate CV brief.");
-                }
-                cvBriefCache.set(cacheKey, res.brief);
-                persistBriefCache();
-                renderCvBriefBody(res.brief);
-            } catch (err) {
-                if (body) {
-                    body.innerHTML = `<div class="bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 text-rose-700 font-bold">CV Brief error: ${escHtml(err.message)}</div>`;
-                }
-            }
-        };
-
-        function normalizeBackendObject(obj) {
-            if (!obj || typeof obj !== "object") return {};
-            const clean = {};
-            for (const key in obj) {
-                if (Object.prototype.hasOwnProperty.call(obj, key)) {
-                    clean[String(key).replace(/\s+/g, "").toLowerCase()] = obj[key];
-                }
-            }
-            return clean;
-        }
-
-        function normId(val) {
-            return String(val || "")
-                .trim()
-                .toLowerCase()
-                .replace(/[\s_-]+/g, "");
-        }
-
-        function compactKey(val) {
-            return String(val || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-        }
-
-        function getEmpId() {
-            let u = window.currentUser;
-            if (!u) {
-                try {
-                    const cached = localStorage.getItem("current_user_cache");
-                    if (cached) {
-                        u = JSON.parse(cached);
-                        window.currentUser = u;
-                    }
-                } catch (e) { }
-            }
-            if (!u) return "";
-            const cleanUser = normalizeBackendObject(u);
-            return String(
-                cleanUser.employeeid ||
-                cleanUser.empid ||
-                cleanUser.empcode ||
-                cleanUser.coordinatorid ||
-                cleanUser.userid ||
-                cleanUser.id ||
-                ""
-            ).trim();
-        }
-
-        function escHtml(v) {
-            return String(v ?? "")
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;");
-        }
-
-        function findHeader(headers, target) {
-            const lower = String(target || "").toLowerCase();
-            return headers.find(h => h.toLowerCase() === lower) || target;
-        }
-
-        function findKey(row, target) {
-            if (!row || typeof row !== "object") return "";
-            const lower = String(target || "").toLowerCase();
-            const exactKey = Object.keys(row).find(k => k.toLowerCase() === lower);
-            if (exactKey !== undefined) return row[exactKey];
-
-            const compactTarget = compactKey(target);
-            const compactKeyMatch = Object.keys(row).find(k => compactKey(k) === compactTarget);
-            return compactKeyMatch !== undefined ? row[compactKeyMatch] : "";
-        }
-
-        function isRowAllottedToCoordinator(row, empId) {
-            const target = normId(empId);
-            if (!target) return false;
-            const clean = normalizeBackendObject(row);
-            const rowIds = [
-                clean.interviewerid,
-                clean.interviwerid,
-                clean.coordinatorid,
-                clean.assignedinterviewerid
-            ].map(normId).filter(Boolean);
-            return rowIds.includes(target);
-        }
-
-        function formatIndianDate(val) {
-            const raw = String(val || "").trim();
-            if (!raw) return "--";
-            const dPart = raw.split(/[T ]/)[0];
-            if (/^\d{4}-\d{2}-\d{2}$/.test(dPart)) {
-                const [y, m, d] = dPart.split("-");
-                return `${d}/${m}/${y}`;
-            }
-            if (/^\d{2}[-/]\d{2}[-/]\d{2,4}$/.test(dPart)) {
-                const [d, m, y] = dPart.split(/[-/]/);
-                return `${d.padStart(2, "0")}/${m.padStart(2, "0")}/${y.length === 2 ? "20" + y : y}`;
-            }
-            return raw;
-        }
-
-        function formatIndianTimeAMPM(val) {
-            const raw = String(val || "").trim();
-            if (!raw) return "--";
-            const m12 = raw.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)$/i);
-            if (m12) return `${String(parseInt(m12[1], 10)).padStart(2, "0")}:${m12[2]}${m12[3] ? ":" + m12[3] : ""} ${m12[4].toUpperCase()}`;
-            const m24 = raw.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
-            if (m24) {
-                let h = parseInt(m24[1], 10);
-                const mer = h >= 12 ? "PM" : "AM";
-                h = h % 12 || 12;
-                return `${String(h).padStart(2, "0")}:${m24[2]}${m24[3] ? ":" + m24[3] : ""} ${mer}`;
-            }
-            return raw;
-        }
-
-        function formatNowIndianDateTime() {
-            const now = new Date();
-            const dateStr = now.toLocaleDateString("en-IN", { day: "2-digit", month: "2-digit", year: "numeric" });
-            const timeStr = now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true }).toUpperCase();
-            return { dateStr, timeStr, full: `${dateStr} ${timeStr}` };
-        }
-
-        function formatShortAuditStamp(dateObj = new Date()) {
-            const parts = new Intl.DateTimeFormat("en-GB", {
-                timeZone: "Asia/Kolkata",
-                day: "2-digit",
-                month: "2-digit",
-                year: "2-digit",
-                hour: "2-digit",
-                minute: "2-digit",
-                second: "2-digit",
-                hour12: false
-            }).formatToParts(dateObj);
-            const map = {};
-            parts.forEach(p => { map[p.type] = p.value; });
-            return `${map.day}/${map.month}/${map.year} ${map.hour}:${map.minute}:${map.second}`;
-        }
-
-        function stripExistingAuditFooter(text) {
-            const raw = String(text || "");
-            const idx = raw.search(/\r?\nInteview Start\s*:/i);
-            return (idx !== -1 ? raw.slice(0, idx) : raw).trimEnd();
-        }
-
-        function extractDrivePreviewUrl(url) {
-            const raw = String(url || "").trim();
-            if (!raw) return "";
-            const m = raw.match(/\/d\/([a-zA-Z0-9_-]+)/) || raw.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-            if (m && m[1]) return `https://drive.google.com/file/d/${m[1]}/preview`;
-            return raw;
-        }
-
-        function isInterviewSubmitted(row) {
-            const submittedAt = String(findKey(row, "Interviewer Submitted At") || "").trim();
-            const status = String(findKey(row, "Status") || "").trim().toLowerCase();
-            const rec = String(findKey(row, "Recommendation") || "").trim();
-            return !!(submittedAt || status === "interviewed" || (rec && status === "completed"));
-        }
-
-        window.handleSingleSelectAccommTa = function (group, changedEl) {
-            const nameMap = {
-                mode: 'input[name="int-acct-mode"]',
-                acc: 'input[name="int-acc-opt"]',
-                accPay: 'input[name="int-acc-pay-opt"]',
-                ta: 'input[name="int-ta-opt"]'
-            };
-            const selector = nameMap[group];
-            if (selector && changedEl && changedEl.checked) {
-                document.querySelectorAll(selector).forEach(el => {
-                    if (el !== changedEl) el.checked = false;
-                });
-            }
-            window.syncAccommTaInputs();
-        };
-
-        window.syncAccommTaInputs = function () {
-            const isLocked = !!(activeRow && isInterviewSubmitted(activeRow));
-            const modeChecks = Array.from(document.querySelectorAll('input[name="int-acct-mode"]'));
-            const accChecks = Array.from(document.querySelectorAll('input[name="int-acc-opt"]'));
-            const accPayChecks = Array.from(document.querySelectorAll('input[name="int-acc-pay-opt"]'));
-            const taChecks = Array.from(document.querySelectorAll('input[name="int-ta-opt"]'));
-
-            const detailsWrap = document.getElementById("int-acct-details-wrap");
-            const companyPayBox = document.getElementById("int-acc-company-pay-box");
-            const accUptoBox = document.getElementById("int-acc-upto-box");
-            const accAmt = document.getElementById("int-acc-amount");
-            const taAmtBox = document.getElementById("int-ta-amount-box");
-            const taAmt = document.getElementById("int-ta-amount");
-
-            const selectedMode = modeChecks.find(c => c.checked)?.value || "";
-            const isInterviewerDiscussed = selectedMode === "Discussed by Interviewer";
-            if (!isInterviewerDiscussed) {
-                accChecks.forEach(c => { c.checked = false; });
-                accPayChecks.forEach(c => { c.checked = false; });
-                taChecks.forEach(c => { c.checked = false; });
-                if (accAmt) accAmt.value = "";
-                if (taAmt) taAmt.value = "";
-            }
-            if (detailsWrap) detailsWrap.classList.toggle("hidden", !isInterviewerDiscussed);
-
-            const selectedAcc = isInterviewerDiscussed ? (accChecks.find(c => c.checked)?.value || "") : "";
-            const hasCompanyPay = selectedAcc === "Company Pay";
-            if (!hasCompanyPay) {
-                accPayChecks.forEach(c => { c.checked = false; });
-                if (accAmt) accAmt.value = "";
-            }
-            if (companyPayBox) companyPayBox.classList.toggle("hidden", !hasCompanyPay);
-
-            const selectedAccPay = hasCompanyPay ? (accPayChecks.find(c => c.checked)?.value || "") : "";
-            const hasUpto = selectedAccPay === "Upto";
-            if (!hasUpto && accAmt) accAmt.value = "";
-            if (accUptoBox) accUptoBox.classList.toggle("hidden", !hasUpto);
-            if (accAmt) accAmt.disabled = isLocked || !hasUpto;
-
-            const selectedTa = isInterviewerDiscussed ? (taChecks.find(c => c.checked)?.value || "") : "";
-            const hasTaFixed = selectedTa === "Fixed";
-            if (!hasTaFixed && taAmt) taAmt.value = "";
-            if (taAmtBox) taAmtBox.classList.toggle("hidden", !hasTaFixed);
-            if (taAmt) taAmt.disabled = isLocked || !hasTaFixed;
-        };
-
-        function buildAccommTaString() {
-            const selectedMode = document.querySelector('input[name="int-acct-mode"]:checked')?.value || "";
-            if (!selectedMode) return "";
-            if (selectedMode !== "Discussed by Interviewer") {
-                return selectedMode;
-            }
-
-            const selectedAcc = document.querySelector('input[name="int-acc-opt"]:checked')?.value || "";
-            const selectedAccPay = document.querySelector('input[name="int-acc-pay-opt"]:checked')?.value || "";
-            const accAmt = (document.getElementById("int-acc-amount")?.value || "").trim();
-
-            const selectedTa = document.querySelector('input[name="int-ta-opt"]:checked')?.value || "";
-            const taAmt = (document.getElementById("int-ta-amount")?.value || "").trim();
-
-            const parts = [selectedMode];
-            if (selectedAcc) {
-                if (selectedAcc === "Company Pay") {
-                    const sub = selectedAccPay === "Upto"
-                        ? (accAmt ? `Upto ₹${accAmt}/month` : "Upto")
-                        : selectedAccPay;
-                    parts.push(sub ? `Accommodation: Company Pay (${sub})` : "Accommodation: Company Pay");
-                } else {
-                    parts.push(`Accommodation: ${selectedAcc}`);
-                }
-            }
-            if (selectedTa) {
-                const taText = (selectedTa === "Fixed" && taAmt) ? `Fixed (₹${taAmt}/month)` : selectedTa;
-                parts.push(`TA: ${taText}`);
-            }
-            return parts.join(" | ");
-        }
-
-        function hydrateAccommTaInputs(rawVal) {
-            const raw = String(rawVal || "").trim();
-            const modeChecks = Array.from(document.querySelectorAll('input[name="int-acct-mode"]'));
-            const accChecks = Array.from(document.querySelectorAll('input[name="int-acc-opt"]'));
-            const accPayChecks = Array.from(document.querySelectorAll('input[name="int-acc-pay-opt"]'));
-            const taChecks = Array.from(document.querySelectorAll('input[name="int-ta-opt"]'));
-            const accAmt = document.getElementById("int-acc-amount");
-            const taAmt = document.getElementById("int-ta-amount");
-
-            modeChecks.forEach(c => { c.checked = false; });
-            accChecks.forEach(c => { c.checked = false; });
-            accPayChecks.forEach(c => { c.checked = false; });
-            taChecks.forEach(c => { c.checked = false; });
-            if (accAmt) accAmt.value = "";
-            if (taAmt) taAmt.value = "";
-
-            if (raw) {
-                const sections = raw.split("|").map(s => s.trim());
-                const firstMode = modeChecks.find(c => c.value.toLowerCase() === sections[0].toLowerCase());
-                if (firstMode) {
-                    firstMode.checked = true;
-                } else if (sections.some(s => /^Accommodation\s*:/i.test(s) || /^TA\s*:/i.test(s))) {
-                    const intMode = modeChecks.find(c => c.value === "Discussed by Interviewer");
-                    if (intMode) intMode.checked = true;
-                }
-
-                sections.forEach(sec => {
-                    if (/^Accommodation\s*:/i.test(sec)) {
-                        const body = sec.replace(/^Accommodation\s*:/i, "").trim();
-                        const payMatch = body.match(/Company Pay\s*\(([^)]+)\)/i);
-                        if (payMatch) {
-                            const cPay = accChecks.find(c => c.value === "Company Pay");
-                            if (cPay) cPay.checked = true;
-                            const inner = payMatch[1];
-                            if (/As Actual/i.test(inner)) {
-                                const cAct = accPayChecks.find(c => c.value === "As Actual");
-                                if (cAct) cAct.checked = true;
-                            } else if (/Upto/i.test(inner)) {
-                                const cUpto = accPayChecks.find(c => c.value === "Upto");
-                                if (cUpto) cUpto.checked = true;
-                                const amtMatch = inner.match(/Upto\s*₹?([^\s,)]+)/i);
-                                if (amtMatch && amtMatch[1] && accAmt) {
-                                    accAmt.value = amtMatch[1].replace(/\/month$/i, "").trim();
-                                }
-                            }
-                        } else {
-                            const match = accChecks.find(c => c.value.toLowerCase() === body.toLowerCase());
-                            if (match) match.checked = true;
-                        }
-                    } else if (/^TA\s*:/i.test(sec)) {
-                        const body = sec.replace(/^TA\s*:/i, "").trim();
-                        const fixedMatch = body.match(/^Fixed\s*\(₹?([^)]+?)\s*\/\s*month\)/i);
-                        if (fixedMatch) {
-                            const cFixed = taChecks.find(c => c.value === "Fixed");
-                            if (cFixed) cFixed.checked = true;
-                            if (taAmt) taAmt.value = fixedMatch[1].trim();
-                        } else {
-                            const match = taChecks.find(c => c.value.toLowerCase() === body.toLowerCase());
-                            if (match) match.checked = true;
-                        }
-                    }
-                });
-            }
-            window.syncAccommTaInputs();
-        }
-
-        window.toggleIntAccordion = function (id) {
-            const el = document.getElementById(id);
-            if (el) el.classList.toggle("hidden");
-        };
-
-        window.toggleCvExpandMode = function () {
-            cvExpanded = !cvExpanded;
-            const form = document.getElementById("int-eval-form");
-            const pane = document.getElementById("int-cv-pane");
-            const lbl = document.getElementById("int-cv-expand-lbl");
-            if (!form || !pane) return;
-
-            if (cvExpanded) {
-                form.className = "lg:col-span-3 space-y-3";
-                pane.className = "lg:col-span-9 bg-slate-900 border border-slate-700 rounded-2xl overflow-hidden shadow-inner flex flex-col min-h-[680px] lg:h-[88vh] lg:sticky lg:top-2";
-                if (lbl) lbl.textContent = "Normal Split";
-            } else {
-                form.className = "lg:col-span-5 space-y-4";
-                pane.className = "lg:col-span-7 bg-slate-900 border border-slate-700 rounded-2xl overflow-hidden shadow-inner flex flex-col min-h-[540px] lg:h-[84vh] lg:sticky lg:top-2";
-                if (lbl) lbl.textContent = "Bigger CV";
-            }
-        };
-
-        window.refreshHiringInterviews = async function (forceLookups = false) {
-            const myEmpId = getEmpId();
-            const badge = document.getElementById("int-emp-badge");
-            if (badge) badge.textContent = myEmpId ? `ID: ${myEmpId}` : "ID: Missing";
-
-            const container = document.getElementById("int-data-container");
-            if (!myEmpId) {
-                intCache = [];
-                renderInterviewSummaryCards([]);
-                if (container) container.innerHTML = "";
-                return;
-            }
-
-            if (container) {
-                container.innerHTML = `<div class="p-10 text-center text-emerald-700 font-bold animate-pulse">Loading allotted candidates...</div>`;
-            }
-
-            try {
-                const [intRes, cndRes, reqRes, lookupRes] = await Promise.all([
-                    fetch(`${endpoint}?action=getHiringSheet&sheetKey=INTERVIEWS`).then(r => r.json()),
-                    fetch(`${endpoint}?action=getHiringSheet&sheetKey=CANDIDATES`).then(r => r.json()).catch(() => ({ status: false, data: [] })),
-                    fetch(`${endpoint}?action=getHiringSheet&sheetKey=REQUIREMENTS`).then(r => r.json()).catch(() => ({ status: false, data: [], headers: [] })),
-                    (typeof window.getHiringLookups === "function"
-                        ? window.getHiringLookups(forceLookups)
-                        : fetch(`${endpoint}?action=getHiringLookups`).then(r => r.json())).catch(() => ({ status: false, lists: {} }))
-                ]);
-
-                if (!intRes.status) throw new Error(intRes.message || "Failed to load Hiring_Interviews.");
-
-                lookupsCache = lookupRes;
-                intHeaders = Array.isArray(intRes.headers) ? intRes.headers : [];
-
-                reqHeaders = (reqRes && Array.isArray(reqRes.headers) && reqRes.headers.length)
-                    ? reqRes.headers
-                    : [];
-
-                reqMap = new Map();
-                if (reqRes && reqRes.status && Array.isArray(reqRes.data)) {
-                    reqRes.data.forEach(r => {
-                        const reqId = String(findKey(r, "Req ID") || "").trim().toLowerCase();
-                        if (reqId) reqMap.set(reqId, r);
-                    });
-                }
-
-                candidatesCvMap = new Map();
-                candidatesRefMap = new Map();
-                candidatesQualMap = new Map();
-                if (cndRes && cndRes.status && Array.isArray(cndRes.data)) {
-                    cndRes.data.forEach(c => {
-                        const cid = String(findKey(c, "Candidate ID") || "").trim().toLowerCase();
-                        if (!cid) return;
-                        const link = (c._cv && c._cv.viewUrl) || findKey(c, "Resume URL") || findKey(c, "CV URL") || findKey(c, "Upload Resume") || "";
-                        if (link) candidatesCvMap.set(cid, link);
-                        const refVal = String(findKey(c, "Source or Reference") || "").trim();
-                        if (refVal) candidatesRefMap.set(cid, refVal);
-                        const qualVal = String(findKey(c, "Qualification with Passing Year") || findKey(c, "Qualification") || "").trim();
-                        if (qualVal) candidatesQualMap.set(cid, qualVal);
-                    });
-                }
-
-                const allRows = Array.isArray(intRes.data) ? intRes.data : [];
-                intCache = allRows.filter(r => isRowAllottedToCoordinator(r, myEmpId));
-
-                populateInterviewFilters();
-                renderInterviewSummaryCards(intCache);
-                window.filterHiringInterviews();
-            } catch (err) {
+                const res = await fetch("adminNotice.html");
+                const htmlText = await res.text();
+                const container = document.getElementById("notice-board-container");
                 if (container) {
-                    container.innerHTML = `<div class="p-8 text-center text-rose-700 font-black bg-rose-50 border border-rose-200 rounded-xl">Error: ${escHtml(err.message)}</div>`;
+                    container.innerHTML = htmlText;
+
+                    const tempDiv = document.createElement('div');
+                    tempDiv.innerHTML = htmlText;
+                    const scripts = tempDiv.getElementsByTagName("script");
+                    for (let s of scripts) {
+                        const sc = document.createElement("script");
+                        sc.text = s.innerText;
+                        document.body.appendChild(sc);
+                    }
                 }
-            }
-        };
-
-        function populateInterviewFilters() {
-            const statusSel = document.getElementById("int-status-filter");
-            const recSel = document.getElementById("int-rec-filter");
-
-            if (statusSel) {
-                const prev = statusSel.value;
-                const rowStatuses = intCache.map(r => String(findKey(r, "Status") || "").trim()).filter(Boolean);
-                const opts = Array.from(new Set([...FALLBACK_STATUSES, ...rowStatuses]));
-                statusSel.innerHTML = `<option value="">All Statuses</option>` + opts.map(o => `<option value="${escHtml(o)}" ${prev === o ? "selected" : ""}>${escHtml(o)}</option>`).join("");
+            } catch (e) {
+                const container = document.getElementById("notice-board-container");
+                if (container) container.innerHTML = `<div class="p-8 text-center text-rose-600 font-bold">Failed to load notice board component.</div>`;
             }
 
-            if (recSel) {
-                const prev = recSel.value;
-                const rowRecs = intCache.map(r => String(findKey(r, "Recommendation") || "").trim()).filter(Boolean);
-                const opts = Array.from(new Set([...FALLBACK_RECOMMENDATIONS, ...rowRecs]));
-                recSel.innerHTML = `<option value="">All Recommendations</option>` + opts.map(o => `<option value="${escHtml(o)}" ${prev === o ? "selected" : ""}>${escHtml(o)}</option>`).join("");
-            }
-        }
-
-        function renderInterviewSummaryCards(rows) {
-            const box = document.getElementById("int-summary-cards");
-            if (!box) return;
-
-            const total = rows.length;
-            const scheduled = rows.filter(r => String(findKey(r, "Status") || "").toLowerCase().includes("schedul")).length;
-            const interviewed = rows.filter(r => isInterviewSubmitted(r) || String(findKey(r, "Status") || "").toLowerCase().includes("interviewed")).length;
-            const recommended = rows.filter(r => ["strong hire", "hire"].includes(String(findKey(r, "Recommendation") || "").trim().toLowerCase())).length;
-
-            const cls = (key, ringCls, baseCls) => `${baseCls} cursor-pointer transition-all select-none ${activeSummaryFilter === key ? `ring-2 ${ringCls} scale-[1.01] shadow-md` : "hover:opacity-90"}`;
-
-            box.innerHTML = `
-                <div onclick="window.handleIntSummaryClick('ALL')" class="${cls("ALL", "ring-emerald-500", "bg-slate-900 text-white p-3.5 rounded-2xl")}">
-                    <span class="text-[9px] font-black uppercase text-slate-400 block">Total Allotted</span>
-                    <strong class="text-xl font-mono font-black">${total}</strong>
-                </div>
-                <div onclick="window.handleIntSummaryClick('SCHEDULED')" class="${cls("SCHEDULED", "ring-amber-600", "bg-amber-50 border border-amber-200 p-3.5 rounded-2xl")}">
-                    <span class="text-[9px] font-black uppercase text-amber-700 block">Scheduled</span>
-                    <strong class="text-xl font-mono font-black text-amber-900">${scheduled}</strong>
-                </div>
-                <div onclick="window.handleIntSummaryClick('INTERVIEWED')" class="${cls("INTERVIEWED", "ring-emerald-600", "bg-emerald-50 border border-emerald-200 p-3.5 rounded-2xl")}">
-                    <span class="text-[9px] font-black uppercase text-emerald-700 block">Interviewed</span>
-                    <strong class="text-xl font-mono font-black text-emerald-900">${interviewed}</strong>
-                </div>
-                <div onclick="window.handleIntSummaryClick('RECOMMENDED')" class="${cls("RECOMMENDED", "ring-indigo-600", "bg-indigo-50 border border-indigo-200 p-3.5 rounded-2xl")}">
-                    <span class="text-[9px] font-black uppercase text-indigo-700 block">Hire / Strong Hire</span>
-                    <strong class="text-xl font-mono font-black text-indigo-900">${recommended}</strong>
-                </div>
-            `;
-        }
-
-        window.handleIntSummaryClick = function (key) {
-            activeSummaryFilter = (activeSummaryFilter === key && key !== "ALL") ? "ALL" : key;
-            renderInterviewSummaryCards(intCache);
-            window.filterHiringInterviews();
-        };
-
-        window.handleIntStatusSelect = function () {
-            activeSummaryFilter = "ALL";
-            renderInterviewSummaryCards(intCache);
-            window.filterHiringInterviews();
-        };
-
-        window.clearInterviewFilters = function () {
-            activeSummaryFilter = "ALL";
-            ["int-search-input", "int-status-filter", "int-rec-filter"].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.value = "";
-            });
-            renderInterviewSummaryCards(intCache);
-            window.filterHiringInterviews();
-        };
-
-        window.filterHiringInterviews = function () {
-            const q = (document.getElementById("int-search-input")?.value || "").trim().toLowerCase();
-            const status = (document.getElementById("int-status-filter")?.value || "").trim().toLowerCase();
-            const rec = (document.getElementById("int-rec-filter")?.value || "").trim().toLowerCase();
-
-            const filtered = intCache.filter(row => {
-                const rowStatus = String(findKey(row, "Status") || "").trim().toLowerCase();
-                const rowRec = String(findKey(row, "Recommendation") || "").trim().toLowerCase();
-
-                if (activeSummaryFilter === "SCHEDULED" && !rowStatus.includes("schedul")) return false;
-                if (activeSummaryFilter === "INTERVIEWED" && !(isInterviewSubmitted(row) || rowStatus.includes("interviewed"))) return false;
-                if (activeSummaryFilter === "RECOMMENDED" && !["strong hire", "hire"].includes(rowRec)) return false;
-
-                if (status && rowStatus !== status) return false;
-                if (rec && rowRec !== rec) return false;
-                if (q) {
-                    const match = Object.values(row).some(v => typeof v !== "object" && String(v || "").toLowerCase().includes(q));
-                    if (!match) return false;
-                }
-                return true;
-            });
-
-            renderInterviewsTable(filtered);
-        };
-
-        function getCvForCandidate(row) {
-            const cid = String(findKey(row, "Candidate ID") || "").trim().toLowerCase();
-            return candidatesCvMap.get(cid)
-                || (row._cv && row._cv.viewUrl)
-                || findKey(row, "CV URL")
-                || findKey(row, "Resume URL")
-                || "";
-        }
-
-        function getReferenceForCandidate(row) {
-            const cid = String(findKey(row, "Candidate ID") || "").trim().toLowerCase();
-            return candidatesRefMap.get(cid) || findKey(row, "Source or Reference") || "";
-        }
-
-        function renderInterviewsTable(rows) {
-            const container = document.getElementById("int-data-container");
-            if (!container) return;
-
-            if (!rows.length) {
-                container.innerHTML = "";
-                return;
-            }
-
-            let desktopRows = "";
-            let mobileCards = "";
-
-            rows.forEach((row, idx) => {
-                const cid = String(findKey(row, "Candidate ID") || "");
-                const reqId = String(findKey(row, "Req ID") || "--");
-                const name = String(findKey(row, "Candidate Name") || cid);
-                const pos = String(findKey(row, "Position Applied") || "--");
-                const intDate = formatIndianDate(findKey(row, "Interview Date"));
-                const intTime = formatIndianTimeAMPM(findKey(row, "Interview Time"));
-                const rating = String(findKey(row, "Rating (1-5)") || "--");
-                const rec = String(findKey(row, "Recommendation") || "Pending");
-                const status = String(findKey(row, "Status") || "Scheduled");
-                const locked = isInterviewSubmitted(row);
-                const cvUrl = getCvForCandidate(row);
-                const cardId = `int_mob_${idx}`;
-
-                const statusCls = status.toLowerCase().includes("interviewed") || status.toLowerCase().includes("completed")
-                    ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
-                    : "bg-amber-100 text-amber-800 border border-amber-200";
-
-                desktopRows += `
-                    <tr class="hover:bg-slate-50 align-top">
-                        <td class="px-3.5 py-3 font-mono font-black text-emerald-700 whitespace-nowrap">${escHtml(cid)}</td>
-                        <td class="px-3.5 py-3">
-                            <strong class="text-slate-900 block">${escHtml(name)}</strong>
-                            <span class="text-[11px] text-slate-500">${escHtml(pos)}</span>
-                        </td>
-                        <td class="px-3.5 py-3 font-mono text-[11px] whitespace-nowrap text-indigo-700">${escHtml(reqId)}</td>
-                        <td class="px-3.5 py-3 font-mono text-[11px] whitespace-nowrap">
-                            <div>${escHtml(intDate)}</div>
-                            <div class="text-slate-500">${escHtml(intTime)}</div>
-                        </td>
-                        <td class="px-3.5 py-3 font-mono whitespace-nowrap">${escHtml(rating)}</td>
-                        <td class="px-3.5 py-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-indigo-50 text-indigo-800 border border-indigo-200">${escHtml(rec)}</span></td>
-                        <td class="px-3.5 py-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded text-[10px] font-black uppercase ${statusCls}">${escHtml(status)}</span></td>
-                        <td class="px-3.5 py-3 whitespace-nowrap">
-                            ${cvUrl ? `<a href="${escHtml(cvUrl)}" target="_blank" class="text-blue-600 underline text-[11px] font-black">CV Link</a>` : `<span class="text-slate-400 italic text-[11px]">No CV</span>`}
-                        </td>
-                        <td class="px-3.5 py-3 text-center whitespace-nowrap sticky right-0 bg-white border-l border-slate-100">
-                            <button onclick="window.openInterviewModalById('${escHtml(cid)}')"
-                                class="px-3 py-1.5 ${locked ? "bg-slate-200 text-slate-700" : "bg-emerald-600 hover:bg-emerald-700 text-white"} font-black rounded-xl text-[11px] cursor-pointer">
-                                ${locked ? "View Locked" : "Evaluate"}
-                            </button>
-                        </td>
-                    </tr>
-                `;
-
-                mobileCards += `
-                    <div class="bg-white border border-slate-200 rounded-xl shadow-sm mb-3 overflow-hidden">
-                        <div class="px-4 py-3 bg-slate-50 flex justify-between items-center cursor-pointer" onclick="window.toggleIntAccordion('${cardId}')">
-                            <div class="pr-2">
-                                <strong class="text-xs font-black text-slate-900 block">${escHtml(name)}</strong>
-                                <span class="text-[10px] font-mono text-emerald-700 font-bold">${escHtml(cid)} · ${escHtml(status)}</span>
-                            </div>
-                            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
-                        </div>
-                        <div id="${cardId}" class="hidden p-4 space-y-2 text-xs border-t border-slate-100">
-                            <div class="flex justify-between"><span class="text-slate-400 font-bold">Req ID</span><span class="font-mono text-indigo-700">${escHtml(reqId)}</span></div>
-                            <div class="flex justify-between"><span class="text-slate-400 font-bold">Position</span><span>${escHtml(pos)}</span></div>
-                            <div class="flex justify-between"><span class="text-slate-400 font-bold">Schedule</span><span class="font-mono">${escHtml(intDate)} ${escHtml(intTime)}</span></div>
-                            <div class="flex justify-between"><span class="text-slate-400 font-bold">Recommendation</span><span>${escHtml(rec)}</span></div>
-                            <button onclick="window.openInterviewModalById('${escHtml(cid)}')"
-                                class="w-full mt-2 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs cursor-pointer">
-                                ${locked ? "View Locked Evaluation" : "Open Evaluation & CV"}
-                            </button>
-                        </div>
-                    </div>
-                `;
-            });
-
-            container.innerHTML = `
-                <div class="hidden md:block overflow-x-auto max-h-[560px] border border-slate-200 rounded-xl">
-                    <table class="w-full text-left border-collapse text-xs min-w-[1120px]">
-                        <thead>
-                            <tr class="bg-slate-950 text-white font-black uppercase text-[10px] tracking-wider sticky top-0 z-10">
-                                <th class="px-3.5 py-3">Candidate ID</th>
-                                <th class="px-3.5 py-3">Candidate & Role</th>
-                                <th class="px-3.5 py-3">Req ID</th>
-                                <th class="px-3.5 py-3">Interview Date/Time</th>
-                                <th class="px-3.5 py-3">Rating</th>
-                                <th class="px-3.5 py-3">Recommendation</th>
-                                <th class="px-3.5 py-3">Status</th>
-                                <th class="px-3.5 py-3">CV</th>
-                                <th class="px-3.5 py-3 text-center sticky right-0 bg-slate-950">Action</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-200 font-bold bg-white">
-                            ${desktopRows}
-                        </tbody>
-                    </table>
-                </div>
-                <div class="md:hidden flex flex-col">${mobileCards}</div>
-            `;
             if (window.lucide) lucide.createIcons();
         }
 
-        function renderRequirementContextByReqId(reqId) {
-            const chip = document.getElementById("int-req-id-chip");
-            const grid = document.getElementById("int-req-details-grid");
-            if (!chip || !grid) return;
-
-            const cleanId = String(reqId || "").trim();
-            chip.textContent = cleanId || "Not Linked";
-
-            const reqRow = reqMap.get(cleanId.toLowerCase());
-            if (!reqRow) {
-                grid.innerHTML = `<div class="col-span-2 text-slate-500 italic">No matching row in Hiring_Requirement for ${escHtml(cleanId || "this candidate")}.</div>`;
-                return;
-            }
-
-            const expReq = findKey(reqRow, "Experience Required (Description + Years)")
-                || findKey(reqRow, "Experience Required");
-
-            const fields = [
-                ["Job Title", findKey(reqRow, "Job Title")],
-                ["Department / Project", findKey(reqRow, "Department / Project")],
-                ["Location", findKey(reqRow, "Location")],
-                ["Openings", findKey(reqRow, "Openings")],
-                ["Experience Required", expReq],
-                ["Qualification", findKey(reqRow, "Qualification")],
-                ["Priority", findKey(reqRow, "Priority")],
-                ["Hired Count", findKey(reqRow, "Hired Count")]
-            ];
-
-            const shownCompact = new Set(fields.map(([lbl]) => compactKey(lbl)).concat(["reqid", "experiencerequiredescriptionyears", "createdby", "createdat", "postedonportals", "posteddate"]));
-            (reqHeaders.length ? reqHeaders : Object.keys(reqRow)).forEach(h => {
-                const ck = compactKey(h);
-                if (!ck || shownCompact.has(ck) || h.startsWith("_")) return;
-                fields.push([h, reqRow[h]]);
-                shownCompact.add(ck);
-            });
-
-            grid.innerHTML = fields.map(([lbl, val]) => `
-                <div class="bg-white p-2 rounded-xl border border-indigo-100 ${/employer|qualification|experience/i.test(lbl) ? "col-span-2" : ""}">
-                    <span class="text-[9px] uppercase font-black text-indigo-400 block">${escHtml(lbl)}</span>
-                    <span class="font-bold text-slate-800 whitespace-pre-wrap break-words block">${escHtml(val || "--")}</span>
-                </div>
-            `).join("");
-        }
-
-        window.openInterviewModalById = function (cid) {
-            const row = intCache.find(r => String(findKey(r, "Candidate ID")).trim() === String(cid).trim());
-            if (!row || !isRowAllottedToCoordinator(row, getEmpId())) return;
-            activeRow = row;
-
-            const modal = document.getElementById("int-eval-modal");
-            const title = document.getElementById("int-modal-title");
-            const subtitle = document.getElementById("int-modal-subtitle");
-            const snap = document.getElementById("int-candidate-snapshot");
-            const schedBox = document.getElementById("int-schedule-info");
-            const warnBox = document.getElementById("int-lock-warning");
-            const warnInfo = document.getElementById("int-lock-info");
-            const openStamp = document.getElementById("int-open-stamp");
-            const submitBtn = document.getElementById("int-submit-btn");
-
-            const candidateName = findKey(row, "Candidate Name") || cid;
-            const reqId = findKey(row, "Req ID") || "";
-            title.textContent = `Interview Evaluation — ${candidateName}`;
-            subtitle.textContent = `Candidate ID: ${cid} | Req ID: ${reqId || "--"}`;
-
-            renderRequirementContextByReqId(reqId);
-
-            const refBlock = document.getElementById("int-candidate-ref-block");
-            const refValEl = document.getElementById("int-candidate-ref-value");
-            const refVal = getReferenceForCandidate(row);
-            if (refBlock && refValEl) {
-                refValEl.textContent = refVal || "--";
-                refBlock.classList.toggle("opacity-70", !refVal);
-            }
-
-            const qualYearVal = findKey(row, "Qualification with Passing Year")
-                || findKey(row, "Qualification")
-                || candidatesQualMap.get(String(cid).trim().toLowerCase())
-                || "";
-            const employerVal = findKey(row, "Current / Previous Employer Details with Duration");
-
-            const snapEntries = [
-                ["Phone", findKey(row, "Phone")],
-                ["Email", findKey(row, "Email")],
-                ["Qualification with Passing Year", qualYearVal],
-                ["Experience", findKey(row, "Total Experience")],
-                ["Current / Previous Employer Details with Duration", employerVal],
-                ["Preferred Location", findKey(row, "Prefered Location")],
-                ["Skill Set", findKey(row, "Skill Set")],
-                ["Current CTC", findKey(row, "Current CTC")],
-                ["Expected CTC", findKey(row, "Expected CTC")],
-                ["Notice Period", findKey(row, "Notice Period (Days)")]
-            ];
-
-            const seenSnapKeys = new Set(snapEntries.map(([lbl]) => compactKey(lbl)).concat(["sourceorreference", "candidateid", "candidatename", "totalexperience", "noticeperioddays"]));
-            (intHeaders.length ? intHeaders : Object.keys(row)).forEach(h => {
-                const ck = compactKey(h);
-                if (!ck || h.startsWith("_") || seenSnapKeys.has(ck) || EVAL_OR_ADMIN_KEYS.has(ck) || SNAPSHOT_KNOWN_KEYS.has(ck)) return;
-                snapEntries.push([h, row[h]]);
-                seenSnapKeys.add(ck);
-            });
-
-            snap.innerHTML = snapEntries.map(([lbl, val]) => `
-                <div class="bg-white p-2 rounded-xl border border-slate-100 ${/employer|qualification/i.test(lbl) ? "col-span-2 sm:col-span-3" : ""}">
-                    <span class="text-[9px] uppercase font-black text-slate-400 block">${escHtml(lbl)}</span>
-                    <span class="font-bold text-slate-800 whitespace-pre-wrap break-words block">${escHtml(val || "--")}</span>
-                </div>
-            `).join("");
-
-            const schedEntries = [
-                ["Interview Date", formatIndianDate(findKey(row, "Interview Date"))],
-                ["Interview Time", formatIndianTimeAMPM(findKey(row, "Interview Time"))],
-                ["Mode", findKey(row, "Mode") || "--"]
-            ];
-            if (schedBox) {
-                schedBox.innerHTML = schedEntries.map(([lbl, val]) => `
-                    <div class="bg-white p-2 rounded-xl border border-sky-100">
-                        <span class="text-[9px] uppercase font-black text-sky-600 block">${escHtml(lbl)}</span>
-                        <span class="font-mono font-bold text-slate-800 break-words">${escHtml(val)}</span>
-                    </div>
-                `).join("");
-            }
-
-            const recSel = document.getElementById("int-field-rec");
-            const dbRecs = (typeof window.resolveLookupOptions === "function" && lookupsCache)
-                ? window.resolveLookupOptions(lookupsCache, "Recommendation", FALLBACK_RECOMMENDATIONS)
-                : FALLBACK_RECOMMENDATIONS;
-            const currentRec = String(findKey(row, "Recommendation") || "");
-            recSel.innerHTML = `<option value="">-- Select --</option>` + Array.from(new Set([...dbRecs, currentRec].filter(Boolean)))
-                .map(o => `<option value="${escHtml(o)}" ${o === currentRec ? "selected" : ""}>${escHtml(o)}</option>`).join("");
-
-            const rawFeedback = findKey(row, "Interviewer Feedback") || "";
-            const isLocked = isInterviewSubmitted(row);
-
-            document.getElementById("int-field-rating").value = findKey(row, "Rating (1-5)") || "";
-            document.getElementById("int-field-english").value = findKey(row, "English Language Score") || "";
-            document.getElementById("int-field-computer").value = findKey(row, "Computer Skill Score") || "";
-            document.getElementById("int-field-technical").value = findKey(row, "Technical Score") || "";
-            document.getElementById("int-field-comm").value = findKey(row, "Communication Score") || "";
-            document.getElementById("int-field-rec-ctc").value = findKey(row, "Recommended CTC") || "";
-            document.getElementById("int-field-feedback").value = isLocked ? rawFeedback : stripExistingAuditFooter(rawFeedback);
-
-            hydrateAccommTaInputs(findKey(row, "Accommandation & TA"));
-
-            const cvUrl = getCvForCandidate(row);
-            const briefBody = document.getElementById("int-cv-brief-body");
-            const cacheKey = `${cid}::${cvUrl}`;
-            if (cvUrl && cvBriefCache.has(cacheKey)) {
-                renderCvBriefBody(cvBriefCache.get(cacheKey));
-            } else if (briefBody) {
-                briefBody.innerHTML = cvUrl
-                    ? `Click <strong>Resume Brief</strong> or <strong>Analyze CV</strong> to extract candidate expertise, positives, tenure, switching frequency, and suggested questions.`
-                    : `<span class="text-slate-500">No CV linked for this Candidate ID.</span>`;
-            }
-
-            const openedStamp = formatShortAuditStamp(new Date());
-            if (!isLocked) {
-                activeRow._interviewStartStamp = openedStamp;
-            }
-            openStamp.textContent = `Opened: ${isLocked ? (findKey(row, "Interviewer Submitted At") || "--") : activeRow._interviewStartStamp}`;
-
-            const submittedAt = findKey(row, "Interviewer Submitted At") || findKey(row, "Updated At") || "";
-            if (isLocked) {
-                warnBox.classList.remove("hidden");
-                warnInfo.textContent = `Important: This evaluation was already submitted${submittedAt ? " on " + submittedAt : ""}. Re-editing is permanently locked.`;
-            } else {
-                warnBox.classList.add("hidden");
-                warnInfo.textContent = "";
-            }
-
-            document.querySelectorAll(".int-eval-input").forEach(el => {
-                el.disabled = isLocked;
-                el.classList.toggle("bg-slate-100", isLocked);
-                el.classList.toggle("text-slate-500", isLocked);
-            });
-            window.syncAccommTaInputs();
-            submitBtn.classList.toggle("hidden", isLocked);
-
-            const extLink = document.getElementById("int-cv-external-link");
-            const cvBody = document.getElementById("int-cv-viewer-body");
-            if (cvUrl) {
-                extLink.href = cvUrl;
-                extLink.classList.remove("hidden");
-                const previewUrl = extractDrivePreviewUrl(cvUrl);
-                cvBody.innerHTML = `<iframe src="${escHtml(previewUrl)}" class="w-full h-full min-h-[500px] border-0 rounded-xl bg-white" allow="autoplay"></iframe>`;
-            } else {
-                extLink.classList.add("hidden");
-                cvBody.innerHTML = `<div class="text-slate-300">No CV found for Candidate ID <span class="font-mono text-white">${escHtml(cid)}</span> in Hiring_Candidates.</div>`;
-            }
-
-            modal.classList.remove("hidden");
+        window.openNoticeDetailModal = function (badgeText, dateText, authorText, bodyText) {
+            document.getElementById("modal-notice-badge").innerText = badgeText;
+            document.getElementById("modal-notice-badge").className = badgeText.includes("General") ? "text-[10px] font-mono font-black text-blue-800 bg-blue-100 px-2 py-0.5 rounded" : "text-[10px] font-mono font-black text-amber-900 bg-amber-100 px-2 py-0.5 rounded";
+            document.getElementById("modal-notice-date").innerText = dateText;
+            document.getElementById("modal-notice-author").innerText = `Posted By: ${authorText}`;
+            document.getElementById("modal-notice-body").innerText = bodyText;
+            document.getElementById("notice-detail-modal").classList.remove("hidden");
             if (window.lucide) lucide.createIcons();
         };
 
-        window.closeInterviewModal = function () {
-            const modal = document.getElementById("int-eval-modal");
-            const cvBody = document.getElementById("int-cv-viewer-body");
-            if (cvBody) cvBody.innerHTML = "";
-            if (modal) modal.classList.add("hidden");
-            activeRow = null;
+        window.closeNoticeModal = function () {
+            document.getElementById("notice-detail-modal").classList.add("hidden");
+            if (typeof window.resumeTicker === 'function') {
+                window.resumeTicker();
+            }
         };
 
-        window.submitInterviewEvaluation = async function (event) {
-            event.preventDefault();
-            if (!activeRow) return;
+        function buildNavigationMenuByRole() {
+            const nav = document.getElementById("dynamic-role-nav");
+            if (!nav) return;
 
-            if (isInterviewSubmitted(activeRow)) {
-                alert("This evaluation is already submitted and locked.");
+            const rawRoles = (currentUser.role || "").split(",");
+            const normalizedRoles = rawRoles.map(r => String(r).trim().toUpperCase().replace(/[^A-Z0-9]/g, ""));
+
+            const isGlobalAdmin = normalizedRoles.includes("ADMIN");
+            const isL3Admin = normalizedRoles.includes("ADMINL3") || normalizedRoles.includes("ADMIN_L3") || normalizedRoles.includes("L3ADMIN");
+            const isL2Admin = normalizedRoles.includes("ADMINL2") || normalizedRoles.includes("ADMIN_L2") || normalizedRoles.includes("L2ADMIN");
+            const isManager = normalizedRoles.includes("MANAGER") || isGlobalAdmin;
+            const isCoordinator = normalizedRoles.includes("COORDINATOR") || isGlobalAdmin;
+            const isAccountManager = normalizedRoles.includes("ACCOUNTMANAGER") || normalizedRoles.includes("ACCOUNT_MANAGER") || isGlobalAdmin;
+            const isHR = normalizedRoles.includes("HR");
+            const isInterviewer = normalizedRoles.includes("INTERVIEWER");
+            const isFwqiTracker = isGlobalAdmin || normalizedRoles.includes("FWQITRACKER");
+
+            let outputHtml = `
+                <div class="px-4 mb-2 mt-2"><span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">Main Navigation</span></div>
+                <button onclick="window.showWelcomeMessage()" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-200 bg-slate-800/80 hover:bg-slate-800 hover:text-white transition rounded-r-lg text-left shadow-sm">
+                    <i data-lucide="home" class="w-4 h-4 text-blue-400 shrink-0"></i> Home Dashboard
+                </button>
+            `;
+
+            outputHtml += `
+                <div class="px-4 mb-2 mt-4"><span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">My Workspace</span></div>
+                <button onclick="loadTabModule('profile.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left"><i data-lucide="user" class="w-4 h-4 shrink-0"></i> My Account Profile</button>
+                <button onclick="loadTabModule('attendancePortal.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left"><i data-lucide="calendar-check" class="w-4 h-4 shrink-0"></i> Mark Attendance</button>
+                <button onclick="loadTabModule('attendanceHistory.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left"><i data-lucide="history" class="w-4 h-4 shrink-0"></i> Attendance History</button>
+                <button onclick="loadTabModule('leavePortal.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left"><i data-lucide="plane-takeoff" class="w-4 h-4 text-rose-500 shrink-0"></i> Leave Portal</button>
+                <button onclick="loadTabModule('holidayCalendar.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left"><i data-lucide="calendar-days" class="w-4 h-4 text-indigo-400 shrink-0"></i> Holiday Calendar</button>
+                <button onclick="loadTabModule('dailyProgressPortal.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left"><i data-lucide="notebook-pen" class="w-4 h-4 text-blue-400 shrink-0"></i> Daily Progress Entry</button>     `;
+
+            outputHtml += `
+                <div class="px-4 mb-2 mt-4 border-t border-slate-800 pt-4"><span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">FWQI Progress Tracker</span></div>
+                <button onclick="loadTabModule('inspectionPortal.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
+                    <i data-lucide="map" class="w-4 h-4 text-indigo-400 shrink-0"></i> Field Inspection Tracker
+                </button>
+            `;
+
+            if (isFwqiTracker) {
+                outputHtml += `
+                    <button onclick="loadTabModule('fwqiPortal.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
+                        <i data-lucide="activity" class="w-4 h-4 text-emerald-400 shrink-0"></i> FWQI Live Dashboard & AI
+                    </button>
+                `;
+            }
+
+            outputHtml += `
+                <div class="px-4 mb-2 mt-4 border-t border-slate-800 pt-4"><span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">Field Operations</span></div>
+                <button onclick="loadTabModule('fieldActivityPortal.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left"><i data-lucide="map-pin" class="w-4 h-4 text-sky-400 shrink-0"></i> Field Activity Portal</button>
+            `;
+
+            if (isCoordinator) {
+                outputHtml += `
+                    <button onclick="loadTabModule('coordinatorFieldPortal.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left"><i data-lucide="shield-check" class="w-4 h-4 text-emerald-400 shrink-0"></i> Coordinator Field Review</button>
+                `;
+            }
+
+            if (isManager) {
+                outputHtml += `
+                    <button onclick="loadTabModule('managerFieldPortal.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left"><i data-lucide="user-check" class="w-4 h-4 text-emerald-400 shrink-0"></i> Manager Approval Console</button>
+                `;
+            }
+
+            if (isCoordinator) {
+                outputHtml += `
+                    <div class="px-4 mb-2 mt-4 border-t border-slate-800 pt-4"><span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">Supervisory Controls</span></div>
+                    <button onclick="loadTabModule('coordinatorVerification.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
+                        <i data-lucide="shield-check" class="w-4 h-4 text-emerald-500 shrink-0"></i> Attendance Verification
+                    </button>
+                `;
+            }
+
+            if (isManager) {
+                outputHtml += `
+                    <div class="px-4 mb-2 mt-4 border-t border-slate-800 pt-4"><span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">Managerial Overrides</span></div>
+                    <button onclick="loadTabModule('managerLeavePortal.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
+                        <i data-lucide="check-square" class="w-4 h-4 text-emerald-500 shrink-0"></i> Leave Recommendations
+                    </button>
+                `;
+            }
+
+            if (isAccountManager) {
+                outputHtml += `
+                    <div class="px-4 mb-2 mt-4 border-t border-slate-800 pt-4"><span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">Accounts & Finance</span></div>
+                    <button onclick="loadTabModule('accountManagerFieldPortal.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
+                        <i data-lucide="calculator" class="w-4 h-4 text-sky-400 shrink-0"></i> Accounts TA Verification
+                    </button>
+                    <button onclick="loadTabModule('accountManagerDirectory.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
+                        <i data-lucide="users" class="w-4 h-4 text-sky-400 shrink-0"></i> Employee Directory
+                    </button>
+                `;
+            }
+
+            if (isGlobalAdmin || isL3Admin) {
+                outputHtml += `
+                    <div class="px-4 mb-2 mt-4 border-t border-slate-800 pt-4"><span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">System Administration</span></div>
+                    <button onclick="loadTabModule('adminL3Console.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
+                        <i data-lucide="shield" class="w-4 h-4 text-rose-500 shrink-0"></i> Employees Data Management Console
+                    </button>
+                `;
+            }
+
+            if (isL3Admin) {
+                outputHtml += `
+                    <div class="px-4 mb-2 mt-4 border-t border-slate-800 pt-4"><span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">ADMIN CONSOLE FOR FIELD ACTIVITY APPROVAL</span></div>
+                    <button onclick="loadTabModule('adminFieldPortal.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
+                        <i data-lucide="shield" class="w-4 h-4 text-rose-500 shrink-0"></i> Employees Field Activity
+                    </button>
+                `;
+            }
+
+            if (isL2Admin) {
+                outputHtml += `
+                    <div class="px-4 mb-2 mt-4 border-t border-slate-800 pt-4">
+                        <span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">Project Admin Portal</span>
+                    </div>
+                    <button onclick="loadTabModule('adminL2Portal.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
+                        <i data-lucide="shield-alert" class="w-4 h-4 text-amber-500 shrink-0"></i> Admin Leave & Attendance Console 
+                    </button>
+                `;
+            }
+            if (isGlobalAdmin || isHR) {
+                outputHtml += `
+        <div class="px-4 mb-2 mt-4 border-t border-slate-800 pt-4"><span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">Hiring & Interviews</span></div>
+        <button onclick="loadTabModule('hiringRequirements.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
+            <i data-lucide="briefcase" class="w-4 h-4 text-indigo-400 shrink-0"></i> Hiring Requirements
+        </button>
+        <button onclick="loadTabModule('hiringCandidates.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
+            <i data-lucide="users" class="w-4 h-4 text-sky-400 shrink-0"></i> Candidates Pipeline
+        </button>
+        <button onclick="loadTabModule('scheduledInterviews.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
+            <i data-lucide="calendar-check-2" class="w-4 h-4 text-violet-400 shrink-0"></i> Candidate Interview Console
+        </button>
+        <button onclick="loadTabModule('hiringInterviews.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
+            <i data-lucide="clipboard-check" class="w-4 h-4 text-emerald-400 shrink-0"></i> Interviews Console
+        </button>
+        
+    `;
+            } else if (isInterviewer) {
+                outputHtml += `
+        <div class="px-4 mb-2 mt-4 border-t border-slate-800 pt-4"><span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">Hiring & Interviews</span></div>
+        <button onclick="loadTabModule('hiringInterviews.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
+            <i data-lucide="clipboard-check" class="w-4 h-4 text-emerald-400 shrink-0"></i> Interviews Console
+        </button>
+    `;
+            }
+
+
+            outputHtml += `
+              <div class="px-4 mb-2 mt-4 border-t border-slate-800 pt-4"><span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">Engineering & Quality</span></div>
+                <button onclick="loadTabModule('materialTestingPortal.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
+                    <i data-lucide="calculator" class="w-4 h-4 text-amber-400 shrink-0"></i> Material Testing Portal
+                </button>
+            `;
+
+            if (isGlobalAdmin) {
+                outputHtml += `
+                    <div class="px-4 mb-2 mt-4 border-t border-slate-800 pt-4"><span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">Administration</span></div>
+                    <button onclick="loadTabModule('adminLaunchpad.html', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-white transition rounded-r-lg text-left">
+                    <i data-lucide="settings" class="w-4 h-4 text-rose-500 shrink-0"></i> Admin Hub
+                    </button>
+                `;
+            }
+
+            nav.innerHTML = outputHtml;
+            if (window.lucide) lucide.createIcons();
+        }
+
+        async function loadComponentToContainer(fileUrl, containerId) {
+            try {
+                const res = await fetch(fileUrl);
+                const html = await res.text();
+                const container = document.getElementById(containerId);
+                if (container) {
+                    container.innerHTML = html;
+                    const scripts = container.getElementsByTagName("script");
+                    for (let s of scripts) {
+                        const sc = document.createElement("script"); sc.text = s.innerText;
+                        document.head.appendChild(sc).parentNode.removeChild(sc);
+                    }
+                    if (window.lucide) lucide.createIcons();
+                }
+            } catch (e) { }
+        }
+
+        async function loadTabModule(fileUrl, targetElement) {
+            const sidebar = document.getElementById("sidebar");
+            if (sidebar) sidebar.classList.add("sidebar-hidden");
+
+            const view = document.getElementById("view-port");
+
+            // 1. Read the logged-in user's roles and normalize them (uppercase, letters/numbers only)
+            const activeUser = window.currentUser || currentUser || {};
+            const roles = String(activeUser.role || "")
+                .split(",")
+                .map(r => r.trim().toUpperCase().replace(/[^A-Z0-9]/g, ""));
+
+            // 2. Allow ADMIN and FWQITRACKER; block everyone else from opening fwqiPortal.html
+            const isAdmin = roles.includes("ADMIN");
+            if (fileUrl === "fwqiPortal.html" && !isAdmin && !roles.includes("FWQITRACKER")) {
+                view.innerHTML = `
+            <div class="p-8 text-center max-w-md mx-auto bg-rose-50 border border-rose-200 rounded-3xl text-rose-900 mt-12">
+                <h4 class="font-black text-sm uppercase tracking-wider">Access Restricted</h4>
+                <p class="text-xs mt-1 font-medium">This module is available only to Admin and FWQItracker roles.</p>
+            </div>`;
                 return;
             }
 
-            if (!confirm("Once submitted, the interview status will be changed to 'Interviewed' and locked. Continue?")) {
-                return;
-            }
-
-            const cid = String(findKey(activeRow, "Candidate ID") || "").trim();
-            const cleanUser = normalizeBackendObject(window.currentUser);
-            const actorName = cleanUser.employeename || cleanUser.name || "Interviewer";
-            const actorRole = (window.currentUser && window.currentUser.role) || "";
-            const nowStamp = formatNowIndianDateTime();
-            const startStamp = activeRow._interviewStartStamp || formatShortAuditStamp(new Date());
-            const endStamp = formatShortAuditStamp(new Date());
-            const commentText = stripExistingAuditFooter(document.getElementById("int-field-feedback").value.trim());
-            const feedbackWithLog = `${commentText}\nInteview Start  : ${startStamp}\nInterview End :  ${endStamp}`.trim();
-            const accommTaVal = buildAccommTaString();
-
-            const data = {
-                "Candidate ID": cid,
-                [findHeader(intHeaders, "Rating (1-5)")]: document.getElementById("int-field-rating").value.trim(),
-                [findHeader(intHeaders, "English Language Score")]: document.getElementById("int-field-english").value.trim(),
-                [findHeader(intHeaders, "Computer Skill Score")]: document.getElementById("int-field-computer").value.trim(),
-                [findHeader(intHeaders, "Technical Score")]: document.getElementById("int-field-technical").value.trim(),
-                [findHeader(intHeaders, "Communication Score")]: document.getElementById("int-field-comm").value.trim(),
-                [findHeader(intHeaders, "Recommended CTC")]: document.getElementById("int-field-rec-ctc").value.trim(),
-                [findHeader(intHeaders, "Accommandation & TA")]: accommTaVal,
-                [findHeader(intHeaders, "Recommendation")]: document.getElementById("int-field-rec").value.trim(),
-                [findHeader(intHeaders, "Interviewer Feedback")]: feedbackWithLog,
-                [findHeader(intHeaders, "Status")]: "Interviewed",
-                "Interviewer Submitted At": nowStamp.full,
-                "Interviewer Submitted By": actorName
-            };
-
-            const btn = document.getElementById("int-submit-btn");
-            if (btn) { btn.disabled = true; btn.textContent = "Submitting..."; }
+            view.innerHTML = `<div class="p-8 text-center text-slate-700 font-bold animate-pulse">Synchronizing workspace layer parameters...</div>`;
+            // ...rest of loadTabModule stays unchanged
+            document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("nav-btn-active"));
+            if (targetElement) targetElement.classList.add("nav-btn-active");
 
             try {
-                const resRaw = await fetch(endpoint, {
-                    method: "POST",
-                    headers: { "Content-Type": "text/plain;charset=utf-8" },
-                    redirect: "follow",
-                    body: JSON.stringify({
-                        action: "saveHiringRecord",
-                        sheetKey: "INTERVIEWS",
-                        data: data,
-                        actorName: actorName,
-                        actorRole: actorRole
-                    })
-                });
-                const rawText = await resRaw.text();
-                let res;
-                try {
-                    res = JSON.parse(rawText);
-                } catch (_) {
-                    throw new Error(`Non-JSON response (${resRaw.status}): ${rawText.slice(0, 180)}`);
+                const res = await fetch(fileUrl);
+                if (!res.ok) throw new Error(`HTTP Error: ${res.status} - Could not load ${fileUrl}`);
+
+                const htmlText = await res.text();
+
+                if (htmlText.trim().toLowerCase().startsWith("<!doctype html>") && res.status !== 200) {
+                    throw new Error(`File ${fileUrl} returned an error page.`);
                 }
 
-                if (!res.status) throw new Error(res.message || "Failed to submit evaluation.");
+                view.innerHTML = htmlText;
 
-                alert("Evaluation submitted and status updated to Interviewed.");
-                window.closeInterviewModal();
-                window.refreshHiringInterviews(false);
-            } catch (err) {
-                alert("Submission error: " + err.message);
-            } finally {
-                if (btn) { btn.disabled = false; btn.textContent = "Submit Evaluation"; }
+                const scripts = view.getElementsByTagName("script");
+                for (let s of scripts) {
+                    const scriptContent = s.textContent.trim();
+                    if (!scriptContent) continue;
+
+                    const sc = document.createElement("script");
+                    sc.textContent = scriptContent;
+                    document.head.appendChild(sc);
+                    document.head.removeChild(sc);
+                }
+
+                if (window.lucide) lucide.createIcons();
+            } catch (e) {
+                console.error("Module load error:", e);
+                view.innerHTML = `
+                    <div class="p-8 text-center max-w-md mx-auto bg-amber-50 border border-amber-200 rounded-3xl shadow-sm text-amber-900 mt-12 animate-fade-in">
+                        <div class="w-12 h-12 bg-amber-100 text-amber-700 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-inner">
+                            <i data-lucide="hard-hat" class="w-6 h-6"></i>
+                        </div>
+                        <h4 class="font-black text-sm uppercase tracking-wider">Portal Under Development</h4>
+                        <p class="text-xs mt-1 text-slate-600 font-medium">This module is currently being built and will be available soon.</p>
+                        <button onclick="window.showWelcomeMessage()" class="mt-4 px-4 py-2 bg-slate-900 text-white font-black text-xs rounded-xl hover:bg-slate-800 transition cursor-pointer">
+                            Return to Home Dashboard
+                        </button>
+                    </div>`;
+                if (window.lucide) lucide.createIcons();
             }
+        }
+
+        window.startGlobalSessionManager = function () {
+            if (window.topbarSessionInterval) clearInterval(window.topbarSessionInterval);
+
+            window.topbarSessionInterval = setInterval(() => {
+                if (!currentUser) return;
+
+                const epochStr = localStorage.getItem("session_expiration_epoch");
+                if (!epochStr) {
+                    window.performManualLogout();
+                    return;
+                }
+
+                const expirationEpoch = parseInt(epochStr, 10);
+                const now = Date.now();
+                const timeLeftMs = expirationEpoch - now;
+
+                const displayEls = document.querySelectorAll(".session-timer-display");
+                displayEls.forEach(el => {
+                    if (timeLeftMs > 0) {
+                        const mins = Math.floor(timeLeftMs / 60000);
+                        const secs = Math.floor((timeLeftMs % 60000) / 1000);
+                        el.innerText = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+
+                        if (timeLeftMs <= 60000) el.classList.add("text-rose-600", "animate-pulse");
+                        else el.classList.remove("text-rose-600", "animate-pulse");
+                    }
+                });
+
+                if (timeLeftMs <= 0) {
+                    clearInterval(window.topbarSessionInterval);
+                    const modal = document.getElementById("session-warning-modal");
+                    if (modal) modal.remove();
+                    alert("Your secure session has expired due to inactivity.");
+                    window.performManualLogout();
+                    return;
+                }
+
+                if (timeLeftMs <= 30000 && localStorage.getItem("session_warned") !== "true") {
+                    localStorage.setItem("session_warned", "true");
+                    window.showSessionWarningModal();
+                }
+            }, 1000);
         };
 
-        window.refreshHiringInterviews(false);
-    })();
-</script>
+        window.showSessionWarningModal = function () {
+            if (document.getElementById("session-warning-modal")) return;
+
+            const modalHtml = `
+                <div id="session-warning-modal" class="fixed inset-0 z-[9999] bg-slate-900/80 flex items-center justify-center p-4 fade-in-up">
+                    <div class="bg-white p-6 rounded-3xl shadow-2xl max-w-sm w-full text-center border border-slate-200">
+                        <div class="w-16 h-16 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-4 shadow-inner">
+                            <i data-lucide="clock" class="w-8 h-8"></i>
+                        </div>
+                        <h3 class="text-xl font-black text-slate-900 mb-2 tracking-tight">Session Expiring!</h3>
+                        <p class="text-sm font-bold text-slate-600 mb-6">Your secure portal session will expire in less than 30 seconds. Extend it now to continue working.</p>
+                        <div class="flex gap-3">
+                            <button onclick="window.performManualLogout()" class="flex-1 px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs uppercase tracking-wider rounded-xl transition cursor-pointer">Logout</button>
+                            <button onclick="window.extendSession()" class="flex-1 px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-md transition cursor-pointer">Extend Session</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.insertAdjacentHTML('beforeend', modalHtml);
+            if (window.lucide) lucide.createIcons();
+        };
+
+        window.extendSession = function () {
+            const SESSION_DURATION_MINUTES = 30;
+            const newEpoch = Date.now() + (SESSION_DURATION_MINUTES * 60 * 1000);
+
+            localStorage.setItem("session_expiration_epoch", newEpoch);
+            localStorage.setItem("session_warned", "false");
+
+            const modal = document.getElementById("session-warning-modal");
+            if (modal) modal.remove();
+        };
+
+        window.performManualLogout = function () {
+            currentUser = null;
+            window.currentUser = null;
+            localStorage.removeItem("current_user_cache");
+            localStorage.removeItem("session_expiration_epoch");
+            localStorage.removeItem("session_warned");
+
+            if (window.topbarSessionInterval) {
+                clearInterval(window.topbarSessionInterval);
+            }
+            if (window.topbarClockInterval) {
+                clearInterval(window.topbarClockInterval);
+            }
+
+            loadApplicationFrame("login.html");
+        };
+
+        window.logout = window.performManualLogout;
+    </script>
+</body>
+
+</html>
