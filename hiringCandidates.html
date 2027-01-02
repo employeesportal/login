@@ -287,6 +287,74 @@
     </div>
 </div>
 
+<style>
+    .cnd-table-wrap {
+        position: relative;
+        overflow: auto;
+        max-height: 560px;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.75rem;
+        background: #ffffff;
+    }
+    .cnd-freeze-table {
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+    .cnd-freeze-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: #020617;
+    }
+    .cnd-freeze-table tbody td {
+        background: #ffffff;
+    }
+    .cnd-freeze-table tbody tr:hover td {
+        background: #f8fafc;
+    }
+    .cnd-freeze-table th.cnd-frozen-col,
+    .cnd-freeze-table th.cnd-pinned-col {
+        position: sticky;
+        z-index: 35 !important;
+        background: #0f172a;
+        box-shadow: 2px 0 0 #334155;
+    }
+    .cnd-freeze-table td.cnd-frozen-col,
+    .cnd-freeze-table td.cnd-pinned-col {
+        position: sticky;
+        z-index: 25 !important;
+        background: #f8fafc;
+        box-shadow: 2px 0 0 #cbd5e1;
+    }
+    .cnd-freeze-table th.cnd-actions-sticky,
+    .cnd-freeze-table td.cnd-actions-sticky {
+        position: sticky;
+        right: 0;
+        z-index: 30;
+    }
+    .cnd-freeze-table th.cnd-actions-sticky {
+        z-index: 40 !important;
+        background: #020617;
+    }
+    .cnd-pin-btn {
+        margin-left: 6px;
+        padding: 1px 5px;
+        border-radius: 4px;
+        border: 1px solid #475569;
+        background: #1e293b;
+        color: #f8fafc;
+        font-size: 10px;
+        line-height: 1.2;
+        cursor: pointer;
+        vertical-align: middle;
+    }
+    .cnd-pin-btn.is-pinned {
+        background: #0284c7;
+        border-color: #38bdf8;
+        color: #ffffff;
+    }
+</style>
+
 <script>
     (() => {
         const endpoint = (typeof HIRING_API_URL !== "undefined" && HIRING_API_URL)
@@ -335,6 +403,164 @@
         const HTML2PDF_LIB_URL = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
 
         const POST_HEADERS = { "Content-Type": "text/plain;charset=utf-8" };
+
+        const CND_FREEZE_KEY = "cepl_cnd_table_freeze_v1";
+        let cndFreezeState = { frozenCount: 0, pinnedColIdx: -1 };
+        try {
+            const savedFreeze = JSON.parse(localStorage.getItem(CND_FREEZE_KEY) || "null");
+            if (savedFreeze && typeof savedFreeze === "object") {
+                cndFreezeState = {
+                    frozenCount: Math.max(0, Number(savedFreeze.frozenCount) || 0),
+                    pinnedColIdx: typeof savedFreeze.pinnedColIdx === "number" ? savedFreeze.pinnedColIdx : -1
+                };
+            }
+        } catch (_) {}
+
+        function saveCndFreezeState() {
+            try { localStorage.setItem(CND_FREEZE_KEY, JSON.stringify(cndFreezeState)); } catch (_) {}
+        }
+
+        function applyCandidateFreezeLayout(table) {
+            if (!table) return;
+            const ths = Array.from(table.querySelectorAll("thead th"));
+            const dataColCount = Math.max(0, ths.length - 1);
+            const frozenCount = Math.max(0, Math.min(dataColCount, Number(cndFreezeState.frozenCount) || 0));
+            const pinnedIdx = (frozenCount === 0 && cndFreezeState.pinnedColIdx >= 0 && cndFreezeState.pinnedColIdx < dataColCount)
+                ? cndFreezeState.pinnedColIdx
+                : -1;
+
+            const widths = ths.slice(0, dataColCount).map(th => th.getBoundingClientRect().width || 140);
+            const offsets = [];
+            let acc = 0;
+            for (let i = 0; i < dataColCount; i++) {
+                offsets.push(acc);
+                acc += widths[i];
+            }
+
+            ths.forEach((th, idx) => {
+                th.classList.remove("cnd-frozen-col", "cnd-pinned-col");
+                th.style.left = "";
+                const pinBtn = th.querySelector("[data-cnd-pin-col]");
+                if (pinBtn) pinBtn.classList.toggle("is-pinned", idx === pinnedIdx);
+
+                if (idx < dataColCount) {
+                    if (frozenCount > 0 && idx < frozenCount) {
+                        th.classList.add("cnd-frozen-col");
+                        th.style.left = `${offsets[idx]}px`;
+                    } else if (pinnedIdx === idx) {
+                        th.classList.add("cnd-pinned-col");
+                        th.style.left = "0px";
+                    }
+                }
+            });
+
+            table.querySelectorAll("tbody tr").forEach(tr => {
+                const tds = Array.from(tr.children);
+                tds.forEach((td, idx) => {
+                    td.classList.remove("cnd-frozen-col", "cnd-pinned-col");
+                    td.style.left = "";
+                    if (idx < dataColCount) {
+                        if (frozenCount > 0 && idx < frozenCount) {
+                            td.classList.add("cnd-frozen-col");
+                            td.style.left = `${offsets[idx]}px`;
+                        } else if (pinnedIdx === idx) {
+                            td.classList.add("cnd-pinned-col");
+                            td.style.left = "0px";
+                        }
+                    }
+                });
+            });
+        }
+
+        window.initCandidateFreezeControls = function () {
+            const container = document.getElementById("cnd-data-container");
+            const desktopWrap = container?.querySelector(".hidden.md\\:block");
+            const table = desktopWrap?.querySelector("table");
+            if (!desktopWrap || !table) return;
+
+            desktopWrap.classList.add("cnd-table-wrap");
+            table.classList.add("cnd-freeze-table");
+
+            const ths = Array.from(table.querySelectorAll("thead th"));
+            const dataColCount = Math.max(0, ths.length - 1);
+            if (ths.length) ths[ths.length - 1].classList.add("cnd-actions-sticky");
+            table.querySelectorAll("tbody tr").forEach(tr => {
+                if (tr.lastElementChild) tr.lastElementChild.classList.add("cnd-actions-sticky");
+            });
+
+            const colLabels = ths.slice(0, dataColCount).map((th, i) => {
+                const titleEl = th.querySelector("[data-cnd-col-label]");
+                return (titleEl ? titleEl.textContent : th.textContent).replace("📌", "").trim() || `Col ${i + 1}`;
+            });
+
+            ths.slice(0, dataColCount).forEach((th, idx) => {
+                if (th.querySelector("[data-cnd-pin-col]")) return;
+                const label = colLabels[idx];
+                const headerKey = th.getAttribute("data-col-key") || "";
+                th.innerHTML = `
+                    <span data-cnd-col-label>${escHtml(label)}</span>
+                    <button type="button" data-cnd-pin-col="${idx}" title="Pin/unpin only this column" class="cnd-pin-btn">📌</button>
+                `;
+                if (headerKey) {
+                    th.firstElementChild.onclick = () => window.sortCandidatesByHeader(headerKey);
+                }
+                const pinBtn = th.querySelector("[data-cnd-pin-col]");
+                pinBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    cndFreezeState.frozenCount = 0;
+                    cndFreezeState.pinnedColIdx = (cndFreezeState.pinnedColIdx === idx) ? -1 : idx;
+                    saveCndFreezeState();
+                    const sel = document.getElementById("cnd-freeze-select");
+                    if (sel) sel.value = "0";
+                    applyCandidateFreezeLayout(table);
+                };
+            });
+
+            let bar = document.getElementById("cnd-freeze-toolbar");
+            if (!bar) {
+                bar = document.createElement("div");
+                bar.id = "cnd-freeze-toolbar";
+                bar.className = "hidden md:flex flex-wrap items-center justify-between gap-2 mb-2 px-1 text-[11px]";
+                desktopWrap.parentNode.insertBefore(bar, desktopWrap);
+            }
+
+            const clampedFreeze = Math.max(0, Math.min(dataColCount, Number(cndFreezeState.frozenCount) || 0));
+            bar.innerHTML = `
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-black uppercase tracking-wider text-slate-500 text-[10px]">Freeze Left Columns:</span>
+                    <select id="cnd-freeze-select" class="px-2.5 py-1 border border-slate-300 rounded-lg bg-white font-bold text-slate-800 text-[11px]">
+                        <option value="0" ${clampedFreeze === 0 ? "selected" : ""}>None (Select column)</option>
+                        ${colLabels.map((lbl, i) => `<option value="${i + 1}" ${clampedFreeze === i + 1 ? "selected" : ""}>Up to #${i + 1} (${escHtml(lbl)})</option>`).join("")}
+                    </select>
+                    <button type="button" id="cnd-freeze-clear-btn" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black rounded-lg text-[10px] cursor-pointer">
+                        Unfreeze All
+                    </button>
+                </div>
+                <div class="text-[10px] font-bold text-slate-400">Click 📌 on any header to pin one column, or freeze a prefix above</div>
+            `;
+
+            document.getElementById("cnd-freeze-select").onchange = (e) => {
+                cndFreezeState.frozenCount = Math.max(0, Math.min(dataColCount, Number(e.target.value) || 0));
+                cndFreezeState.pinnedColIdx = -1;
+                saveCndFreezeState();
+                applyCandidateFreezeLayout(table);
+            };
+
+            document.getElementById("cnd-freeze-clear-btn").onclick = () => {
+                cndFreezeState = { frozenCount: 0, pinnedColIdx: -1 };
+                saveCndFreezeState();
+                const sel = document.getElementById("cnd-freeze-select");
+                if (sel) sel.value = "0";
+                applyCandidateFreezeLayout(table);
+            };
+
+            applyCandidateFreezeLayout(table);
+        };
+
+        window.addEventListener("resize", () => {
+            const table = document.querySelector("#cnd-data-container .cnd-freeze-table");
+            if (table) applyCandidateFreezeLayout(table);
+        });
 
         let cndHeaders = [];
         let cndPrimaryKey = "Candidate ID";
@@ -440,7 +666,7 @@
                 resumeUrl: cvUrl,
                 reqId: reqId,
                 roleTitle: roleTitle,
-                asOfDate: "2026-12-25"
+                asOfDate: "2027-01-02"
             });
             if (!res || !res.status || !res.brief) {
                 throw new Error((res && res.message) || "Failed to generate AI brief.");
@@ -1689,13 +1915,13 @@
             const thHtml = visibleHeaders.map(h => {
                 const label = h.toLowerCase() === "mode of inteview" ? "Mode of Interview" : h;
                 return `
-                    <th onclick="window.sortCandidatesByHeader('${escHtml(h)}')"
+                    <th data-col-key="${escHtml(h)}" onclick="window.sortCandidatesByHeader('${escHtml(h)}')"
                         class="px-3.5 py-3 whitespace-nowrap cursor-pointer hover:bg-slate-800 select-none transition">
                         ${escHtml(label)}${sortIndicator(h)}
                     </th>
                 `;
             }).join("")
-                + `<th onclick="window.sortCandidatesByHeader('__cv__')" class="px-3.5 py-3 whitespace-nowrap cursor-pointer hover:bg-slate-800 select-none transition">CV / Resume${sortIndicator("__cv__")}</th>`
+                + `<th data-col-key="__cv__" onclick="window.sortCandidatesByHeader('__cv__')" class="px-3.5 py-3 whitespace-nowrap cursor-pointer hover:bg-slate-800 select-none transition">CV / Resume${sortIndicator("__cv__")}</th>`
                 + `<th class="px-3.5 py-3 text-center whitespace-nowrap sticky right-0 bg-slate-950">Actions</th>`;
 
             let desktopRows = "";
@@ -1805,6 +2031,7 @@
             `;
 
             if (window.lucide) lucide.createIcons();
+            window.initCandidateFreezeControls();
         }
 
         window.filterCndQualificationChecklist = function () {
